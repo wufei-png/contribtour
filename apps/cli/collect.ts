@@ -11,6 +11,17 @@ import {
 } from "../../packages/core/index.ts";
 import { project } from "../../packages/player/index.ts";
 const cfg: Config = JSON.parse(readFileSync("content/config.json", "utf8"));
+if (cfg.ask) {
+  const endpoint = new URL(cfg.ask);
+  if (
+    endpoint.protocol !== "https:" ||
+    endpoint.username ||
+    endpoint.password ||
+    endpoint.search ||
+    endpoint.hash
+  )
+    throw Error("Use an HTTPS Ask URL without credentials, query or fragment");
+}
 const repository = process.env.GITHUB_REPOSITORY;
 const user =
   process.env.ATLAS_USER ||
@@ -20,6 +31,7 @@ const user =
       : "demo"
     : cfg.user);
 const sample = user === "demo";
+if (!user) throw Error("Missing user");
 const result = sample ? demo() : collect(user);
 const items = publish(result.items, cfg);
 const tours: Tour[] = JSON.parse(readFileSync("content/tours.json", "utf8"));
@@ -36,7 +48,20 @@ const data = {
       ? demo().tours.filter((t) => items.some((i) => i.id === t.id))
       : []),
     ...tours
-      .filter((t) => t.steps.every((s) => items.some((i) => i.id === s.ref)))
+      .filter((t) =>
+        t.steps.every((s) => {
+          const it = items.find((i) => i.id === s.ref);
+          return (
+            !!it &&
+            (!s.source ||
+              [
+                it.url,
+                ...it.issues.map((i) => i.url),
+                ...it.evidence.map((e) => e.url),
+              ].includes(s.source))
+          );
+        }),
+      )
       .map((t) => project(t, items)),
   ],
 };

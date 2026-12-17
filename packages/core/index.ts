@@ -98,17 +98,30 @@ export function publish(rows: Activity[], cfg: Config) {
   const banned = new Set(cfg.excludedAccounts.map((n) => n.toLowerCase()));
   const ok = (id: string, label: string, url: string) =>
     ![id, label, url].some((v) => cfg.withdraw.includes(v));
+  const hidden = new Set(cfg.withdraw);
+  for (const r of rows)
+    if (hidden.has(r.id) || hidden.has(r.url) || hidden.has(key(r))) {
+      hidden.add(key(r));
+      if (r.url) hidden.add(r.url.split("#")[0]);
+    }
   return rows
     .filter(
       (r) =>
-        ok(r.id, key(r), r.url) && (!cfg.repos || cfg.repos.includes(r.repo)),
+        !hidden.has(key(r)) &&
+        ok(r.id, key(r), r.url) &&
+        (!cfg.repos || cfg.repos.includes(r.repo)),
     )
     .map((r) => ({
       ...r,
       actors: r.actors.filter(
         (a) => !banned.has(a.name.toLowerCase()) && !(cfg.excludeBots && a.bot),
       ),
-      issues: r.issues.filter((x) => ok(x.name, x.name, x.url)),
+      issues: r.issues.filter(
+        (x) =>
+          !hidden.has(x.name) &&
+          !hidden.has(x.url) &&
+          (!cfg.repos || cfg.repos.includes(x.name.split("#")[0])),
+      ),
       evidence: r.evidence.filter((e) => !cfg.withdraw.includes(e.url)),
     }));
 }

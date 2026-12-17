@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { isDirect, topic, type Activity } from "../../packages/core/index.ts";
-function api(query: string, variables: Record<string, unknown>): any {
+function request(query: string, variables: Record<string, unknown>): any {
   const result = JSON.parse(
     execFileSync("gh", ["api", "graphql", "--input", "-"], {
       input: JSON.stringify({ query, variables }),
@@ -11,6 +12,21 @@ function api(query: string, variables: Record<string, unknown>): any {
   );
   if (result.errors) throw Error("GitHub returned incomplete data");
   return result.data;
+}
+function api(query: string, variables: Record<string, unknown>) {
+  for (let i = 0; ; i++) {
+    try {
+      return request(query, variables);
+    } catch (error) {
+      if (i === 2) throw error;
+      Atomics.wait(
+        new Int32Array(new SharedArrayBuffer(4)),
+        0,
+        0,
+        2 ** i * 1200,
+      );
+    }
+  }
 }
 export function search(
   q: string,
@@ -60,14 +76,16 @@ const details =
   "} ... on PullRequest{" +
   common +
   `
+ headRefOid mergedAt
  mergedBy{login __typename}
+ commitsHead:commits(last:1){nodes{commit{statusCheckRollup{state}}}}
  closingIssuesReferences(first:25){pageInfo{hasNextPage} nodes{
  id number state title url repository{visibility nameWithOwner} author{login}
  timelineItems(last:1,itemTypes:[CLOSED_EVENT]){nodes{...on ClosedEvent{closer{...on PullRequest{id}}}}}
  }}
  reviews(first:60){pageInfo{hasNextPage} nodes{id state submittedAt url author{login __typename}}}
  commits(first:15){pageInfo{hasNextPage} nodes{commit{oid url authors(first:5){nodes{user{login}} pageInfo{hasNextPage}}}}}
- files(first:10){pageInfo{hasNextPage} nodes{path}}
+ files(first:10){pageInfo{hasNextPage} nodes{path changeType}}
 }}}`;
 export function collect(user: string) {
   if (!/^[a-z0-9-]{1,39}$/i.test(user)) throw Error("Invalid GitHub login");
@@ -99,7 +117,9 @@ export function collect(user: string) {
         if (obj?.pageInfo?.hasNextPage) partial.push(label + " " + kind);
         return obj?.nodes || [];
       };
-      let rr = bounded(n.reviews, "reviews");
+      let rr = n.reviews?.nodes || [];
+      if (n.reviews?.pageInfo.hasNextPage && !reviews.has(n.id))
+        partial.push(label + " reviews");
       if (reviews.has(n.id) && n.reviews.pageInfo.hasNextPage) {
         let cursor = null;
         rr = [];
@@ -128,18 +148,39 @@ export function collect(user: string) {
       add(n.author, "AUTHOR");
       add(n.mergedBy, "MERGED");
       for (const r of rr) if (r.submittedAt) add(r.author, r.state);
+      if (n.headRefOid) {
+        const head = n.headRefOid;
+        const checks = n.commitsHead?.nodes[0]?.commit.statusCheckRollup;
+        if (checks)
+          evidence.push({
+            label:
+              "GitHub check rollup · " +
+              head.slice(0, 8) +
+              " · " +
+              checks.state,
+            url: n.url + "/checks",
+          });
+        if (n.mergedAt)
+          evidence.push({ label: "Merged " + n.mergedAt, url: n.url });
+      }
       for (const { commit: c } of bounded(n.commits, "commits")) {
         const names = bounded(c.authors, "coauthors")
           .map((a: any) => a.user?.login)
           .filter(Boolean);
         names.forEach((login: string) => add({ login }, "COMMIT"));
         evidence.push({
-          label: "Commit " + c.oid.slice(0, 8) + " · " + names.join(", "),
+          label: "Commit " + c.oid.slice(0, 8),
           url: c.url,
         });
       }
       for (const f of bounded(n.files, "files"))
-        evidence.push({ label: "Diff · " + f.path, url: n.url + "/files" });
+        evidence.push({
+          label: "Diff · " + f.path,
+          url:
+            n.url +
+            "/files#diff-" +
+            createHash("sha256").update(f.path).digest("hex"),
+        });
       const base: Activity = {
         repo,
         id: n.id,
