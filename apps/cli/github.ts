@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { isDirect, topic, type Activity } from "../../packages/core/index.ts";
@@ -69,7 +71,7 @@ export function search(
   return ids;
 }
 const common =
-  "id number state title url createdAt author{login __typename} repository{visibility nameWithOwner}";
+  "id number updatedAt state title url createdAt author{login __typename} repository{visibility nameWithOwner}";
 const details =
   "query($ids:[ID!]!){nodes(ids:$ids){... on Issue{" +
   common +
@@ -87,6 +89,66 @@ const details =
  commits(first:15){pageInfo{hasNextPage} nodes{commit{oid url authors(first:5){nodes{user{login}} pageInfo{hasNextPage}}}}}
  files(first:10){pageInfo{hasNextPage} nodes{path changeType}}
 }}}`;
+// Recheck permissions, closure events and CI even on cache hits.
+const overview = details.slice(0, details.indexOf(" reviews(first:")) + "}}}";
+export function refresh(ids: string[], db: DatabaseSync, run = api) {
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS checkpoint(id TEXT PRIMARY KEY,stamp TEXT,body TEXT,at INTEGER)",
+  );
+  const read = db.prepare("SELECT body,stamp,at FROM checkpoint WHERE id=?");
+  const put = db.prepare("INSERT OR REPLACE INTO checkpoint VALUES(?,?,?,?)");
+  const live = new Map<string, any>(),
+    miss: string[] = [];
+  const stamp = (n: any) =>
+    JSON.stringify([n.repository.nameWithOwner, n.updatedAt, n.headRefOid]);
+  for (let i = 0; i < ids.length; i += 40) {
+    const batch = ids.slice(i, i + 40);
+    const { nodes } = run(overview, { ids: batch });
+    for (const [j, id] of batch.entries()) {
+      const n = nodes[j];
+      if (!n || n.id !== id || n.repository.visibility !== "PUBLIC")
+        throw Error("Missing or restricted record");
+      live.set(id, n);
+      if (!n.headRefOid) continue;
+      const prior = read.get(id);
+      if (
+        prior &&
+        prior.stamp === stamp(n) &&
+        Date.now() - Number(prior.at) < 86400000 &&
+        process.env.ATLAS_FULL !== "1"
+      )
+        Object.assign(n, JSON.parse(String(prior.body)));
+      else miss.push(id);
+    }
+  }
+  for (let i = 0; i < miss.length; i += 10) {
+    const batch = miss.slice(i, i + 10);
+    const { nodes } = run(details, { ids: batch });
+    for (const [j, id] of batch.entries()) {
+      const n = nodes[j];
+      if (
+        !n ||
+        n.id !== id ||
+        n.repository.visibility !== "PUBLIC" ||
+        stamp(n) !== stamp(live.get(id))
+      )
+        throw Error("Record changed during collection");
+      const { reviews, commits, files } = n;
+      put.run(
+        id,
+        stamp(n),
+        JSON.stringify({ reviews, commits, files }),
+        Date.now(),
+      );
+      live.set(id, n);
+    }
+  }
+  for (const r of db.prepare("SELECT id FROM checkpoint").all())
+    if (!live.has(String(r.id)))
+      db.prepare("DELETE FROM checkpoint WHERE id=?").run(r.id);
+  console.log("Detail refresh", miss.length, "of", ids.length);
+  return ids.map((id) => live.get(id));
+}
 export function collect(user: string) {
   if (!/^[a-z0-9-]{1,39}$/i.test(user)) throw Error("Invalid GitHub login");
   const account = api("query($u:String!){user(login:$u){login}}", { u: user })
@@ -98,9 +160,19 @@ export function collect(user: string) {
   const ids = [...new Set([...prs, ...issues, ...reviews])],
     rows: Activity[] = [],
     partial: string[] = [];
+  mkdirSync(".atlas", { recursive: true });
+  const checkpoint = new DatabaseSync(
+    ".atlas/" + account + ".checkpoint.sqlite",
+  );
+  let fresh;
+  try {
+    fresh = refresh(ids, checkpoint);
+  } finally {
+    checkpoint.close();
+  }
   for (let start = 0; start < ids.length; start += 10) {
     const batch = ids.slice(start, start + 10),
-      nodes = api(details, { ids: batch }).nodes;
+      nodes = fresh.slice(start, start + 10);
     if (nodes.length !== batch.length) throw Error("Missing objects");
     for (const [j, n] of nodes.entries()) {
       if (

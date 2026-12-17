@@ -52,3 +52,14 @@ Real inference was limited to the opt-in local gateway. No public AI service, np
 - A single final Studio request through Magpie returned both expected authors for the two commit IDs in Skills #3070. Usage recorded GPT-6 Luna, medium, no swap, 562 input and 50 output tokens. An identical request returned the same result without a second inference. This is a smoke check only.
 - New exports support multiple same-record anchors and per-step provenance. Scoped revision checks ignore unrelated evidence changes, while record-wide and legacy links retain broader checks. No hash proves semantic truth.
 - A separate static editor build uses the public snapshot. A browser test edits a draft in memory and brings it back to local Studio, checking extension preservation and absence of POST requests.
+
+## Collection checkpoints
+
+Local collection rechecks the complete search result, public visibility, issue
+closures and CI. Review, commit and file detail batches are checkpointed under
+`.atlas/<login>.checkpoint.sqlite`. A changed repository path, updated timestamp,
+head SHA or 24-hour expiry forces a new detail request. Use `ATLAS_FULL=1` to
+force a detail refresh. A failed batch can be retried without publishing a
+partial snapshot. Additional review pagination can still require requests.
+A clean hosted runner has no persistent checkpoint by default. Keep these
+local caches out of published artifacts.
