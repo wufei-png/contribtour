@@ -222,3 +222,20 @@
     padding: 8px;
   }
 }
+.story-art .lens {
+  transform-origin: 160px 106px;
+}
+.story-art .travel {
+  opacity: 0;
+  stroke: #fff;
+  stroke-dasharray: 0.11 1.1;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.story-art .pulse {
+  opacity: 0;
+  stroke: currentColor;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+}

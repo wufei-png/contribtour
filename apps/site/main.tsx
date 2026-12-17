@@ -1249,6 +1249,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             <div ref={mount} id="stage" />
             {view === "path" && (
               <Stage
+                speed={speed}
                 steps={doc.steps}
                 idx={idx}
                 lookup={get}

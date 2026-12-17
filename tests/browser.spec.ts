@@ -678,3 +678,34 @@ test("view tabs and story labels do not repeat on hover", async ({ page }) => {
   await page.locator(".controls .play").hover();
   await expect(page.locator(".key-hint")).toContainText("空格");
 });
+
+test("the lens follows the playhead across speed changes, pause, seek and reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/preview/#lang=en&view=path");
+  const lens = page.locator(".lens");
+  const seek = page.getByLabel("Seek step");
+  const frame = () => lens.evaluate((e) => getComputedStyle(e).transform);
+  await seek.fill("4200");
+  const mid = await frame();
+  await seek.fill("800");
+  expect(await frame()).not.toBe(mid);
+  await seek.fill("4200");
+  expect(await frame()).toBe(mid);
+  await page.getByLabel("Speed").selectOption("1.5");
+  await page.locator(".controls .play").click();
+  await expect
+    .poll(() => lens.evaluate((el) => el.getAnimations()[0]?.playbackRate))
+    .toBe(1.5);
+  await expect.poll(frame).not.toBe(mid);
+  await page.locator(".controls .play").click();
+  await expect
+    .poll(() => lens.evaluate((el) => el.getAnimations()[0]?.playState))
+    .toBe("paused");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect
+    .poll(() => lens.evaluate((el) => el.getAnimations().length))
+    .toBe(0);
+  await expect(page.locator(".story-copy")).toBeVisible();
+});

@@ -28,6 +28,14 @@ function Node({ x, y, r = 6 }: { x: number; y: number; r?: number }) {
     </g>
   );
 }
+function Stream({ d }: { d: string }) {
+  return (
+    <>
+      <path className="trace" d={d} />
+      <path className="travel" pathLength="1" d={d} />
+    </>
+  );
+}
 function Diagram({ data }: { data: Data }) {
   const { scene, merged, ci } = data;
   const Indicator = ci === "SUCCESS" ? Check : ci === "FAILURE" ? X : Minus;
@@ -36,30 +44,29 @@ function Diagram({ data }: { data: Data }) {
       <>
         {[0, 1, 2].map((i) => (
           <g key={i} transform={`translate(${62 + i * 22},${61 - i * 13})`}>
-            <rect
-              width="145"
-              height="119"
-              rx="12"
-              stroke="currentColor"
-              fill="#11283e"
-              strokeOpacity={0.35 + i * 0.22}
-            />
-            <path
-              d="M18 25H124M18 51H87M18 66H112M18 81H72"
-              className="trace"
-            />
+            <g className={i === 2 ? "sheet" : undefined}>
+              <rect
+                width="145"
+                height="119"
+                rx="12"
+                stroke="currentColor"
+                fill="#11283e"
+                strokeOpacity={0.35 + i * 0.22}
+              />
+              <path
+                d="M18 25H124M18 51H87M18 66H112M18 81H72"
+                className="trace"
+              />
+              {i === 2 && <FileText x="95" y="69" width="34" height="34" />}
+            </g>
           </g>
         ))}
-        <FileText x="201" y="104" width="34" height="34" />
       </>
     );
   if (scene === "problem")
     return (
       <>
-        <path
-          className="trace"
-          d="M10 106H54L65 90L76 119L89 60L104 135L116 106H128"
-        />
+        <Stream d="M10 106H54L65 90L76 119L89 60L104 135L116 106H128" />
         <path className="trace faint" strokeDasharray="4 7" d="M192 106H310" />
         <circle
           cx="160"
@@ -69,6 +76,7 @@ function Diagram({ data }: { data: Data }) {
           strokeDasharray="2 7"
         />
         <circle cx="160" cy="106" r="51" className="trace faint" />
+        <circle className="pulse" cx="160" cy="106" r="64" />
         <circle cx="160" cy="106" r="31" className="medallion" />
         <CircleAlert x="143" y="89" width="34" height="34" />
         <Node x={30} y={106} />
@@ -79,7 +87,7 @@ function Diagram({ data }: { data: Data }) {
     return (
       <>
         <path className="trace faint" d="M17 147H301" />
-        <path className="trace" d="M53 147C107 147 78 65 139 65H286" />
+        <Stream d="M53 147C107 147 78 65 139 65H286" />
         <Node x={53} y={147} />
         <Node x={246} y={147} />
         <Node x={124} y={67} />
@@ -99,10 +107,9 @@ function Diagram({ data }: { data: Data }) {
   if (scene === "test")
     return (
       <>
-        <path
-          className="trace"
-          d="M28 106H290M70 106C101 106 83 52 120 52H200C237 52 219 106 250 106M70 106C101 106 83 160 120 160H200C237 160 219 106 250 106"
-        />
+        <path className="trace" d="M28 106H290" />
+        <Stream d="M70 106C101 106 83 52 120 52H200C237 52 219 106 250 106H276" />
+        <Stream d="M70 106C101 106 83 160 120 160H200C237 160 219 106 250 106H276" />
         <Node x={28} y={106} />
         <Node x={160} y={52} />
         <Node x={160} y={160} />
@@ -123,7 +130,7 @@ function Diagram({ data }: { data: Data }) {
       <path className="trace" d="M20 132H298" />
       {merged && (
         <>
-          <path className="trace" d="M35 57H107C155 57 129 132 196 132" />
+          <Stream d="M35 57H107C155 57 129 132 196 132" />
           <Node x={35} y={57} />
           <Node x={106} y={57} />
         </>
@@ -137,6 +144,7 @@ function Diagram({ data }: { data: Data }) {
         className="trace faint"
         strokeDasharray="2 5"
       />
+      <circle className="pulse" cx="196" cy="132" r="54" />
       <circle cx="196" cy="132" r="34" className="medallion" />
       {merged ? (
         <GitMerge x="178" y="114" width="36" height="36" />
@@ -157,7 +165,9 @@ export function Illustration({ data, zoom }: { data: Data; zoom: number }) {
       strokeLinejoin="round"
     >
       <g className="camera" style={{ transform: "scale(" + zoom + ")" }}>
-        <Diagram data={data} />
+        <g className="lens">
+          <Diagram data={data} />
+        </g>
       </g>
     </svg>
   );

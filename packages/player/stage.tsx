@@ -1,3 +1,4 @@
+import { useShot } from "./motion.ts";
 import { GitMerge, Play, Pause } from "lucide-react";
 import { sceneOf, story } from "./story.ts";
 import { Illustration, symbols } from "./illustration.tsx";
@@ -39,6 +40,7 @@ type Props = {
   zh: boolean;
   onJump: (idx: number) => void;
   running: boolean;
+  speed?: number;
   elapsed: number;
 };
 export function Stage({
@@ -49,6 +51,7 @@ export function Stage({
   onJump,
   running,
   elapsed,
+  speed = 1,
 }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const step = steps[idx],
@@ -64,6 +67,14 @@ export function Stage({
           : "smooth",
       });
   }, [idx, step?.id]);
+  const frame = useShot(
+    item ? sceneOf(step, item) : undefined,
+    step?.id,
+    step?.seconds * 1000,
+    elapsed,
+    running,
+    speed,
+  );
   if (!item) return null;
   const scene = cue(step, item, zh);
   const data = story(step, item, zh);
@@ -83,7 +94,12 @@ export function Stage({
           {clock(steps.reduce((a, s) => a + s.seconds, 0))}
         </span>
       </div>
-      <div className="scene-art" data-scene={data.scene} key={step.id}>
+      <div
+        ref={frame}
+        className="scene-art"
+        data-scene={data.scene}
+        key={step.id}
+      >
         <Illustration data={data} zoom={step.zoom || 1} />
         <div className="story-copy">
           <div className="cue-heading">
@@ -91,7 +107,7 @@ export function Stage({
             {scene.title}
           </div>
           <strong className="cue-name">{data.headline}</strong>
-          <div className="cue-detail">{data.detail}</div>
+          <div className="cue-detail detail-reveal">{data.detail}</div>
           <small
             className={
               data.meta.startsWith("CI · ") && data.ci === "FAILURE"
