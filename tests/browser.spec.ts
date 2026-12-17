@@ -431,3 +431,57 @@ test("changing a filter clears previously scoped evidence", async ({
   await page.locator("input[type=search]").fill("new scope");
   await expect(page.locator("aside [aria-live]")).toHaveText("");
 });
+
+test("removing a branch target unlinks its source and undo restores both", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByText(/Add case/).click();
+  const branch = page.getByLabel("Branch", { exact: true });
+  await branch.selectOption({ index: 1 });
+  const target = await branch.inputValue();
+  await page.getByText("Preview branch").click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.locator(".clips button").first().click();
+  await expect(branch).toHaveValue("");
+  await expect(page.locator(".approve [role=alert]")).toHaveCount(0);
+  await page.getByText(/Undo/).click();
+  await page.locator(".clips button").first().click();
+  await expect(branch).toHaveValue(target);
+});
+test("mobile planner, timed code, undo and draft recovery stay usable at 360px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/");
+  await page.locator(".start-case").click();
+  await page.getByText("Plan a tour", { exact: true }).click();
+  await page.getByText("Append for review", { exact: true }).click();
+  await expect(page.locator(".frame .counter")).toBeInViewport();
+  await page.getByLabel("Timeline position").fill("1500");
+  await page.locator(".studio-nav button").nth(2).click();
+  await page.getByText(/Timed subtitles/).click();
+  await page.locator(".inspector details textarea").fill("a\nb");
+  await page.getByText(/Insert at playhead/).click();
+  await page
+    .locator(".inspector fieldset")
+    .first()
+    .getByLabel("English")
+    .fill("Second line");
+  await page.getByLabel(/Highlight line/).fill("2");
+  await expect(page.locator(".frame mark")).toContainText("b");
+  await expect(page.locator(".subtitles")).toHaveText("Second line");
+  await page.getByLabel("Timeline position").fill("0");
+  await expect(page.locator(".frame mark")).toHaveCount(0);
+  await page.getByLabel("seconds", { exact: true }).fill("1");
+  await expect(page.locator(".approve [role=alert]")).toBeVisible();
+  await page.getByText("Restore browser draft").click();
+  await expect(page.locator(".approve [role=alert]")).toHaveCount(0);
+  await page.getByLabel("Timeline position").fill("1500");
+  await expect(page.locator(".frame mark")).toContainText("b");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

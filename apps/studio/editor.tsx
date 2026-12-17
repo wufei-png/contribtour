@@ -1,3 +1,4 @@
+import { Brand } from "../../packages/player/brand.tsx";
 import { VoicePanel } from "./voice-panel.tsx";
 import { Planner } from "./planner.tsx";
 import { Subtitles } from "./subtitles.tsx";
@@ -50,7 +51,10 @@ const blank = (): Tour => ({
 type Frame = { tour: Tour; index: number };
 type Reply = { ref: string; question: string; text: string };
 function Studio({ data: d }: { data: Snapshot }) {
-  const [tour, set] = useState<Tour>(blank);
+  const [tour, set] = useState<Tour>(() => ({
+    ...blank(),
+    title: navigator.language.startsWith("zh") ? "我的导览" : "My tour",
+  }));
   const [index, seek] = useState(0),
     [elapsed, time] = useState(0),
     [running, play] = useState(false);
@@ -89,6 +93,19 @@ function Studio({ data: d }: { data: Snapshot }) {
   const current = preview[cursor];
   const duration = tour.steps.reduce((n, s) => n + s.seconds, 0);
   const storage = "draft:" + d.user;
+  function navigate(section: string) {
+    const el = document.getElementById(section);
+    el?.scrollIntoView({ block: "start" });
+    el?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    document.documentElement.lang = zh ? "zh-CN" : "en";
+    const pause = () => {
+      if (document.hidden) play(false);
+    };
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, [zh]);
   function stop(i: number) {
     play(false);
     seek(i);
@@ -130,6 +147,12 @@ function Studio({ data: d }: { data: Snapshot }) {
     }
   }
   function edit(next: Tour, i = index) {
+    if (
+      next.steps.length &&
+      (next.id !== tour.id || next.steps.length > tour.steps.length) &&
+      matchMedia("(max-width:1060px)").matches
+    )
+      requestAnimationFrame(() => navigate("preview"));
     undo.current = [...undo.current.slice(-59), { tour, index }];
     redo.current = [];
     apply({
@@ -230,6 +253,11 @@ function Studio({ data: d }: { data: Snapshot }) {
     return () => clearInterval(timer);
   }, [running, index, tour]);
   useEffect(() => {
+    const ruler = document.querySelector<HTMLElement>(".ruler>div");
+    const selected = ruler?.querySelector<HTMLElement>("[aria-current=true]");
+    if (ruler && selected)
+      ruler.scrollLeft =
+        selected.offsetLeft - (ruler.clientWidth - selected.offsetWidth) / 2;
     const list = document.querySelector<HTMLElement>(".clips");
     const clip = list?.querySelector<HTMLElement>("[aria-current=true]");
     if (
@@ -239,7 +267,7 @@ function Studio({ data: d }: { data: Snapshot }) {
         clip.offsetTop + clip.offsetHeight > list.scrollTop + list.clientHeight)
     )
       list.scrollTop = clip.offsetTop - 30;
-  }, [index]);
+  }, [index, active?.id]);
   function cancel() {
     pending.current?.abort();
     wait(false);
@@ -337,9 +365,7 @@ function Studio({ data: d }: { data: Snapshot }) {
   return (
     <main className="studio">
       <header>
-        <b className="logo">
-          <em>◈</em> ContribTour <small>STUDIO</small>
-        </b>
+        <Brand studio />
         <span>
           @{d.user} ·{" "}
           {__PORTABLE__
@@ -382,14 +408,23 @@ function Studio({ data: d }: { data: Snapshot }) {
               ? t("In memory", "尚未下载")
               : t("Local draft", "本机草稿")}
         </span>
-        <button onClick={() => edit(blank(), 0)}>
+        <button
+          onClick={() =>
+            edit({ ...blank(), title: t("My tour", "我的导览") }, 0)
+          }
+        >
           {t("New tour", "新建导览")}
         </button>
         {!__PORTABLE__ && (
           <button
             onClick={() => {
               try {
-                restore(JSON.parse(localStorage.getItem(storage) || "null"));
+                const saved = localStorage.getItem(storage);
+                if (!saved) {
+                  notify(t("No saved draft yet.", "暂无已保存的草稿。"));
+                  return;
+                }
+                restore(JSON.parse(saved));
               } catch {
                 notify("No draft");
               }
@@ -424,8 +459,24 @@ function Studio({ data: d }: { data: Snapshot }) {
           {message}
         </p>
       )}
+      <nav className="studio-nav" aria-label={t("Studio panels", "工作区导航")}>
+        {[
+          ["library", t("Sources", "证据库")],
+          ["preview", t("Player", "预览")],
+          ["script", t("Script", "文案")],
+          ["sequence", t("Sequence", "时间线")],
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            disabled={id === "script" && !active}
+            onClick={() => navigate(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       <div className="workspace">
-        <div className="bin">
+        <div className="bin" id="library" tabIndex={-1}>
           <Planner
             model={__PORTABLE__ ? undefined : d.localModel?.model}
             version={d.version}
@@ -468,6 +519,16 @@ function Studio({ data: d }: { data: Snapshot }) {
                 {item.kind.toUpperCase()} · {item.state} · {item.date}
               </small>
               <h4>{item.title}</h4>
+              {item.url && (
+                <a
+                  className="original"
+                  href={item.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t("Original record", "查看原始记录")} ↗
+                </a>
+              )}
               {target && item.id !== target.id && (
                 <button
                   onClick={() => {
@@ -658,22 +719,26 @@ function Studio({ data: d }: { data: Snapshot }) {
               })}
             </details>
           )}
-          <h3>{t("Saved tours", "已有导览")}</h3>
-          {d.tours.map((x) => (
-            <button
-              className="saved"
-              key={x.id + x.version}
-              onClick={() => openRevision(x)}
-            >
-              <small>
-                {x.steps.length} {t("steps", "步")}　↗
-              </small>
-              <br />
-              {x.title}
-            </button>
-          ))}
+          <h3>
+            {t("Saved tours", "已有导览")} <small>{d.tours.length}</small>
+          </h3>
+          <div className="saved-list">
+            {d.tours.map((x) => (
+              <button
+                className="saved"
+                key={x.id + ":" + x.version}
+                onClick={() => openRevision(x)}
+              >
+                <small>
+                  {x.steps.length} {t("steps", "步")}　↗
+                </small>
+                <br />
+                {x.title}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="monitor">
+        <div className="monitor" id="preview" tabIndex={-1}>
           <div className="frame">
             {current && (
               <Stage
@@ -812,35 +877,17 @@ function Studio({ data: d }: { data: Snapshot }) {
                   </small>
                 </>
               ) : (
-                <small>
-                  {t(
-                    "Source preview · add a case to start",
-                    "素材预览 · 添加案例开始创作",
-                  )}
-                </small>
+                <button
+                  className="start-case"
+                  onClick={() => navigate("library")}
+                >
+                  {t("Choose evidence to start", "选取证据开始创作")} ↓
+                </button>
               )}
             </div>
           </div>
           {active && target && (
-            <div className="inspector">
-              {!__PORTABLE__ && d.offlineVoice && (
-                <VoicePanel
-                  key={JSON.stringify([active.id, active.text, active.zh])}
-                  step={active}
-                  zh={zh}
-                  patch={patch}
-                />
-              )}
-              <Subtitles
-                step={active}
-                patch={patch}
-                elapsed={elapsed}
-                zh={zh}
-                seek={(ms) => {
-                  play(false);
-                  time(ms);
-                }}
-              />
+            <div className="inspector" id="script" tabIndex={-1}>
               <h3>
                 {t("Narration", "讲解文案")} <small>{key(target)}</small>
               </h3>
@@ -970,6 +1017,25 @@ function Studio({ data: d }: { data: Snapshot }) {
                   </label>
                 ))}
               </div>
+              {!__PORTABLE__ && d.offlineVoice && (
+                <VoicePanel
+                  key={JSON.stringify([active.id, active.text, active.zh])}
+                  step={active}
+                  zh={zh}
+                  patch={patch}
+                />
+              )}
+              <Subtitles
+                step={active}
+                patch={patch}
+                elapsed={elapsed}
+                zh={zh}
+                seek={(ms) => {
+                  play(false);
+                  time(ms);
+                }}
+              />
+
               <div className="row">
                 <label>
                   {t("Seconds", "秒")}{" "}
@@ -1099,7 +1165,7 @@ function Studio({ data: d }: { data: Snapshot }) {
             </div>
           )}
         </div>
-        <div className="queue">
+        <div className="queue" id="sequence" tabIndex={-1}>
           <h3>
             {t("Timeline", "时间线")} <small>{clock(duration)}</small>
           </h3>
@@ -1131,6 +1197,22 @@ function Studio({ data: d }: { data: Snapshot }) {
                   {cue(s, lookup(s.ref)!, zh).title} · {s.seconds}s
                 </small>
                 <span>{(zh && s.zh) || s.text}</span>
+                {s.branch ||
+                s.audioEn ||
+                s.audioZh ||
+                s.timedText?.length ||
+                s.excerpt ? (
+                  <small className="clip-meta">
+                    {[
+                      s.branch ? "↗ " + t("Branch", "分支") : "",
+                      s.audioEn || s.audioZh ? "♫ " + t("Voice", "旁白") : "",
+                      s.timedText?.length ? "CC " + s.timedText.length : "",
+                      s.excerpt ? "‹/›" : "",
+                    ]
+                      .filter(Boolean)
+                      .join("　")}
+                  </small>
+                ) : null}
               </button>
             ))}
           </div>
@@ -1169,7 +1251,13 @@ function Studio({ data: d }: { data: Snapshot }) {
                 onClick={() =>
                   edit({
                     ...tour,
-                    steps: tour.steps.filter((s) => s !== active),
+                    steps: tour.steps
+                      .filter((s) => s !== active)
+                      .map((s) =>
+                        s.branch === active.id
+                          ? { ...s, branch: undefined }
+                          : s,
+                      ),
                   })
                 }
               >
@@ -1197,7 +1285,23 @@ function Studio({ data: d }: { data: Snapshot }) {
             )}
             {invalid && (
               <p role="alert">
-                {t("Fix draft before export", "请修正草稿后导出")} · {invalid}
+                {t("Fix draft before export", "请修正草稿后导出")} ·{" "}
+                {zh
+                  ? (
+                      {
+                        "Invalid tour": "检查导览名称、版本与步骤",
+                        "Invalid step or missing evidence":
+                          "检查讲解正文、证据与时长（1–600 秒）",
+                        "Broken branch": "分支目标不存在",
+                        "Invalid clip timing, file or volume":
+                          "请检查音轨文件名、时间和音量",
+                        "Invalid subtitle timing or highlighted line":
+                          "请检查字幕时间和代码行号",
+                        "Invalid audio filename": "音频文件名无效",
+                        "Invalid music start": "背景音乐起点需早于本步结束",
+                      } as Record<string, string>
+                    )[invalid] || invalid
+                  : invalid}
               </p>
             )}
             <label>

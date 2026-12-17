@@ -339,3 +339,187 @@
 .studio [role="alert"] {
   color: #ffb785;
 }
+.studio-nav {
+  display: none;
+}
+.studio .toolbar {
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: #101e29ab;
+}
+.studio .toolbar input:first-child {
+  background: #0b1823;
+}
+.studio .toolbar span {
+  color: #a8c5d6;
+}
+.studio .workspace :is(.bin, .monitor, .queue, .inspector) {
+  scroll-margin-top: 68px;
+  outline: none;
+}
+.studio :is(.bin, .queue, .inspector) {
+  background: linear-gradient(160deg, #142733, #0d1a26 65%);
+}
+.bin > .original {
+  display: block;
+  width: fit-content;
+  margin: -8px 0 16px;
+  font-size: 13px;
+}
+.bin > details:first-child {
+  margin: -5px 0 18px;
+  border-top: 0;
+  padding-bottom: 6px;
+}
+.bin > details:first-child :is(select, label, small) {
+  display: block;
+  margin: 8px 0;
+}
+.saved-list {
+  max-height: 36vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.frame .ruler > div {
+  position: relative;
+  scrollbar-width: thin;
+  padding-bottom: 5px;
+}
+.frame .ruler button {
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.frame .ruler input {
+  margin: 0;
+  cursor: pointer;
+}
+.frame .subtitles {
+  font-size: clamp(16px, 1.15vw, 20px);
+  padding: 12px;
+  line-height: 1.5;
+}
+.frame .start-case {
+  color: var(--mint);
+}
+.inspector details {
+  border-top: 1px solid var(--rule);
+  padding: 4px 0;
+}
+.inspector h3 small {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.inspector .row {
+  margin-bottom: 10px;
+}
+.studio details button {
+  margin: 5px 4px 5px 0;
+}
+.studio .clips button {
+  position: relative;
+  padding: 11px 13px 12px;
+}
+.studio .clips button[aria-current="true"] {
+  box-shadow: inset 3px 0 #70e8c7;
+  background: linear-gradient(100deg, #174540, #102e34);
+}
+.clip-meta {
+  display: block;
+  font-size: 11px;
+  margin-top: 6px;
+  color: var(--mint);
+}
+.studio .notice {
+  padding: 10px 14px;
+  background: #292521;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.studio .workspace select,
+.studio .workspace input {
+  min-width: 0;
+}
+.studio .workspace select {
+  text-overflow: ellipsis;
+}
+.studio .load:hover {
+  color: var(--mint);
+  background: #163137;
+}
+@media (max-width: 1060px) {
+  .studio-nav {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #09131cf7;
+    padding: 9px 0;
+    gap: 5px;
+    margin: 0 0 9px;
+  }
+  .studio-nav button {
+    flex: 1 1 0;
+    font-size: 13px;
+    padding: 9px 2px;
+  }
+  .studio .workspace {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio .toolbar {
+    margin: 10px 0 0;
+  }
+}
+@media (max-width: 680px) {
+  .studio {
+    padding-inline: 12px;
+  }
+  .studio header {
+    padding: 10px 0;
+  }
+  .studio .toolbar {
+    padding: 9px;
+    gap: 6px;
+  }
+  .studio .toolbar input:first-child {
+    min-width: 128px;
+  }
+  .studio .toolbar span {
+    flex: 0 1 auto;
+    font-size: 11px;
+  }
+  .studio .toolbar :is(button, .load) {
+    font-size: 12px;
+    padding: 8px 7px;
+  }
+  .studio :is(.frame, .inspector, .bin, .queue) {
+    padding: 12px;
+  }
+  .studio .texts {
+    gap: 0;
+  }
+  .studio .workspace h3 {
+    gap: 10px;
+  }
+  .studio .workspace h3 small {
+    max-width: 58%;
+  }
+  .studio .frame .storyboard {
+    height: 300px;
+    min-height: 0;
+  }
+  .studio .frame .row {
+    gap: 5px;
+  }
+  .studio .workspace button {
+    padding: 9px;
+  }
+  .studio .frame .subtitles {
+    min-height: 0;
+    padding: 8px 0 13px;
+  }
+  .studio .workspace input[type="search"],
+  .studio .texts textarea {
+    font-size: 16px;
+  }
+}
