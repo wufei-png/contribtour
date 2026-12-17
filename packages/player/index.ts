@@ -11,43 +11,61 @@ export function timeline(seconds: number, speed: number, duration?: number) {
 }
 export function facts(x: Activity): Step[] {
   const issue = x.issues[0];
+  const commit =
+    x.evidence.find((e) => e.label.startsWith("Commit ")) ??
+    x.evidence.find((e) => !e.label.startsWith("Merged "));
+  const check =
+    x.evidence.find((e) => e.label.startsWith("GitHub check")) ??
+    x.evidence.find((e) => e.label.includes("test"));
+  const state = x.state + " · " + key(x);
   return [
-    { text: x.title, zh: x.title, source: x.url },
+    {
+      text: x.title,
+      source: x.url,
+      scene: x.kind === "issue" ? "problem" : "record",
+    },
     ...(issue
       ? [
           {
             text: issue.name + " · " + issue.title,
-            zh: issue.name + " · " + issue.title,
             source: issue.url,
+            scene: "problem",
           },
         ]
       : []),
-    ...x.evidence
-      .slice(0, 2)
-      .map((e) => ({ text: e.label, zh: e.label, source: e.url })),
+    ...(commit
+      ? [{ text: commit.label, source: commit.url, scene: "change" }]
+      : []),
+    ...(check && commit !== check
+      ? [{ text: check.label, source: check.url, scene: "test" }]
+      : []),
     {
       text:
-        x.state +
-        " · " +
-        key(x) +
+        state +
         (issue
           ? issue.direct
             ? " · Closure confirmed"
             : " · Closure by this PR unconfirmed"
           : ""),
       zh:
-        x.state +
-        " · " +
-        key(x) +
+        state +
         (issue
           ? issue.direct
             ? " · 直接关闭已核实"
             : " · 未核实直接关闭"
           : ""),
       source: x.url,
+      scene: "result",
     },
   ].map((s, i) => ({ ...s, id: "fact" + i, seconds: 8, ref: x.id }));
 }
+export const scenes = [
+  "record",
+  "problem",
+  "change",
+  "test",
+  "result",
+] as const;
 export function validate(t: Tour, items: Activity[]) {
   if (
     !t ||
@@ -66,6 +84,7 @@ export function validate(t: Tour, items: Activity[]) {
     const item = items.find((x) => x.id === s.ref);
     if (
       !item ||
+      (s.scene !== undefined && !scenes.some((k) => k === s.scene)) ||
       typeof s.id !== "string" ||
       !s.id ||
       ids.has(s.id) ||
@@ -97,7 +116,8 @@ export function project(t: Tour, items: Activity[]): Tour {
     title: t.title,
     version: t.version,
     steps: t.steps.map(
-      ({ id, text, zh, seconds, ref, source, fingerprint }) => ({
+      ({ id, text, zh, seconds, ref, source, fingerprint, scene }) => ({
+        scene,
         fingerprint:
           typeof fingerprint === "string" && /^[0-9a-f]{1,8}$/.test(fingerprint)
             ? fingerprint

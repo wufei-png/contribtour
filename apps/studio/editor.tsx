@@ -1,7 +1,8 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import {
   key,
+  matches,
   type Tour,
   type Snapshot,
   type Step,
@@ -11,8 +12,12 @@ import {
   changeOrder,
   facts,
   project,
+  scenes,
 } from "../../packages/player/index.ts";
+import { Stage, clock, cue } from "../../packages/player/stage.tsx";
 import "../site/style.css";
+import "./studio.css";
+
 function save(name: string, obj: unknown) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
@@ -22,43 +27,115 @@ function save(name: string, obj: unknown) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+const blank = (): Tour => ({
+  id: crypto.randomUUID(),
+  version: 1,
+  title: "My tour",
+  steps: [],
+});
+type Frame = { tour: Tour; index: number };
+type Reply = { ref: string; question: string; text: string };
 function Studio({ data: d }: { data: Snapshot }) {
-  const [tour, set] = useState<Tour>({
-    id: crypto.randomUUID(),
-    version: 1,
-    title: "My tour",
-    steps: [],
-  });
-  const [fragment, suggest] = useState<{ ref: string; text: string } | null>(
-    null,
-  );
-  const [ref, choose] = useState(d.items[0]?.id);
+  const [tour, set] = useState<Tour>(blank);
+  const [index, seek] = useState(0),
+    [elapsed, time] = useState(0),
+    [running, play] = useState(false);
+  const [filter, search] = useState(""),
+    [ref, choose] = useState(d.items[0]?.id);
+  const [zh, language] = useState(navigator.language.startsWith("zh"));
+  const t = (en: string, cn: string) => (zh ? cn : en);
   const [message, notify] = useState(""),
+    [approval, approve] = useState(false),
+    [saved, cache] = useState(false);
+  const [fragment, suggest] = useState<Reply | null>(null),
     [q, query] = useState(""),
-    [approval, approve] = useState(false);
-  const [index, seek] = useState(0);
-  const item = d.items.find((x) => x.id === ref);
-  function edit(t: Tour) {
-    set(t);
-    try {
-      localStorage.setItem("draft:" + d.user, JSON.stringify(t));
-    } catch {}
+    [busy, wait] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const undo = useRef<Frame[]>([]),
+    redo = useRef<Frame[]>([]),
+    drag = useRef(-1);
+  const by = useMemo(() => new Map(d.items.map((i) => [i.id, i])), [d]);
+  const lookup = (id: string) => by.get(id);
+  const hits = useMemo(
+    () => d.items.filter((i) => matches(i, filter)),
+    [d, filter],
+  );
+  const item = hits.find((x) => x.id === ref) || hits[0];
+  const active = tour.steps[index];
+  const target = active && lookup(active.ref);
+  const preview = active ? tour.steps : item ? facts(item) : [];
+  const cursor = active ? index : 0;
+  const current = preview[cursor];
+  const duration = tour.steps.reduce((n, s) => n + s.seconds, 0);
+  const storage = "draft:" + d.user;
+  function stop(i: number) {
+    play(false);
+    seek(i);
+    time(0);
+  }
+  function apply(frame: Frame) {
+    set(frame.tour);
+    stop(frame.index);
     approve(false);
     notify("");
-    seek(0);
+    try {
+      if (frame.tour.steps.length)
+        localStorage.setItem(storage, JSON.stringify(frame.tour));
+      cache(frame.tour.steps.length > 0);
+    } catch {
+      cache(false);
+      notify(
+        t(
+          "Browser storage unavailable. Save a draft file.",
+          "浏览器存储不可用，请下载草稿。",
+        ),
+      );
+    }
   }
-  function step(i: number, fields: Partial<Step>) {
-    edit({
-      ...tour,
-      steps: tour.steps.map((s, j) => (i === j ? { ...s, ...fields } : s)),
+  function edit(next: Tour, i = index) {
+    undo.current = [...undo.current.slice(-59), { tour, index }];
+    redo.current = [];
+    apply({
+      tour: next,
+      index: Math.max(0, Math.min(i, next.steps.length - 1)),
     });
   }
-  function restore(t: Tour) {
+  function travel(back: boolean) {
+    const from = back ? undo : redo,
+      to = back ? redo : undo;
+    const frame = from.current.pop();
+    if (frame) {
+      to.current.push({ tour, index });
+      apply(frame);
+    }
+  }
+  function move(i: number, j: number) {
+    if (
+      i !== j &&
+      i >= 0 &&
+      i < tour.steps.length &&
+      j >= 0 &&
+      j < tour.steps.length
+    )
+      edit(changeOrder(tour, i, j), j);
+  }
+  function patch(fields: Partial<Step>) {
+    edit({
+      ...tour,
+      steps: tour.steps.map((s, i) => (i === index ? { ...s, ...fields } : s)),
+    });
+  }
+  function restore(doc: Tour) {
     try {
-      project(t, d.items);
-      edit(t);
+      project(doc, d.items);
+      edit(doc, 0);
     } catch {
-      notify("Invalid tour or missing evidence. Keep the original file.");
+      notify(
+        t(
+          "Invalid document or missing evidence. Original file preserved.",
+          "文档无效或证据缺失，原文件保留。",
+        ),
+      );
     }
   }
   function publish() {
@@ -68,287 +145,616 @@ function Studio({ data: d }: { data: Snapshot }) {
           ...tour,
           steps: tour.steps.map((s) => ({
             ...s,
-            fingerprint: basis(d.items.find((x) => x.id === s.ref)!),
+            fingerprint: basis(lookup(s.ref)!),
           })),
         },
         d.items,
       );
-      const previous = d.tours.filter(
-        (t) => !d.demo || !d.items.some((i) => i.id === t.id),
-      );
-      if (previous.some((t) => t.id === doc.id && t.version >= doc.version))
-        throw Error("Increase the version for this tour.");
+      const previous = d.tours.filter((x) => !d.demo || !by.has(x.id));
+      if (previous.some((x) => x.id === doc.id && x.version >= doc.version))
+        throw Error("Increase the version before export.");
       save("tours.json", [doc, ...previous]);
       notify(
-        "Copy the reviewed file to content/tours.json and rebuild. No files were published.",
+        t(
+          "Exported. Review content/tours.json before committing.",
+          "已导出，请复核后替换 content/tours.json 并提交。",
+        ),
       );
     } catch (e) {
       notify(String(e));
     }
   }
-  if (!item) return <main>No public items. Check your snapshot.</main>;
+  useEffect(() => {
+    if (!running || !active) return;
+    const base = performance.now() - elapsed;
+    const timer = setInterval(() => {
+      const v = performance.now() - base;
+      if (v < active.seconds * 1000) time(v);
+      else if (index + 1 < tour.steps.length) {
+        seek(index + 1);
+        time(0);
+      } else stop(0);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [running, index, tour]);
+  useEffect(() => {
+    const list = document.querySelector<HTMLElement>(".clips");
+    const clip = list?.querySelector<HTMLElement>("[aria-current=true]");
+    if (
+      list &&
+      clip &&
+      (clip.offsetTop < list.scrollTop ||
+        clip.offsetTop + clip.offsetHeight > list.scrollTop + list.clientHeight)
+    )
+      list.scrollTop = clip.offsetTop - 30;
+  }, [index]);
+  function cancel() {
+    pending.current?.abort();
+    wait(false);
+  }
+  useEffect(() => {
+    cancel();
+    suggest(null);
+    query("");
+  }, [item?.id]);
+  async function ask(e: React.FormEvent) {
+    e.preventDefault();
+    if (!item || busy) return;
+    const req = new AbortController();
+    pending.current = req;
+    wait(true);
+    play(false);
+    notify("");
+    try {
+      const res = await fetch("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: q,
+          previous: fragment?.ref === item.id ? fragment.question : undefined,
+          ids: [item.id],
+          version: d.version,
+        }),
+        signal: req.signal,
+      });
+      const result = await res.json();
+      if (req.signal.aborted) return;
+      if (!res.ok || !result.ids?.includes(item.id)) throw Error();
+      suggest({ text: result.answer, question: q, ref: item.id });
+      query("");
+    } catch {
+      if (!req.signal.aborted)
+        notify(
+          t(
+            "No verified answer returned. Check endpoint and evidence.",
+            "未收到带有效来源的答复，请检查端点与证据。",
+          ),
+        );
+    } finally {
+      if (pending.current === req) wait(false);
+    }
+  }
+  const invalid = tour.steps.some(
+    (s) => !s.text.trim() || s.seconds < 1 || s.seconds > 600,
+  );
+  const stale = tour.steps.some(
+    (s) => s.fingerprint && s.fingerprint !== basis(lookup(s.ref)!),
+  );
+  if (!d.items.length) return <main>No records in this snapshot.</main>;
   return (
-    <main>
+    <main className="studio">
       <header>
-        <b className="logo">◈ ContribTour Studio</b>
-        <span>Local · @{d.user}</span>
-        <a href="/preview/" target="_blank">
-          Published preview ↗
+        <b className="logo">
+          <em>◈</em> ContribTour <small>STUDIO</small>
+        </b>
+        <span>
+          @{d.user} · {t("Local workspace", "本地工作台")}
+        </span>
+        <button disabled={!undo.current.length} onClick={() => travel(true)}>
+          ↶ {t("Undo", "撤销")}
+        </button>
+        <button disabled={!redo.current.length} onClick={() => travel(false)}>
+          ↷ {t("Redo", "重做")}
+        </button>
+        <button onClick={() => language(!zh)}>{zh ? "EN" : "中文"}</button>
+        <a href="/preview/" target="_blank" rel="noreferrer">
+          {t("Site preview", "站点预览")} ↗
         </a>
       </header>
-      <section>
-        <article>
-          <h2>1 · Evidence</h2>
-          <select value={ref} onChange={(e) => choose(e.target.value)}>
-            {d.items.map((x) => (
+      <div className="toolbar">
+        <input
+          aria-label="Title"
+          value={tour.title}
+          onChange={(e) => edit({ ...tour, title: e.target.value })}
+        />
+        <small>v</small>
+        <input
+          type="number"
+          aria-label="Version"
+          min="1"
+          value={tour.version}
+          onChange={(e) => edit({ ...tour, version: Number(e.target.value) })}
+        />
+        <span>
+          {saved
+            ? t("Saved locally", "本地已保存")
+            : t("Local draft", "本机草稿")}
+        </span>
+        <button onClick={() => edit(blank(), 0)}>
+          {t("New tour", "新建导览")}
+        </button>
+        <button
+          onClick={() => {
+            try {
+              restore(JSON.parse(localStorage.getItem(storage) || "null"));
+            } catch {
+              notify("No draft");
+            }
+          }}
+        >
+          {t("Restore browser draft", "恢复浏览器草稿")}
+        </button>
+        <button onClick={() => save("private-draft.json", tour)}>
+          {t("Save draft", "下载草稿")}
+        </button>
+        <label className="load">
+          {t("Import", "导入")}
+          <input
+            type="file"
+            accept=".json"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              try {
+                restore(JSON.parse(await file.text()));
+              } catch {
+                notify("Invalid JSON");
+              }
+            }}
+          />
+        </label>
+      </div>
+      {message && (
+        <p role="status" className="notice">
+          {message}
+        </p>
+      )}
+      <div className="workspace">
+        <div className="bin">
+          <h3>
+            {t("Evidence", "证据库")}{" "}
+            <small>
+              {hits.length} / {d.items.length}
+            </small>
+          </h3>
+          <input
+            type="search"
+            placeholder={t("Repo, title or #number", "仓库、标题或 #编号")}
+            value={filter}
+            onChange={(e) => search(e.target.value)}
+          />
+          <select
+            aria-label="Evidence"
+            value={item?.id || ""}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {hits.map((x) => (
               <option key={x.id} value={x.id}>
                 {key(x)} · {x.kind} · {x.title}
               </option>
             ))}
           </select>
-          <p>
-            {item.title} · {item.state}
-          </p>
-          <button
-            onClick={() =>
-              edit({
-                ...tour,
-                steps: [
-                  ...tour.steps,
-                  ...facts(item).map((s) => ({
-                    ...s,
-                    id: crypto.randomUUID(),
-                  })),
-                ],
-              })
-            }
-          >
-            ＋ Add case
-          </button>
-          <h3>Ask your model</h3>
-          <p>
-            Only selected public evidence and the question are sent to your
-            configured endpoint.
-          </p>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              notify("…");
-              try {
-                const r = await fetch("/ask", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    question: q,
-                    ids: [ref],
-                    version: d.version,
-                  }),
-                });
-                const result = await r.json();
-                notify(result.answer || "Model disabled or unavailable");
-                suggest(result.answer ? { ref, text: result.answer } : null);
-              } catch {
-                notify("Request failed");
-              }
-            }}
-          >
-            <input
-              value={q}
-              required
-              maxLength={300}
-              onChange={(e) => query(e.target.value)}
-              placeholder="Explain this change"
-            />
-            <button>Ask</button>
-          </form>
-          <p role="status">{message}</p>
-          {fragment && (
-            <button
-              onClick={() => {
-                edit({
-                  ...tour,
-                  steps: [
-                    ...tour.steps,
+          {item ? (
+            <>
+              <small>
+                {item.kind.toUpperCase()} · {item.state} · {item.date}
+              </small>
+              <h4>{item.title}</h4>
+              <button
+                className="play"
+                onClick={() =>
+                  edit(
                     {
-                      id: crypto.randomUUID(),
-                      text: fragment.text,
-                      ref: fragment.ref,
-                      seconds: 12,
+                      ...tour,
+                      steps: [
+                        ...tour.steps,
+                        ...facts(item).map((s) => ({
+                          ...s,
+                          id: crypto.randomUUID(),
+                        })),
+                      ],
                     },
-                  ],
-                });
-                suggest(null);
-              }}
-            >
-              Add AI draft · review required
-            </button>
-          )}
-          <h3>2 · Preview</h3>
-          <p>{tour.steps[index]?.text}</p>
-          {tour.steps.some(
-            (s) =>
-              s.fingerprint &&
-              s.fingerprint !== basis(d.items.find((x) => x.id === s.ref)!),
-          ) && <p>Evidence changed · check your sources before exporting.</p>}
-          <button disabled={!index} onClick={() => seek(index - 1)}>
-            ←
-          </button>{" "}
-          {tour.steps.length ? index + 1 : 0}/{tour.steps.length}{" "}
-          <button
-            disabled={index + 1 >= tour.steps.length}
-            onClick={() => seek(index + 1)}
-          >
-            →
-          </button>
-          <h3>3 · Export</h3>
-          <button
-            onClick={() => {
-              try {
-                restore(
-                  JSON.parse(localStorage.getItem("draft:" + d.user) || "null"),
-                );
-              } catch {
-                notify("No saved draft");
-              }
-            }}
-          >
-            Restore browser draft
-          </button>
-          <button onClick={() => save("private-draft.json", tour)}>
-            Save draft
-          </button>
-          <label>
-            {" "}
-            Import draft
-            <input
-              type="file"
-              accept=".json"
-              onChange={async (e) => {
-                try {
-                  restore(JSON.parse(await e.target.files![0].text()));
-                } catch {
-                  notify("Unreadable file");
+                    tour.steps.length,
+                  )
                 }
-              }}
-            />
-          </label>
-          <p>
+              >
+                ＋ {t("Add case", "加入案例")}
+              </button>
+              <button
+                onClick={() =>
+                  edit(
+                    {
+                      ...tour,
+                      steps: [
+                        ...tour.steps,
+                        {
+                          id: crypto.randomUUID(),
+                          ref: item.id,
+                          text: item.title,
+                          seconds: 9,
+                        },
+                      ],
+                    },
+                    tour.steps.length,
+                  )
+                }
+              >
+                ＋ {t("One step", "单步")}
+              </button>
+              <details open={!!d.localModel}>
+                <summary>{t("Evidence assistant", "证据问答")}</summary>
+                {d.localModel ? (
+                  <>
+                    <small>
+                      {d.localModel.model} · {d.localModel.effort}
+                    </small>
+                    <p>
+                      {t(
+                        "Sends this record and question to your gateway.",
+                        "仅发送所选公开记录和问题。",
+                      )}
+                    </p>
+                    <form onSubmit={ask}>
+                      <input
+                        required
+                        maxLength={300}
+                        placeholder={t(
+                          "Ask about this record",
+                          "就这条证据提问",
+                        )}
+                        value={q}
+                        onChange={(e) => query(e.target.value)}
+                      />
+                      {busy ? (
+                        <button key="cancel" type="button" onClick={cancel}>
+                          {t("Cancel", "取消")}
+                        </button>
+                      ) : (
+                        <button key="send">{t("Ask", "提问")}</button>
+                      )}
+                    </form>
+                    {fragment && fragment.ref === item.id && (
+                      <div className="result">
+                        <small>{fragment.question}</small>
+                        <p>{fragment.text}</p>
+                        {item.url && (
+                          <a href={item.url} rel="noreferrer" target="_blank">
+                            {key(item)} ↗
+                          </a>
+                        )}
+                        <button
+                          onClick={() =>
+                            edit(
+                              {
+                                ...tour,
+                                steps: [
+                                  ...tour.steps,
+                                  {
+                                    id: crypto.randomUUID(),
+                                    text: fragment.text,
+                                    ref: item.id,
+                                    source: item.url,
+                                    seconds: 12,
+                                  },
+                                ],
+                              },
+                              tour.steps.length,
+                            )
+                          }
+                        >
+                          {t(
+                            "Add AI draft · review required",
+                            "加入 AI 草稿 · 需复核",
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p>
+                    {t(
+                      "Off · set MODEL_URL and MODEL in Studio.",
+                      "未开启 · 配置 MODEL_URL 和 MODEL 后重启。",
+                    )}
+                  </p>
+                )}
+              </details>
+            </>
+          ) : (
+            <p>{t("No matches", "无匹配记录")}</p>
+          )}
+          <h3>{t("Saved tours", "已有导览")}</h3>
+          {d.tours.map((x) => (
+            <button
+              className="saved"
+              key={x.id + x.version}
+              onClick={() =>
+                restore({
+                  ...x,
+                  id: d.demo && by.has(x.id) ? crypto.randomUUID() : x.id,
+                  version: x.version + 1,
+                })
+              }
+            >
+              <small>
+                {x.steps.length} {t("steps", "步")}　↗
+              </small>
+              <br />
+              {x.title}
+            </button>
+          ))}
+        </div>
+        <div className="monitor">
+          <div className="frame">
+            {current && (
+              <Stage
+                steps={preview}
+                idx={cursor}
+                lookup={lookup}
+                zh={zh}
+                onJump={(i) =>
+                  active
+                    ? stop(i)
+                    : edit(
+                        {
+                          ...tour,
+                          steps: preview.map((s) => ({
+                            ...s,
+                            id: crypto.randomUUID(),
+                          })),
+                        },
+                        i,
+                      )
+                }
+                running={running}
+                elapsed={elapsed}
+              />
+            )}
+            <p className="subtitles">
+              {current ? (zh && current.zh) || current.text : ""}
+            </p>
+            <div className="row">
+              <button
+                className="play"
+                disabled={!active || invalid}
+                onClick={() => play(!running)}
+              >
+                {running ? t("Ⅱ Pause", "Ⅱ 暂停") : t("▶ Preview", "▶ 预览")}
+              </button>
+              {active ? (
+                <>
+                  <button disabled={!index} onClick={() => stop(index - 1)}>
+                    ←
+                  </button>
+                  <button
+                    disabled={index + 1 >= tour.steps.length}
+                    onClick={() => stop(index + 1)}
+                  >
+                    →
+                  </button>
+                  <small>
+                    {index + 1} / {tour.steps.length}
+                  </small>
+                </>
+              ) : (
+                <small>
+                  {t(
+                    "Source preview · add a case to start",
+                    "素材预览 · 添加案例开始创作",
+                  )}
+                </small>
+              )}
+            </div>
+          </div>
+          {active && target && (
+            <div className="inspector">
+              <h3>
+                {t("Narration", "讲解文案")} <small>{key(target)}</small>
+              </h3>
+              <div className="texts">
+                {[false, true].map((c) => (
+                  <label key={String(c)}>
+                    {c ? "中文" : t("Primary text", "原文")}
+                    <textarea
+                      rows={4}
+                      value={c ? active.zh || "" : active.text}
+                      onChange={(e) =>
+                        patch(
+                          c ? { zh: e.target.value } : { text: e.target.value },
+                        )
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="row">
+                <label>
+                  {t("Seconds", "秒")}{" "}
+                  <input
+                    aria-label="seconds"
+                    type="number"
+                    min={1}
+                    max={600}
+                    value={active.seconds}
+                    onChange={(e) => patch({ seconds: +e.target.value })}
+                  />
+                </label>
+                <select
+                  aria-label="Scene"
+                  value={typeof active.scene === "string" ? active.scene : ""}
+                  onChange={(e) =>
+                    patch({ scene: e.target.value || undefined })
+                  }
+                >
+                  <option value="">{t("Automatic", "自动判断")}</option>
+                  {scenes.map((v, k) => (
+                    <option key={v} value={v}>
+                      {zh ? ["记录", "问题", "修改", "验证", "结果"][k] : v}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Source"
+                  value={
+                    active.source === target.url ? "" : active.source || ""
+                  }
+                  onChange={(e) => patch({ source: e.target.value })}
+                >
+                  <option value="">{t("Primary record", "主要记录")}</option>
+                  {[
+                    ...target.issues.map((i) => ({
+                      label: i.name,
+                      url: i.url,
+                    })),
+                    ...target.evidence,
+                  ]
+                    .filter((v) => v.url && v.url !== target.url)
+                    .map((e, j) => (
+                      <option key={j} value={e.url}>
+                        {e.label}
+                      </option>
+                    ))}
+                </select>
+                {(active.source || target.url) && (
+                  <a
+                    href={active.source || target.url}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {t("Verify", "核验")} ↗
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="queue">
+          <h3>
+            {t("Timeline", "时间线")} <small>{clock(duration)}</small>
+          </h3>
+          <div className="clips">
+            {!active && (
+              <p>
+                {t(
+                  "Add a record or open a saved tour. Drag clips to reorder.",
+                  "加入证据或打开已有导览。可拖动排序。",
+                )}
+              </p>
+            )}
+            {tour.steps.map((s, i) => (
+              <button
+                draggable
+                key={s.id}
+                onDragStart={() => (drag.current = i)}
+                onDragEnd={() => (drag.current = -1)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  move(drag.current, i);
+                }}
+                aria-current={i === index}
+                onClick={() => stop(i)}
+              >
+                <small>
+                  {String(i + 1).padStart(2, "0")} ·{" "}
+                  {cue(s, lookup(s.ref)!, zh).title} · {s.seconds}s
+                </small>
+                <span>{(zh && s.zh) || s.text}</span>
+              </button>
+            ))}
+          </div>
+          {active && (
+            <div className="row">
+              <button
+                disabled={index === 0}
+                onClick={() => move(index, index - 1)}
+              >
+                ↑
+              </button>
+              <button
+                disabled={index === tour.steps.length - 1}
+                onClick={() => move(index, index + 1)}
+              >
+                ↓
+              </button>
+              <button
+                onClick={() =>
+                  edit(
+                    {
+                      ...tour,
+                      steps: tour.steps.flatMap((s, i) =>
+                        i === index
+                          ? [s, { ...s, id: crypto.randomUUID() }]
+                          : [s],
+                      ),
+                    },
+                    index + 1,
+                  )
+                }
+              >
+                {t("Copy", "复制")}
+              </button>
+              <button
+                onClick={() =>
+                  edit({
+                    ...tour,
+                    steps: tour.steps.filter((s) => s !== active),
+                  })
+                }
+              >
+                {t("Remove", "移除")}
+              </button>
+            </div>
+          )}
+          <div className="approve">
+            {stale && (
+              <p>
+                {t(
+                  "Evidence changed · recheck the original source.",
+                  "来源已变化，请核实。",
+                )}
+              </p>
+            )}
+            {invalid && (
+              <p>
+                {t(
+                  "Provide text and 1–600 seconds per step.",
+                  "请填写正文，时长 1–600 秒。",
+                )}
+              </p>
+            )}
             <label>
               <input
                 type="checkbox"
                 checked={approval}
                 onChange={(e) => approve(e.target.checked)}
               />{" "}
-              I reviewed all text and sources for public release
+              {t(
+                "I checked the text and sources for public release",
+                "我已复核所有文案和引用，可用于公开发布",
+              )}
             </label>
-          </p>
-          <button
-            className="play"
-            disabled={!approval || !tour.steps.length}
-            onClick={publish}
-          >
-            Export approved tours
-          </button>
-        </article>
-        <article>
-          <h2>Timeline</h2>
-          <input
-            aria-label="Title"
-            value={tour.title}
-            onChange={(e) => edit({ ...tour, title: e.target.value })}
-          />{" "}
-          v
-          <input
-            type="number"
-            min="1"
-            value={tour.version}
-            style={{ width: 78 }}
-            onChange={(e) => edit({ ...tour, version: Number(e.target.value) })}
-          />
-          {d.tours.map((t) => (
             <button
-              key={t.id + t.version}
-              onClick={() =>
-                restore({
-                  ...t,
-                  id: d.demo ? crypto.randomUUID() : t.id,
-                  version: t.version + 1,
-                })
-              }
+              disabled={!approval || !active || invalid}
+              className="play"
+              onClick={publish}
             >
-              Edit · {t.title}
+              {t("Export approved tours", "导出已审核导览")}
             </button>
-          ))}
-          {tour.steps.map((s, i) => {
-            const source = d.items.find((x) => x.id === s.ref)!;
-            return (
-              <aside key={s.id}>
-                <small>
-                  {i + 1} · {key(source)}
-                </small>
-                <div className="row">
-                  <button onClick={() => edit(changeOrder(tour, i, i - 1))}>
-                    ↑
-                  </button>
-                  <button onClick={() => edit(changeOrder(tour, i, i + 1))}>
-                    ↓
-                  </button>
-                  <input
-                    type="number"
-                    min={1}
-                    max={600}
-                    aria-label="seconds"
-                    style={{ width: 86 }}
-                    value={s.seconds}
-                    onChange={(e) => step(i, { seconds: +e.target.value })}
-                  />{" "}
-                  s
-                  <button
-                    onClick={() =>
-                      edit({
-                        ...tour,
-                        steps: tour.steps.filter((x) => x !== s),
-                      })
-                    }
-                  >
-                    Remove
-                  </button>
-                </div>
-                <textarea
-                  style={{ width: "100%" }}
-                  rows={3}
-                  value={s.text}
-                  onChange={(e) => step(i, { text: e.target.value })}
-                />
-                <textarea
-                  style={{ width: "100%" }}
-                  value={s.zh || ""}
-                  placeholder="中文（可选）"
-                  onChange={(e) => step(i, { zh: e.target.value })}
-                />
-                <select
-                  aria-label="Source"
-                  value={s.source || ""}
-                  onChange={(e) => step(i, { source: e.target.value })}
-                >
-                  <option value="">Primary record</option>
-                  {[
-                    source.url,
-                    ...source.evidence.map((e) => e.url),
-                    ...source.issues.map((e) => e.url),
-                  ]
-                    .filter(Boolean)
-                    .map((url, j) => (
-                      <option key={j} value={url}>
-                        {url}
-                      </option>
-                    ))}
-                </select>
-              </aside>
-            );
-          })}
-        </article>
-      </section>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

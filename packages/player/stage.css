@@ -1,0 +1,160 @@
+.storyboard {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 10px;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 310px;
+  height: 100%;
+  padding: 12px 0;
+  color: #e5f4ff;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    color-mix(in srgb, var(--cue) 13%, transparent),
+    transparent 60%
+  );
+}
+.storyboard .counter {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font:
+    12px ui-monospace,
+    monospace;
+  color: var(--cue);
+  padding: 0 8px;
+}
+.counter span:first-child,
+.cue-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.counter span:last-child {
+  flex-shrink: 0;
+}
+.scene-art {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 0;
+  overflow: hidden;
+}
+.scene-art svg {
+  width: 100%;
+  height: clamp(110px, 18vh, 210px);
+  color: var(--cue);
+  fill: currentColor;
+}
+.scene-art .wire,
+.scene-art .signal,
+.scene-art .orbit,
+.scene-art .halo {
+  fill: none;
+  stroke: currentColor;
+  opacity: 0.28;
+}
+.scene-art .signal {
+  stroke-width: 2;
+  opacity: 0.9;
+  stroke-dasharray: 3 17;
+}
+.scene-art .halo {
+  stroke-width: 4;
+  opacity: 0.85;
+}
+.scene-art .orbit {
+  stroke-dasharray: 1 6;
+  stroke-width: 3;
+  transform-origin: 290px 88px;
+}
+.scene-art .core {
+  fill: #0b1822;
+  stroke: currentColor;
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, currentColor 48%, transparent)
+  );
+}
+.scene-art text {
+  font:
+    500 34px ui-monospace,
+    monospace;
+}
+.cue-heading {
+  font-size: 18px;
+  color: var(--cue);
+  font-weight: 650;
+}
+.cue-name {
+  font:
+    13px/2 ui-monospace,
+    monospace;
+  max-width: 92%;
+  color: #d4e2f4;
+}
+.storyboard .path {
+  display: flex;
+  position: relative;
+  flex-direction: row;
+  inset: auto;
+  padding: 4px;
+  gap: 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #52616e transparent;
+}
+.storyboard .path button {
+  display: grid;
+  text-align: left;
+  align-content: center;
+  gap: 4px;
+  flex: 1 0 142px;
+  background: #0b1725;
+  border: 1px solid #29394b;
+  color: #cdd8e2;
+  padding: 10px;
+  border-radius: 10px;
+}
+.storyboard .path small {
+  margin: 0;
+  font:
+    11px/1.45 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.storyboard .path button[aria-current="true"] {
+  border-color: var(--cue);
+  color: var(--cue);
+  background: color-mix(in srgb, var(--cue) 11%, #081520);
+}
+.storyboard .path button:hover {
+  border-color: var(--cue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .playing .signal {
+    animation: flow 1.4s linear infinite;
+  }
+  .playing .orbit {
+    animation: spin 20s linear infinite;
+  }
+  .scene-art {
+    animation: zoom 0.45s ease-out;
+  }
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -80;
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes zoom {
+    from {
+      opacity: 0.15;
+      transform: scale(0.91);
+    }
+  }
+}

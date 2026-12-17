@@ -1,3 +1,4 @@
+import { Stage, clock } from "../../packages/player/stage.tsx";
 import { rank } from "../../packages/core/rank.ts";
 import { Network } from "./relations.tsx";
 import React, { useMemo, useState, useEffect, useRef } from "react";
@@ -88,13 +89,58 @@ function App({ data: d }: { data: Snapshot }) {
     (d.network && read("view") === "people")
       ? read("view")
       : "map";
+  const [scrubVersion, resetClock] = useState(0);
+  const [theater, focusMode] = useState(false);
+  const [prior, follow] = useState<{
+    id: string;
+    question: string;
+    answer: string;
+  } | null>(null);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (
+        (e.target as HTMLElement).closest(
+          "button,input,select,textarea,a,[contenteditable]",
+        ) ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      )
+        return;
+      if (e.key === "Escape") {
+        if (panel) resume();
+        else focusMode(false);
+        return;
+      }
+      if (!step || panel) return;
+      if (e.key === " ") {
+        e.preventDefault();
+        play(!running);
+      }
+      if (e.key === "ArrowRight" && idx + 1 < doc.steps.length)
+        jump(doc, idx + 1);
+      if (e.key === "ArrowLeft" && idx > 0) jump(doc, idx - 1);
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [url, panel, running]);
+  useEffect(() => {
+    const pause = () => {
+      if (document.hidden) play(false);
+    };
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, []);
   useEffect(() => {
     const active = document.querySelector<HTMLElement>(
-      '.path [aria-current="true"]',
+      '.steps [aria-pressed="true"]',
     );
     if (active?.parentElement)
-      active.parentElement.scrollTop = active.offsetTop - 80;
-  }, [step?.id, view]);
+      active.parentElement.scrollLeft =
+        active.offsetLeft -
+        active.parentElement.offsetLeft -
+        active.parentElement.clientWidth / 2;
+  }, [step?.id]);
   const current = get(read("item")) || item!;
   const saved = useRef<URLSearchParams | null>(null);
   function remember() {
@@ -164,6 +210,9 @@ function App({ data: d }: { data: Snapshot }) {
   const clear = { fix: "", item: "", actor: "", repo: "", q: "", kind: "" };
   function jump(tour: Tour, i = 0, start = false) {
     saved.current = null;
+    follow(null);
+    ask("");
+    cite([]);
     abort.current?.abort();
     respond("");
     setPanel("");
@@ -240,7 +289,7 @@ function App({ data: d }: { data: Snapshot }) {
       } else seek(e);
     }, 100);
     return () => clearInterval(timer);
-  }, [running, step?.id, speed, url]);
+  }, [running, step?.id, speed, url, scrubVersion]);
   useEffect(() => {
     const target = mount.current;
     if (!target) return;
@@ -357,12 +406,13 @@ function App({ data: d }: { data: Snapshot }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question,
+          previous: prior?.id === current.id ? prior.question : undefined,
           ids: [...new Set(rank(rows, question).map((x) => x.id))].slice(0, 80),
           version: d.version,
         }),
         signal: AbortSignal.any([
           controller.signal,
-          AbortSignal.timeout(30000),
+          AbortSignal.timeout(50000),
         ]),
       });
       const result = await res.json();
@@ -378,6 +428,8 @@ function App({ data: d }: { data: Snapshot }) {
           "\n" +
           result.ids.map((id: string) => key(get(id)!)).join(" · "),
       );
+      follow({ id: current.id, question, answer: result.answer });
+      ask("");
       cite(result.ids);
       if (result.action === "focus" && result.ids[0])
         change({ item: result.ids[0] });
@@ -419,7 +471,7 @@ function App({ data: d }: { data: Snapshot }) {
     </small>
   );
   return (
-    <main>
+    <main className={theater ? "theater" : ""}>
       <header>
         <b className="logo">
           <em>◈</em> ContribTour
@@ -470,16 +522,43 @@ function App({ data: d }: { data: Snapshot }) {
       <section>
         <article>
           <div className="row">
-            {badge(item)} <button onClick={download}>↓ MD</button>
+            {badge(item)}{" "}
+            <button
+              onClick={() => {
+                focusMode(!theater);
+                if (!theater) {
+                  change({ view: "path" });
+                  window.scrollTo(0, 0);
+                }
+              }}
+            >
+              {theater ? t("↙ Exit", "↙ 退出") : t("↗ Present", "↗ 演示")}
+            </button>{" "}
+            <button onClick={download}>↓ MD</button>
           </div>
-          <h2>{doc.title}</h2>
+          <h2>{doc.id === "overview" ? item.title : doc.title}</h2>
           <div className="row">
             <small>
               {idx + 1} / {doc.steps.length}　{item.repo}
             </small>
-            <small>{Math.floor(elapsed / 1000)}s</small>
+            <small>
+              {clock(elapsed / 1000)} / {clock(step.seconds)}
+            </small>
           </div>
           <progress value={elapsed} max={step.seconds * 1000} />
+          <input
+            className="scrub"
+            aria-label={t("Seek step", "调整进度")}
+            type="range"
+            min={0}
+            max={step.seconds * 1000}
+            step="100"
+            value={Math.round(elapsed / 100) * 100}
+            onChange={(e) => {
+              seek(+e.target.value);
+              resetClock((n) => n + 1);
+            }}
+          />
           <p key={step.id} className="caption">
             {changed
               ? t(
@@ -571,6 +650,7 @@ function App({ data: d }: { data: Snapshot }) {
                         abort.current?.abort();
                         cite([]);
                         respond("");
+                        follow(null);
                         lock(!scope);
                       }}
                     />
@@ -591,7 +671,20 @@ function App({ data: d }: { data: Snapshot }) {
                     />
                     <button>↗</button>
                   </form>
+                  {prior && prior.id === current.id && (
+                    <small>{prior.question}</small>
+                  )}
                   <p aria-live="polite">{reply}</p>
+                  {reply === "…" && (
+                    <button
+                      onClick={() => {
+                        abort.current?.abort();
+                        respond("");
+                      }}
+                    >
+                      {t("Cancel", "取消")}
+                    </button>
+                  )}
                   {refs.map((id) => (
                     <button key={id} onClick={() => inspect(id)}>
                       {key(get(id)!)}
@@ -712,38 +805,15 @@ function App({ data: d }: { data: Snapshot }) {
           <div id="scene">
             <div ref={mount} id="stage" />
             {view === "path" && (
-              <div className="path">
-                {doc.steps.map((s, i) => {
-                  const x = get(s.ref)!;
-                  const label =
-                    s.source === x.url
-                      ? t("Original record", "原始记录")
-                      : [
-                          ...x.issues.map((e) => ({
-                            label: e.name,
-                            url: e.url,
-                          })),
-                          ...x.evidence,
-                        ].find((e) => s.source && e.url === s.source)?.label;
-                  return (
-                    <button
-                      key={s.id}
-                      aria-current={idx === i}
-                      onClick={() => jump(doc, i)}
-                    >
-                      <b>{i + 1}</b>
-                      <span>
-                        <small>
-                          {key(x)} · {label || x.state}
-                        </small>
-                        {s.fingerprint && s.fingerprint !== basis(x)
-                          ? t("Evidence changed", "证据有变化")
-                          : (zh && s.zh) || s.text}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <Stage
+                steps={doc.steps}
+                idx={idx}
+                lookup={get}
+                zh={zh}
+                onJump={(i) => jump(doc, i)}
+                running={running}
+                elapsed={elapsed}
+              />
             )}
             {view === "people" && (
               <Network

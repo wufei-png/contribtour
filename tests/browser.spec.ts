@@ -54,3 +54,75 @@ test("editing cancels prior approval and private draft can be restored", async (
   await expect(page.locator("textarea").first()).toHaveValue("A changed claim");
   await expect(page.getByText("Export approved tours")).toBeDisabled();
 });
+
+test("presentation mode preserves the playhead while exploring evidence", async ({
+  page,
+}) => {
+  await page.goto(
+    "/preview/#lang=en&view=path&tour=pr101&version=1&step=change",
+  );
+  await page.getByRole("button", { name: /Present/ }).click();
+  const slider = page.getByLabel("Seek step");
+  await slider.fill("3500");
+  await page.getByRole("button", { name: "Evidence", exact: true }).click();
+  await page.locator("[data-view=sun]").click();
+  await page.locator("aside button").first().click();
+  await expect(slider).toHaveValue("3500");
+  await expect(page.locator(".path button[aria-current=true]")).toContainText(
+    "Change",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.locator("header")).toBeVisible();
+});
+test("timeline reorder, undo, redo, preview and reviewed export", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByText("Add case", { exact: false }).click();
+  await page.locator("textarea").first().fill("First proof");
+  await page.getByRole("button", { name: "↓", exact: true }).click();
+  await expect(page.locator(".clips button").nth(1)).toContainText(
+    "First proof",
+  );
+  await page.getByText(/Undo/).click();
+  await expect(page.locator(".clips button").first()).toContainText(
+    "First proof",
+  );
+  await page.getByText(/Redo/).click();
+  await expect(page.locator(".clips button").nth(1)).toContainText(
+    "First proof",
+  );
+  await expect(page.locator(".subtitles")).toHaveText("First proof");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  await page.locator("input[type=checkbox]").check();
+  const download = page.waitForEvent("download");
+  await page.getByText("Export approved tours").click();
+  expect((await download).suggestedFilename()).toBe("tours.json");
+});
+test("assistant adds a cited draft for review without automatically publishing", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({
+      json: { ...(await res.json()), localModel: { model: "fixture" } },
+    });
+  });
+  await page.route("**/ask", (route) =>
+    route.fulfill({
+      json: { answer: "A scoped example", ids: ["pr101"], action: "none" },
+    }),
+  );
+  await page.goto("/");
+  await page.locator("form input").fill("Explain this");
+  await page.locator("form button").click();
+  await page.getByText(/Add AI draft/).click();
+  await expect(page.locator("textarea").first()).toHaveValue(
+    "A scoped example",
+  );
+  await expect(page.getByText("Export approved tours")).toBeDisabled();
+});
