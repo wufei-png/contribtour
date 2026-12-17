@@ -19,7 +19,8 @@
     "dev": "vite apps/site",
     "studio": "node apps/studio/server.ts",
     "preview": "vite preview apps/site",
-    "studio:magpie": "node apps/studio/magpie.ts"
+    "studio:magpie": "node apps/studio/magpie.ts",
+    "recovery": "node apps/cli/recovery.ts"
   },
   "dependencies": {
     "@types/node": "^24.19.5",
