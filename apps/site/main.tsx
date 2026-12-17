@@ -1,4 +1,6 @@
 import { report } from "../../packages/player/report.ts";
+import { captionAt } from "../../packages/player/captions.ts";
+import { Excerpt } from "../../packages/player/excerpt.tsx";
 import { AudioTrack, Mix } from "../../packages/player/audio.tsx";
 import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
@@ -629,8 +631,9 @@ function App({ data: d }: { data: Snapshot }) {
                   "Historical text · evidence changed. Review before continuing.",
                   "历史讲解 · 证据已变化，需复核。",
                 )
-              : (zh && step.zh) || step.text}
+              : captionAt(step, elapsed, zh).text}
           </p>
+          {!changed && <Excerpt step={step} elapsed={elapsed} zh={zh} />}
           {changed && (
             <details>
               <summary>{t("Historical text", "查看旧稿")}</summary>

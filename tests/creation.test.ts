@@ -17,3 +17,12 @@ test("mix uses absolute time, bounded fades and safe filenames", () => {
   assert.throws(() => clips([{ ...clip, file: "../a.wav" }], 10));
   assert.deepEqual(clips([Object.assign({ private: "x" }, clip)], 10), [clip]);
 });
+import { captions, captionAt } from "../packages/player/captions.ts";
+test("timed subtitles seek in both directions and reference existing lines", () => {
+  const row = { at: 2, text: "second", zh: "第二", line: 2 };
+  const s = { text: "first", timedText: captions([row], 4, "a\nb") };
+  assert.equal(captionAt(s, 2000, true).text, "第二");
+  assert.equal(captionAt(s, 1999, false).text, "first");
+  assert.throws(() => captions([row], 4, "a"));
+  assert.throws(() => captions([row, row], 4, "a\nb"));
+});

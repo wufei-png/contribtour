@@ -1,4 +1,7 @@
+import { Subtitles } from "./subtitles.tsx";
 import { Mixer } from "./mixer.tsx";
+import { captionAt } from "../../packages/player/captions.ts";
+import { Excerpt } from "../../packages/player/excerpt.tsx";
 import { AudioTrack, Mix } from "../../packages/player/audio.tsx";
 import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
@@ -729,8 +732,9 @@ function Studio({ data: d }: { data: Snapshot }) {
               </>
             )}
             <p className="subtitles">
-              {current ? (zh && current.zh) || current.text : ""}
+              {current ? captionAt(current, elapsed, zh).text : ""}
             </p>
+            {current && <Excerpt step={current} elapsed={elapsed} zh={zh} />}
             <div className="row">
               <button
                 className="play"
@@ -773,6 +777,16 @@ function Studio({ data: d }: { data: Snapshot }) {
           </div>
           {active && target && (
             <div className="inspector">
+              <Subtitles
+                step={active}
+                patch={patch}
+                elapsed={elapsed}
+                zh={zh}
+                seek={(ms) => {
+                  play(false);
+                  time(ms);
+                }}
+              />
               <h3>
                 {t("Narration", "讲解文案")} <small>{key(target)}</small>
               </h3>

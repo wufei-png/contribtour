@@ -27,6 +27,8 @@ export type Activity = {
   topic?: string;
 };
 export type Step = {
+  excerpt?: string;
+  timedText?: import("../player/captions.ts").Caption[];
   id: string;
   ref: string;
   text: string;

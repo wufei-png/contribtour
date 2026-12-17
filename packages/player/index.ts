@@ -1,3 +1,4 @@
+import { captions } from "./captions.ts";
 import { clips, validAudio } from "./media.ts";
 import type { Activity, Tour, Step } from "../core/index.ts";
 import { key } from "../core/index.ts";
@@ -152,6 +153,7 @@ export function validate(t: Tour, items: Activity[]) {
     for (const name of [s.audioEn, s.audioZh, s.music])
       if (name !== undefined && !validAudio(name))
         throw Error("Invalid audio filename");
+    captions(s.timedText, s.seconds, s.excerpt);
     ids.add(s.id);
   }
 }
@@ -182,6 +184,8 @@ export function project(t: Tour, items: Activity[]): Tour {
         citations,
         provenance,
         branch,
+        timedText,
+        excerpt,
         music,
         musicGain,
         musicStart,
@@ -192,6 +196,8 @@ export function project(t: Tour, items: Activity[]): Tour {
         expectation,
         revision,
       }) => ({
+        timedText: captions(timedText, seconds, excerpt),
+        excerpt,
         citations,
         provenance,
         branch,
@@ -262,6 +268,9 @@ export function revision(s: Step, r: Activity) {
       s.zh,
       s.provenance,
       s.scene,
+      ...(s.excerpt || s.timedText?.length
+        ? [s.excerpt, captions(s.timedText, s.seconds, s.excerpt)]
+        : []),
       ...(s.music || s.voiceGain != null
         ? [s.music, s.musicGain, s.musicStart, s.voiceGain]
         : []),
