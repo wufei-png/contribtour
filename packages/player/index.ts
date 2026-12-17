@@ -60,7 +60,13 @@ export function facts(x: Activity): Step[] {
       source: x.url,
       scene: "result",
     },
-  ].map((s, i) => ({ ...s, id: "fact" + i, seconds: 8, ref: x.id }));
+  ].map((s, i) => ({
+    ...s,
+    provenance: "record" as const,
+    id: "fact" + i,
+    seconds: 8,
+    ref: x.id,
+  }));
 }
 export const scenes = [
   "record",
@@ -99,16 +105,17 @@ export function validate(t: Tour, items: Activity[]) {
       s.seconds > 600
     )
       throw Error("Invalid step or missing evidence");
+    if (!available(s, item)) throw Error("Unknown citation");
     if (
-      s.source != null &&
-      s.source !== "" &&
-      ![
-        item.url,
-        ...item.evidence.map((e) => e.url),
-        ...item.issues.map((e) => e.url),
-      ].includes(s.source as string)
+      s.provenance !== undefined &&
+      !["record", "author", "analysis", "unknown"].includes(s.provenance)
     )
-      throw Error("Unknown citation");
+      throw Error("Invalid provenance");
+    if (
+      s.revision !== undefined &&
+      (typeof s.revision !== "string" || !/^[a-f0-9]{1,8}$/.test(s.revision))
+    )
+      throw Error("Invalid revision");
     ids.add(s.id);
   }
 }
@@ -119,7 +126,22 @@ export function project(t: Tour, items: Activity[]): Tour {
     title: t.title,
     version: t.version,
     steps: t.steps.map(
-      ({ id, text, zh, seconds, ref, source, fingerprint, scene }) => ({
+      ({
+        id,
+        text,
+        zh,
+        seconds,
+        ref,
+        source,
+        fingerprint,
+        scene,
+        citations,
+        provenance,
+        revision,
+      }) => ({
+        citations,
+        provenance,
+        revision,
         scene,
         fingerprint:
           typeof fingerprint === "string" && /^[0-9a-f]{1,8}$/.test(fingerprint)
@@ -146,8 +168,55 @@ export function basis(r: Activity) {
     r.issues,
     r.evidence,
   ]);
+  return hash(text);
+}
+function hash(text: string) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++)
     h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return (h >>> 0).toString(16);
+}
+
+export function available(s: Step, r: Activity) {
+  const allowed = new Set([
+    r.url,
+    ...r.issues.map((x) => x.url),
+    ...r.evidence.map((x) => x.url),
+  ]);
+  return (
+    (s.source === undefined || s.source === "" || allowed.has(s.source)) &&
+    (s.citations === undefined ||
+      (Array.isArray(s.citations) &&
+        s.citations.every((url) => !!url && allowed.has(url))))
+  );
+}
+export function revision(s: Step, r: Activity) {
+  const refs = [...new Set([s.source || r.url, ...(s.citations || [])])];
+  // A primary record can support any part of a narrative. Narrower anchors
+  // invalidate independently, even when other checks on the PR change.
+  return hash(
+    JSON.stringify([
+      s.text,
+      s.zh,
+      s.provenance,
+      s.scene,
+      refs.map((url) =>
+        url === r.url
+          ? basis(r)
+          : [
+              url,
+              r.issues.filter((x) => x.url === url),
+              r.evidence.filter((x) => x.url === url),
+            ],
+      ),
+    ]),
+  );
+}
+export function outdated(s: Step, r: Activity) {
+  return (
+    !available(s, r) ||
+    (s.revision
+      ? s.revision !== revision(s, r)
+      : Boolean(s.fingerprint && s.fingerprint !== basis(r)))
+  );
 }

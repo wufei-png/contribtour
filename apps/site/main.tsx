@@ -11,7 +11,7 @@ import {
   type Tour,
   type Snapshot,
 } from "../../packages/core/index.ts";
-import { basis, facts, timeline } from "../../packages/player/index.ts";
+import { outdated, facts, timeline } from "../../packages/player/index.ts";
 import { engines, render } from "./charts.js";
 import "./style.css";
 
@@ -78,11 +78,7 @@ function App({ data: d }: { data: Snapshot }) {
   );
   const step = doc?.steps[idx],
     item = step && get(step.ref);
-  const changed = !!(
-    step?.fingerprint &&
-    item &&
-    step.fingerprint !== basis(item)
-  );
+  const changed = !!(item && step && outdated(step, item));
   const view =
     Object.hasOwn(engines, read("view")) ||
     read("view") === "path" ||
@@ -578,6 +574,26 @@ function App({ data: d }: { data: Snapshot }) {
               {t("Source", "依据")} ↗
             </a>
           )}
+          {step.provenance && (
+            <small>
+              {" "}
+              ·{" "}
+              {zh
+                ? {
+                    author: "作者自述",
+                    analysis: "分析推断",
+                    record: "来源记录",
+                    unknown: "尚未核验",
+                  }[step.provenance]
+                : step.provenance}
+            </small>
+          )}
+          {step.citations?.map((href, i) => (
+            <a key={href} target="_blank" rel="noreferrer" href={href}>
+              {" "}
+              [{i + 1}] ↗{" "}
+            </a>
+          ))}
           <div className="steps">
             {doc.steps.map((s, i) => (
               <button

@@ -10,7 +10,7 @@ import {
   type Tour,
   type Config,
 } from "../../packages/core/index.ts";
-import { project } from "../../packages/player/index.ts";
+import { available, project } from "../../packages/player/index.ts";
 const cfg: Config = JSON.parse(readFileSync("content/config.json", "utf8"));
 if (cfg.ask) {
   const endpoint = new URL(cfg.ask);
@@ -53,15 +53,7 @@ const data = {
       .filter((t) =>
         t.steps.every((s) => {
           const it = items.find((i) => i.id === s.ref);
-          return (
-            !!it &&
-            (!s.source ||
-              [
-                it.url,
-                ...it.issues.map((i) => i.url),
-                ...it.evidence.map((e) => e.url),
-              ].includes(s.source))
-          );
+          return !!it && available(s, it);
         }),
       )
       .map((t) => project(t, items)),

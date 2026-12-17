@@ -121,3 +121,45 @@ test("per-commit roles follow account exclusions and survive source projection",
   assert.doesNotMatch(step.text, /hidden|bot/);
   assert.equal(step.source, visible.evidence[0].url);
 });
+
+import { available, revision, outdated } from "../packages/player/index.ts";
+test("one step can cite multiple anchors; only relevant changes invalidate it", () => {
+  const evidence = ["commit", "ci", "unrelated"].map((label) => ({
+    label,
+    url: "https://github.com/example/project/" + label,
+  }));
+  const row = { ...item, evidence };
+  const s = {
+    id: "proof",
+    ref: row.id,
+    text: "Verified",
+    seconds: 10,
+    source: evidence[0].url,
+    citations: [evidence[1].url],
+  };
+  const doc = project(
+    {
+      id: "t",
+      version: 1,
+      title: "Test",
+      steps: [{ ...s, revision: revision(s, row) }],
+    },
+    [row],
+  );
+  const step = doc.steps[0];
+  assert.ok(!outdated(step, { ...row, evidence: evidence.slice(0, 2) }));
+  assert.ok(
+    outdated(step, {
+      ...row,
+      evidence: [evidence[0], { ...evidence[1], label: "failed" }],
+    }),
+  );
+  assert.ok(outdated({ ...step, text: "Claim changed" }, row));
+  assert.ok(!available(step, { ...row, evidence: [evidence[0]] }));
+  assert.throws(() =>
+    project(
+      { ...doc, steps: [{ ...s, citations: ["https://invalid.example"] }] },
+      [row],
+    ),
+  );
+});

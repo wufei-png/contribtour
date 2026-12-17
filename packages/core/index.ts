@@ -33,6 +33,9 @@ export type Step = {
   seconds: number;
   zh?: string;
   source?: string;
+  citations?: string[];
+  provenance?: "record" | "author" | "analysis" | "unknown";
+  revision?: string;
   [key: string]: unknown;
 };
 export type Tour = {

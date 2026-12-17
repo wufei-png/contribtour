@@ -8,7 +8,8 @@ import {
   type Step,
 } from "../../packages/core/index.ts";
 import {
-  basis,
+  revision,
+  outdated,
   changeOrder,
   facts,
   project,
@@ -152,7 +153,8 @@ function Studio({ data: d }: { data: Snapshot }) {
           ...tour,
           steps: tour.steps.map((s) => ({
             ...s,
-            fingerprint: basis(lookup(s.ref)!),
+            revision: revision(s, lookup(s.ref)!),
+            fingerprint: undefined,
           })),
         },
         d.items,
@@ -246,9 +248,7 @@ function Studio({ data: d }: { data: Snapshot }) {
   const invalid = tour.steps.some(
     (s) => !s.text.trim() || s.seconds < 1 || s.seconds > 600,
   );
-  const stale = tour.steps.some(
-    (s) => s.fingerprint && s.fingerprint !== basis(lookup(s.ref)!),
-  );
+  const stale = tour.steps.some((s) => outdated(s, lookup(s.ref)!));
   if (!d.items.length) return <main>No records in this snapshot.</main>;
   return (
     <main className="studio">
@@ -462,6 +462,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                                   {
                                     id: crypto.randomUUID(),
                                     text: fragment.text,
+                                    provenance: "analysis",
                                     ref: item.id,
                                     source: item.url,
                                     seconds: 12,
@@ -610,6 +611,21 @@ function Studio({ data: d }: { data: Snapshot }) {
                   />
                 </label>
                 <select
+                  aria-label="Provenance"
+                  value={active.provenance || "author"}
+                  onChange={(e) =>
+                    patch({ provenance: e.target.value as Step["provenance"] })
+                  }
+                >
+                  {["author", "record", "analysis", "unknown"].map((v, i) => (
+                    <option key={v} value={v}>
+                      {zh
+                        ? ["作者自述", "来源记录", "分析推断", "尚未核验"][i]
+                        : v}
+                    </option>
+                  ))}
+                </select>
+                <select
                   aria-label="Scene"
                   value={typeof active.scene === "string" ? active.scene : ""}
                   onChange={(e) =>
@@ -655,6 +671,35 @@ function Studio({ data: d }: { data: Snapshot }) {
                   </a>
                 )}
               </div>
+              <details>
+                <summary>
+                  {t("Additional evidence", "补充证据")} ·{" "}
+                  {active.citations?.length || 0}
+                </summary>
+                {[
+                  ...target.issues.map((e) => ({ url: e.url, label: e.name })),
+                  ...target.evidence,
+                ]
+                  .filter(
+                    (e) =>
+                      e.url && e.url !== target.url && e.url !== active.source,
+                  )
+                  .map((e, i) => (
+                    <button
+                      key={i}
+                      aria-pressed={active.citations?.includes(e.url) || false}
+                      onClick={() =>
+                        patch({
+                          citations: active.citations?.includes(e.url)
+                            ? active.citations.filter((c) => c !== e.url)
+                            : [...(active.citations || []), e.url],
+                        })
+                      }
+                    >
+                      {e.label}
+                    </button>
+                  ))}
+              </details>
             </div>
           )}
         </div>
