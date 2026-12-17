@@ -39,8 +39,16 @@ npx playwright test
 | Ingestion | Full public collection, search splitting, bounded evidence, local SQLite and optional FTS index | Incremental upstream fetching, identity migration, large-corpus synchronization and finer disclosure controls |
 | Evidence | Source links, head checks, roles, direct closure, approved versions and record-change warnings | Per-claim provenance and conflicts, independent release proof, backup and withdrawal drills |
 | Exploration | Three visual engines, tour path, account view, filters, counts and comparisons | Larger graph benchmarks, deeper branch restoration, rich historical timeline |
-| Studio | Local browser draft, file transfer, ordering, bilingual fields, citations, approval and export | Full non-destructive media editor, voice tracks, standalone browser authoring |
+| Studio | Local browser draft, file transfer, ordering, bilingual fields, citations, approval and export | Full non-destructive media editor, voice tracks, offline draft portability across different source snapshots |
 | AI | Optional compatible endpoint, source allow-list, scoped actions and Worker example | Hosted Worker integration, 60-question blind evaluation, multi-turn tool orchestration and semantic claim verification |
 | Usability | Repeatable checks and a fictional walkthrough | Physical devices, broader browser scenarios and real author/visitor study |
 
 Real inference was limited to the opt-in local gateway. No public AI service, npm release or user recruitment is included in these results. A working site does not establish completion of all MVP acceptance criteria.
+
+
+## Budget, evidence and portable Studio iteration
+
+- The 80 local Node checks include 60 synthetic offline preflight cases. They do not represent 60 real calls or a blind quality score. For three sample queries on a local public-activity snapshot the combined serialized request size fell from 22,703 to 10,930 bytes compared with a74651c. UTF-8 bytes are not billable tokens.
+- A single final Studio request through Magpie returned both expected authors for the two commit IDs in Skills #3070. Usage recorded GPT-6 Luna, medium, no swap, 562 input and 50 output tokens. An identical request returned the same result without a second inference. This is a smoke check only.
+- New exports support multiple same-record anchors and per-step provenance. Scoped revision checks ignore unrelated evidence changes, while record-wide and legacy links retain broader checks. No hash proves semantic truth.
+- A separate static editor build uses the public snapshot. A browser test edits a draft in memory and brings it back to local Studio, checking extension preservation and absence of POST requests.

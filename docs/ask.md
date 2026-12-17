@@ -14,7 +14,16 @@ The default is off. Public callers can consume your quota. A CORS origin check i
 
 1. Review `apps/ask/worker.ts`, its SQLite Durable Object and `wrangler.toml`. Use a separate Worker name per deployment. Configure SITE as the exact HTTPS portfolio directory with trailing slash. MODEL_URL is an HTTPS OpenAI-compatible API base including /v1. Choose MODEL and a positive integer DAILY_LIMIT for requests per UTC day. Set MODEL_KEY with Wrangler's secret manager, never as a Pages variable or in a committed file.
 2. Test locally using a mock endpoint before deployment. With an authorized Cloudflare account and Wrangler installed, use `wrangler secret put MODEL_KEY` and `wrangler deploy` from apps/ask. Account plans, network routing and upstream inference can incur charges. This repository does not run those commands.
-3. Set only the public Worker URL in the portfolio's `ask` config. Rebuild. The site sends the question, snapshot version and selected IDs. The Worker retrieves the configured public data, checks scope, reserves visitor and global quota, then sends up to eight public excerpts to the provider. No private drafts are needed. The model must return a JSON answer with source IDs and an action of none, focus or compare.
+3. Set only the public Worker URL in the portfolio's `ask` config. Rebuild. The site sends the question, snapshot version and selected IDs. The Worker retrieves the configured public data, checks scope, reserves visitor and global quota, then sends up to five public excerpts to the provider. No private drafts are needed. The model must return a JSON answer with source IDs and an action of none, focus or compare.
 4. To stop access disable the Worker or set its daily limit to zero, then clear the site setting and rebuild. Disable the endpoint during sensitive withdrawals. Old public snapshots, logs held by providers and downloaded copies may outlive a deployment.
 
 Scope checks verify cited IDs, not semantic correctness. This alpha does not offer verified model compatibility, a hard currency cap, or automatic safety classification. Turn off generation if validation fails.
+
+
+## Budget and offline preflight
+
+Run `node --test tests/evaluation.test.ts` for 60 deterministic synthetic cases (six task families, five development and five held-out IDs per family). These test request formation, candidate ranking and citation boundaries using mock responses. They do not grade natural language answers. Never substitute them for the blind model evaluation.
+
+The serialized source array is limited to 4,096 UTF-8 bytes and five records. The source cap excludes instructions, the question and provider overhead. Output requests use max_tokens of 640 with an explicit effort setting or 400 otherwise. Commit details are selected for attribution questions. Inspect the original evidence for completeness.
+
+Local Studio keeps the last 16 successful or in-flight requests in process memory per provider instance. Keys include snapshot version, source ID list, question and previous question. Errors are evicted. Restart Studio after changing gateway routing or to discard cached replies. No shared response cache is added to the public Worker.

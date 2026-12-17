@@ -13,6 +13,10 @@
 3. Enable **Settings → Pages → GitHub Actions**, allow Actions and run **ContribTour Pages**. It also runs on pushes to main and every six hours. Check the displayed snapshot time. Scheduling can be delayed or disabled for inactive public repositories. Rerun manually after correcting failed or incomplete data.
 4. Only the static `apps/site/dist` directory is deployed. The job does not commit your snapshot or use any model. The generated repository has its own code history. Review upstream changes and back up content before upgrades.
 
+## Edit in a browser
+
+[Open portable Studio](https://wufei-png.github.io/contribtour/studio/) or follow **Studio** on your own site. It loads that portfolio’s public records. You can import an existing single-tour draft, edit, preview and download without installing software. Changes stay in memory until download. There is no server-side save, automatic publication or model connection in this mode. Import drafts only on a site you trust. Private extension fields are preserved in a draft; reviewed exports use a separate allow-list.
+
 ## Local setup
 
 Use Node.js 24.15+ and npm. A real collection uses the authenticated GitHub CLI (`gh`), or a GitHub Actions token. Keep credentials out of site files.
@@ -40,7 +44,7 @@ Use **Present** to hide portfolio navigation and bring the current evidence into
 
 ## Write and share a tour
 
-Search by repository, title or #number. Add a case or a single step, adjust bilingual narration, duration, scene and source in the inspector, and preview the same stage visitors see. Drag a clip or use the arrows to reorder. Undo and redo keep up to 60 edits in memory. All edits clear approval. The browser saves the latest working draft for the selected user. **Save draft** exports a separate backup that can preserve extension fields. Keep private drafts out of Git.
+Search by repository, title or #number. Add a case or a single step, adjust bilingual narration, duration, scene and source in the inspector, and preview the same stage visitors see. Drag a clip or use the arrows to reorder. Undo and redo keep up to 60 edits in memory. All edits clear approval. Local Studio saves the latest working draft for the selected user. **Save draft** exports a separate backup that can preserve extension fields. Keep private drafts out of Git.
 
 Review the text and links, then export the approved tours. Inspect the downloaded JSON, replace `content/tours.json` with it and rebuild. Keep the same account configuration when editing and publishing. Increase the version when editing a prior tour. A change to the associated record flags reviewed steps for another look. Share a particular version and step with **Share**. Markdown export is available from **↓ MD**.
 
