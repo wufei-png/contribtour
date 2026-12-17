@@ -165,7 +165,7 @@ export function project(t: Tour, items: Activity[]): Tour {
           mixClips: clips(
             t.mixClips,
             t.steps.reduce((n, s) => n + s.seconds, 0),
-          ),
+          )?.filter((c) => !c.muted && c.gain > 0),
         }
       : {}),
     id: t.id,

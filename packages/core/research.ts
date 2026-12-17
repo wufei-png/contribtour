@@ -1,5 +1,5 @@
 import type { Activity } from "./index.ts";
-export function paths(rows: Activity[], seedId: string) {
+export function paths(rows: Activity[], seedId: string, network = false) {
   const seed = rows.find((r) => r.id === seedId);
   if (!seed) return [];
   const links = new Set(
@@ -15,7 +15,7 @@ export function paths(rows: Activity[], seedId: string) {
       if ([r.url, ...r.issues.map((i) => i.url)].some((u) => links.has(u)))
         reasons.push("issue");
       if (r.topic && r.topic === seed.topic) reasons.push("topic");
-      if (r.actors.some((a) => !a.bot && authors.has(a.name)))
+      if (network && r.actors.some((a) => !a.bot && authors.has(a.name)))
         reasons.push("actor");
       if (r.repo === seed.repo) reasons.push("repo");
       return { row: r, reasons };

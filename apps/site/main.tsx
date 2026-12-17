@@ -1,3 +1,4 @@
+import { overviewMix } from "../../packages/player/media.ts";
 import { Research } from "./research.tsx";
 import { report } from "../../packages/player/report.ts";
 import { captionAt } from "../../packages/player/captions.ts";
@@ -73,6 +74,7 @@ function App({ data: d }: { data: Snapshot }) {
   }, [d]);
   const overview: Tour = {
     id: "overview",
+    mixClips: overviewMix(primary),
     version: 1,
     title: t("Portfolio tour", "个人导览"),
     steps: primary.flatMap((t) =>
@@ -856,6 +858,7 @@ function App({ data: d }: { data: Snapshot }) {
                     <button>↗</button>
                   </form>
                   <Research
+                    network={d.network}
                     key={JSON.stringify([
                       scope,
                       current.id,

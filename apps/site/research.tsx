@@ -4,6 +4,7 @@ import { key, type Activity } from "../../packages/core/index.ts";
 import { evidenceLine, tool } from "../../packages/core/tools.ts";
 export function Research({
   rows,
+  network,
   seedId,
   zh,
   compare,
@@ -11,6 +12,7 @@ export function Research({
   question,
 }: {
   rows: Activity[];
+  network: boolean;
   seedId: string;
   zh: boolean;
   compare: (ids: string[]) => void;
@@ -22,8 +24,8 @@ export function Research({
     [seed, set] = useState(seedId),
     [picks, pick] = useState<string[]>([]);
   const candidates = useMemo(
-    () => (step ? paths(rows, seed) : []),
-    [step, seed, rows],
+    () => (step ? paths(rows, seed, network) : []),
+    [step, seed, rows, network],
   );
   const selected = rows.filter(
     (r) =>

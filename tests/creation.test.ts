@@ -112,13 +112,32 @@ test("research stays in scope and never joins empty fixture URLs", () => {
   assert.deepEqual(paths(rows.slice(1), rows[0].id), []);
   assert.deepEqual(paths([rows[0]], rows[0].id), []);
   assert.ok(paths(rows, rows[0].id).every((x) => !x.reasons.includes("issue")));
-  const shared = rows
-    .slice(0, 2)
-    .map((r) => ({
-      ...r,
-      issues: [
-        { ...rows[0].issues[0], url: "https://github.com/a/b/issues/2" },
-      ],
-    }));
+  const shared = rows.slice(0, 2).map((r) => ({
+    ...r,
+    issues: [{ ...rows[0].issues[0], url: "https://github.com/a/b/issues/2" }],
+  }));
   assert.equal(paths(shared, shared[0].id)[0].reasons[0], "issue");
+});
+import { overviewMix } from "../packages/player/media.ts";
+test("overview trims tracks at case boundaries and excludes muted assets on export", () => {
+  const d = demo();
+  const clip = {
+    file: "song.wav",
+    start: 1,
+    offset: 0,
+    length: 40,
+    fade: 5,
+    gain: 0.2,
+    muted: false,
+  };
+  const a = { mixClips: [clip], steps: [{ seconds: 5 }] };
+  const merged = overviewMix([a, a]);
+  assert.equal(merged[0].length, 4);
+  assert.equal(merged[1].start, 6);
+  assert.equal(merged[0].fade, 2);
+  const output = project(
+    { ...d.tours[0], mixClips: [{ ...clip, muted: true }] },
+    d.items,
+  );
+  assert.deepEqual(output.mixClips, []);
 });

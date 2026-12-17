@@ -44,3 +44,25 @@ export function sample(c: Clip, seconds: number) {
       c.gain * (c.fade ? Math.min(1, t / c.fade, (c.length - t) / c.fade) : 1),
   };
 }
+
+// A combined overview concatenates timelines. Never let an overlong clip
+// bleed into the following author's case.
+export function overviewMix(
+  tours: { mixClips?: Clip[]; steps: { seconds: number }[] }[],
+) {
+  let offset = 0;
+  return tours.flatMap((t) => {
+    const duration = t.steps.reduce((n, s) => n + s.seconds, 0);
+    const result = (t.mixClips ?? []).map((c) => {
+      const length = Math.min(c.length, duration - c.start);
+      return {
+        ...c,
+        start: c.start + offset,
+        length,
+        fade: Math.min(c.fade, length / 2),
+      };
+    });
+    offset += duration;
+    return result;
+  });
+}
