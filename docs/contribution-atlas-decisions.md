@@ -4,7 +4,7 @@
 
 愿景是让每一次开源贡献都能被探索、理解、讲述和验证。独立产品定名 ContribTour，现有 Contribution Atlas 保留为调研原型。核心目标是让不熟悉作者的人在短时间内理解一项贡献，并能返回原始记录核验。
 
-**当前权限**　立项意向已确认，已授权实施。台账供讨论和核对。待重大问题解决后，统一提交完整方案，进行一次最终设计确认并申请实施授权。此前不创建仓库、不修改现有项目代码、不部署。获得授权后再将台账纳入独立项目文档。
+**状态**　设计于 2026-12-17 获授权实施。本文保留决策依据和验收目标；实际交付范围与未达条件见 [验证报告](./status.md)。
 
 [统一立项与设计方案](./contribtour-design.md) · 交互式样本和竞品调研（本地调研记录） · [现有原型](https://wufei-png.github.io/wufei-png/contributions/) · [原型基线 e0fef83](https://github.com/wufei-png/wufei-png/tree/e0fef8345b11a7973c6a2c4a2c02e26190223270)
 
@@ -272,13 +272,13 @@
 
 ## 五、待决事项与变更历史
 
-**决策来源**　Q1–Q23、Q27、Q32、Q37、Q42–Q43 为用户确认。Q24–Q26、Q28–Q31、Q33–Q36、Q38–Q41、Q44–Q48 按授权采纳。第 12 轮已完成方案收敛，尚待用户统一确认和授权。
+**决策来源**　Q1–Q23、Q27、Q32、Q37、Q42–Q43 为用户确认。Q24–Q26、Q28–Q31、Q33–Q36、Q38–Q41、Q44–Q48 按授权采纳。第 12 轮已完成方案收敛，已获得用户统一确认与实施授权。
 
 **命名依据**　同名的 [Hanster-hub/contribution-atlas](https://github.com/Hanster-hub/contribution-atlas) 提供团队贡献看板和积分模式，[roxiproject/contribution-atlas](https://github.com/roxiproject/contribution-atlas) 提供个人热力图与 SVG 导出。2026-12-17 以连写候选名检索 GitHub 仓库名称及 npm 同名条目，未发现 ContribTour、ContribStory 的同名命中。用户选择突出技术导览的 ContribTour。
 
 **许可依据**　对比 [MIT](https://opensource.org/license/mit) 和 [AGPL-3.0](https://opensource.org/license/agpl-v3) 后，用户选择便于复用且包含明文专利许可条款的 Apache-2.0。
 
-**当前待办仅为最终确认与实施授权。** 统一方案包含 MVP 范围、测试门槛、里程碑、重评条件与权限边界。三种已有视图和定时工作流属于原型资产，不自动视为新仓库已交付。用户指定的无模型可用、纯静态部署、模型解耦和项目独立运行持续有效。
+**实施进展见 [验证报告](./status.md)。** 统一方案包含 MVP 范围、测试门槛、里程碑、重评条件与权限边界。三种已有视图和定时工作流属于原型资产，不自动视为新仓库已交付。用户指定的无模型可用、纯静态部署、模型解耦和项目独立运行持续有效。
 
 | 修订 | 讨论范围 | 已确认内容与变更原因 |
 | --- | --- | --- |

@@ -1,9 +1,55 @@
 # ContribTour
 
-Explore the work. Follow the evidence.
+**Explore the work. Follow the evidence.** Build a portfolio from the pull requests, issues and reviews you contribute to other GitHub repositories. Walk a reader from a problem to the people involved, the changes, and the recorded outcome.
 
-An open-source portfolio for guided, verifiable engineering stories. In development.
+[Play the fictional demo](https://wufei-png.github.io/contribtour/#lang=en&view=path&tour=pr101&version=1&step=problem) · [中文演示](https://wufei-png.github.io/contribtour/#lang=zh) · [Create from template](https://github.com/wufei-png/contribtour/generate) · [中文指南](docs/quickstart-zh.md) · [Validation and limits](docs/status.md)
 
-[Design](docs/contribtour-design.md) · [Decisions](docs/contribution-atlas-decisions.md)
+**0.1.0-alpha.1.** The live demo uses fictional examples. The site runs without a model, account system or hosted database. No hosted AI is enabled in this repository.
 
-Apache-2.0 for original code. User content and third-party materials retain their own terms.
+## Make a portfolio
+
+1. Create a repository from this template. Edit `content/config.json` before publishing. Set `user` to your GitHub login. In Actions, `auto` uses the repository owner except in the upstream demo. For an organization, choose a specific user. Local `auto` builds use the demo unless you set `ATLAS_USER`.
+2. Review the scope. Public names in the People view are on by default. Disable aggregation with `network: false`, filter accounts with `excludedAccounts`, or use `repos` as an exact array of allowed owner/repo names. The original attribution on individual records can remain public. Inspect all source links and text before publishing.
+3. Enable **Settings → Pages → GitHub Actions**, allow Actions and run **ContribTour Pages**. It also runs on pushes to main and every six hours. Check the displayed snapshot time. Scheduling can be delayed or disabled for inactive public repositories. Rerun manually after correcting failed or incomplete data.
+4. Only the static `apps/site/dist` directory is deployed. The job does not commit your snapshot or use any model. The generated repository has its own code history. Review upstream changes and back up content before upgrades.
+
+## Local setup
+
+Use Node.js 24.15+ and npm. A real collection uses the authenticated GitHub CLI (`gh`), or a GitHub Actions token. Keep credentials out of site files.
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npm test
+npm run build
+npm run studio
+```
+
+Open [Studio](http://127.0.0.1:4218/) or [the local portfolio](http://127.0.0.1:4218/preview/). For live public data, set your login in the config and rebuild. A one-off local snapshot can also stay outside the deployable directory:
+
+```sh
+ATLAS_USER=YOUR_LOGIN ATLAS_OUTPUT=.atlas/profile.json npm run collect
+ATLAS_SNAPSHOT=.atlas/profile.json npm run studio
+```
+
+This last example uses a POSIX shell. On Windows, set the same environment variables in PowerShell. Build the site at least once before starting Studio.
+
+## Write and share a tour
+
+Choose records in Studio, add cases, edit the text and time per step, select source links, and reorder the timeline. The browser saves the latest working draft for the selected user. **Save draft** exports a separate backup that can preserve extension fields. Keep private drafts out of Git.
+
+Review the text and links, then export the approved tours. Inspect the downloaded JSON, replace `content/tours.json` with it and rebuild. Keep the same account configuration when editing and publishing. Increase the version when editing a prior tour. A change to the associated record flags reviewed steps for another look. Share a particular version and step with **Share**. Markdown export is available from **↓ MD**.
+
+The default automated cards are derived from source metadata. They aren't independent verification of engineering impact. Topic names are rule-based suggestions.
+
+## Optional AI
+
+Studio can call an explicitly configured OpenAI-compatible Chat Completions endpoint using server-side `MODEL_URL` (including the API prefix), `MODEL` and optional `MODEL_KEY`. This can include an existing Magpie, Ollama or LM Studio endpoint. A loopback gateway may still route requests to cloud providers. Verify routing and cost first. No inference occurs until you ask.
+
+For a public read-only endpoint see [Ask setup](docs/ask.md). Keep personal gateways private.
+
+## Project
+
+[Design](docs/contribtour-design.md) · [Decision history](docs/contribution-atlas-decisions.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Original software is licensed under [Apache-2.0](LICENSE). The [vendored libraries](apps/site/public/vendor) have their own notices. The license does not cover users' portfolios, third-party GitHub content or model weights.
