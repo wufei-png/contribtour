@@ -63,3 +63,12 @@ For a public read-only endpoint see [Ask setup](docs/ask.md). Keep personal gate
 [Design](docs/contribtour-design.md) · [Decision history](docs/contribution-atlas-decisions.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Original software is licensed under [Apache-2.0](LICENSE). The [vendored libraries](apps/site/public/vendor) have their own notices. The license does not cover users' portfolios, third-party GitHub content or model weights.
+
+## Static container
+
+Build and review your public snapshot with `npm run build`, then run
+`docker build -t contribtour:local .` and
+`docker run --rm -p 127.0.0.1:4268:8080 contribtour:local`.
+Open http://127.0.0.1:4268/ or /studio/. The container serves only
+apps/site/dist, without local drafts, SQLite, inference credentials or a model server.
+Rebuild it after updating the data or withdrawing content.

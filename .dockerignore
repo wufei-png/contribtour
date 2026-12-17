@@ -1,0 +1,5 @@
+**
+!apps/
+!apps/site/
+!apps/site/dist/
+!apps/site/dist/**
