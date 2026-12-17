@@ -1,3 +1,4 @@
+import { report } from "../../packages/player/report.ts";
 import { AudioTrack } from "../../packages/player/audio.tsx";
 import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
@@ -374,23 +375,9 @@ function App({ data: d }: { data: Snapshot }) {
     };
   }, [url]);
   function download() {
-    const lines = [
-      "# " + doc.title,
-      ...doc.steps.map((s) => {
-        const i = get(s.ref)!;
-        return (
-          "- " +
-          ((zh && s.zh) || s.text) +
-          " — " +
-          key(i) +
-          " " +
-          (s.source || i.url)
-        );
-      }),
-    ];
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
-      new Blob([lines.join("\n\n")], { type: "text/markdown" }),
+      new Blob([report(doc, get, zh, d.at)], { type: "text/markdown" }),
     );
     a.download = "tour.md";
     a.click();

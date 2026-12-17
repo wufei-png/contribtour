@@ -226,3 +226,34 @@ test("approved bilingual clips round-trip; paths and remote URLs are rejected", 
       project({ ...tour, steps: [{ ...step, audioEn }] }, [item]),
     );
 });
+import { report } from "../packages/player/report.ts";
+test("export omits a stale assertion and its obsolete links, retaining other sources", () => {
+  const source = "https://github.com/sample/repo/pull/3";
+  const url = source + "/files";
+  const row = { ...item, url: source, evidence: [{ url, label: "Diff" }] };
+  const base = {
+    id: "a",
+    ref: row.id,
+    text: "Old result",
+    seconds: 2,
+    source: url,
+  };
+  const doc = {
+    id: "demo",
+    title: "Example",
+    version: 2,
+    steps: [
+      { ...base, revision: "bad" },
+      { ...base, id: "b", text: "Current", source, citations: [url] },
+    ],
+  };
+  const text = report(doc, () => row, false, "now");
+  assert.doesNotMatch(text, /Old result/);
+  assert.match(text, /claim omitted/);
+  assert.ok(text.includes("<" + url + ">"));
+  assert.ok(text.includes("Current"));
+  assert.doesNotMatch(
+    report(doc, () => undefined, true, "now"),
+    /Current|github.com/,
+  );
+});
