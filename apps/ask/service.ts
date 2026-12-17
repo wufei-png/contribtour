@@ -1,4 +1,4 @@
-import { parseClaims, claimMessages, readClaims } from "./claims.ts";
+import { parseClaims, verdictMessages, verdicts } from "./claims.ts";
 import { refine, type Retrieval } from "./retrieval.ts";
 import {
   compareNumbers,
@@ -146,7 +146,7 @@ export async function answer(
           ? { reasoning_effort: provider.MODEL_EFFORT }
           : {}),
         messages: claims
-          ? claimMessages(sources, claims)
+          ? verdictMessages(sources, claims)
           : [
               {
                 role: "system",
@@ -191,26 +191,28 @@ export async function answer(
       .replace(/\s*```$/, ""),
   );
   if (claims) {
-    const { values, ids } = readClaims(out, claims, sources);
+    const checks = verdicts(out, claims, sources);
     const zh = /[\u3400-\u9fff]/.test(input.question);
+    const labels = zh
+      ? { yes: "有证据支持", no: "存在反证", unknown: "证据不足" }
+      : { yes: "Supported", no: "Contradicted", unknown: "Not established" };
+    const ids = [...new Set(checks.flatMap((c) => c.ids))];
     return {
-      answer: Object.values(claims)
-        .map(
-          (text, i) =>
-            text +
-            " — " +
-            (values[i]
-              ? zh
-                ? "有证据支持"
-                : "Supported"
-              : zh
-                ? "证据不足"
-                : "Not established"),
-        )
-        .join("\n"),
+      checks,
       ids,
       action: "none",
-      values,
+      values: checks.map((c) =>
+        c.status === "unknown" ? null : c.status === "yes",
+      ),
+      answer: checks
+        .map(
+          (c) =>
+            c.text +
+            " — " +
+            labels[c.status] +
+            c.ids.map((id) => " [" + (ids.indexOf(id) + 1) + "]").join(""),
+        )
+        .join("\n"),
     };
   }
   if (

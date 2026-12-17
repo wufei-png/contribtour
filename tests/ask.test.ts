@@ -173,9 +173,8 @@ test("named questions map by key, not position, and never invoke actions", async
           {
             message: {
               content: JSON.stringify({
-                ids: ["pr101"],
-                published: false,
-                merged: true,
+                published: ["unknown"],
+                merged: ["yes", "pr101"],
               }),
             },
           },
@@ -184,7 +183,7 @@ test("named questions map by key, not position, and never invoke actions", async
     },
   );
   assert.equal(result.action, "none");
-  assert.equal(result.answer, "已合并？ — 有证据支持\n已发布？ — 证据不足");
+  assert.equal(result.answer, "已合并？ — 有证据支持 [1]\n已发布？ — 证据不足");
 });
 test("claim validation rejects missing, extraneous, mistyped and out-of-scope fields", () => {
   const q = parseClaims("/verify merged? | released?")!;
@@ -230,4 +229,19 @@ test("multi-record verification lists states without invoking the model", async 
   );
   assert.deepEqual(restricted.ids, []);
   assert.match(restricted.answer, /Missing/);
+});
+import { verdicts } from "../apps/ask/claims.ts";
+test("distinguish abstention, contradiction, invalid shape and unrelated citations", () => {
+  const claim = { a: "#101 merged?" };
+  const read = (a: unknown) => verdicts({ a }, claim, snapshot.items);
+  assert.equal(read(["unknown"])[0].status, "unknown");
+  assert.equal(read(["no", "pr101"])[0].status, "no");
+  assert.throws(() => read(false), /format/);
+  for (const a of [
+    ["yes"],
+    ["yes", "pr111"],
+    ["unknown", "private"],
+    ["yes", "pr101", "pr101"],
+  ])
+    assert.throws(() => read(a), /citation/);
 });

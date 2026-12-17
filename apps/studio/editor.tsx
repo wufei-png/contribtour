@@ -237,6 +237,11 @@ function Studio({ data: d }: { data: Snapshot }) {
       });
       const result = await res.json();
       if (req.signal.aborted) return;
+      if (res.ok && result.checks?.length && result.ids.length === 0) {
+        suggest(null);
+        notify(result.answer);
+        return;
+      }
       if (!res.ok || !result.ids?.includes(item.id)) throw Error();
       suggest({ text: result.answer, question: q, ref: item.id });
       query("");

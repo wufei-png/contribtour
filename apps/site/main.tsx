@@ -462,7 +462,12 @@ function App({ data: d }: { data: Snapshot }) {
           "\n" +
           result.answer +
           "\n\n" +
-          result.ids.map((id: string) => evidenceLine(get(id)!, zh)).join("\n"),
+          result.ids
+            .map(
+              (id: string, i: number) =>
+                "[" + (i + 1) + "] " + evidenceLine(get(id)!, zh),
+            )
+            .join("\n"),
       );
       follow([...history, { ids: result.ids, question }].slice(-3));
       ask("");
