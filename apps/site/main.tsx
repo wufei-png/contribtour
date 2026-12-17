@@ -442,19 +442,23 @@ function App({ data: d }: { data: Snapshot }) {
         throw Error();
       if (controller.signal.aborted) return;
       respond(
-        t(
-          "Model interpretation · verify against these records",
-          "模型解读 · 请对照以下原始记录",
-        ) +
+        (result.fallback || result.calculated
+          ? t("Local lookup", "本地查询")
+          : t(
+              "Model interpretation · verify against these records",
+              "模型解读 · 请对照以下原始记录",
+            )) +
           "\n" +
           result.answer +
-          "\n\n" +
-          result.ids
-            .map(
-              (id: string, i: number) =>
-                "[" + (i + 1) + "] " + evidenceLine(get(id)!, zh),
-            )
-            .join("\n"),
+          (result.fallback || result.calculated
+            ? ""
+            : "\n\n" +
+              result.ids
+                .map(
+                  (id: string, i: number) =>
+                    "[" + (i + 1) + "] " + evidenceLine(get(id)!, zh),
+                )
+                .join("\n")),
       );
       follow([...history, { ids: result.ids, question }].slice(-3));
       ask("");

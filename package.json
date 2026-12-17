@@ -1,7 +1,7 @@
 {
   "name": "contribtour",
   "private": true,
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
@@ -20,6 +20,7 @@
     "studio": "node apps/studio/server.ts",
     "preview": "vite preview apps/site",
     "studio:magpie": "node apps/studio/magpie.ts",
+    "studio:terra": "node apps/studio/magpie.ts --terra",
     "recovery": "node apps/cli/recovery.ts"
   },
   "dependencies": {

@@ -126,6 +126,39 @@ test("assistant adds a cited draft for review without automatically publishing",
   );
   await expect(page.getByText("Export approved tours")).toBeDisabled();
 });
+test("Studio withdraws the previous suggestion after rejected citations", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({
+      json: { ...(await res.json()), localModel: { model: "fixture" } },
+    });
+  });
+  await page.route("**/ask", (route) =>
+    route.fulfill({
+      json: { answer: "A scoped example", ids: ["pr101"], action: "none" },
+    }),
+  );
+  await page.goto("/");
+  await page.locator("form input").fill("Explain this");
+  await page.locator("form button").click();
+  await expect(page.getByText(/Add AI draft/)).toBeVisible();
+  await page.route("**/ask", (route) =>
+    route.fulfill({
+      json: {
+        answer: "Record facts only",
+        ids: ["pr101"],
+        action: "none",
+        fallback: true,
+      },
+    }),
+  );
+  await page.locator("form input").fill("/verify Released?");
+  await page.locator("form button").click();
+  await expect(page.getByText("Record facts only")).toBeVisible();
+  await expect(page.getByText(/Add AI draft/)).toHaveCount(0);
+});
 test("Studio tracks the active tour source and respects a manual library pick", async ({
   page,
 }) => {

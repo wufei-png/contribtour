@@ -90,3 +90,18 @@ Q23: multi-PR /verify now routes to deterministic status lookup. No reruns
 of the exposed holdout count as blind validation. Real-user testing, device
 trials, open-ended adjudication, public Worker deployment and third-party
 provider verification remain outstanding.
+
+## 0.1.0-alpha.4 · 2026-12-17
+
+Q8/Q9 now support localized narration plus one timed music track per step,
+with independent levels. Tests use a generated WAV and simulated viewports.
+Device playback, voice quality and full timeline editing remain open.
+Markdown exports omit stale claims and retain secondary evidence links.
+
+Q23/Q46 now use per-claim verdicts with explicit abstention. Rejected outputs
+show scoped record facts without adding a Studio suggestion. [Paired results](paired.md)
+show 19/90 exact outcomes for Luna and 84/90 for Terra. These represent
+30 synthetic questions repeated three times. Terra reached the fixture gates
+with no coverage margin. Human adjudication, independent real-world samples,
+Q47 device and user trials, and production hosting remain open. Neither
+browser inference nor an autonomous planner is required to run the static demo.

@@ -48,12 +48,16 @@ In an AI-enabled preview, choose **Check claims** or type
 `/verify Merged? | Released?` in the Ask field. Separate up to six short
 questions with a vertical bar. Optional descriptive field names use
 `/verify merged=PR #3070 merged? | deployed=Deployed in production?`.
-The application validates the exact keys, boolean values and cited IDs,
-then renders results in input order. “Not established” means the selected
-evidence is insufficient. It does not prove the opposite. IDs are shared
-across the response, not assigned per assertion. The check cannot trigger
-navigation or change a published record. Review the source before relying
-on an answer. Use /facts for zero-token lookups.
+Each named field returns a verdict and its own record IDs. Support and
+contradiction both require citations. Unknown can omit them. “Not established”
+means the selected evidence is insufficient. It does not prove the opposite.
+Record membership and explicit PR numbers are checked. Meaning still requires
+human review. Multiple PR numbers trigger a local status comparison. Use
+/facts for zero-token lookups.
 
-See [the paired evaluation](batch-evaluation.md) for measured overhead,
-limitations and the historical failure.
+If the model returns malformed claims or invalid citations, the app discards
+the response and lists facts from the records included in that request.
+Studio clears the old suggestion and offers no draft action for this result.
+No retry or model substitution occurs. Route, version and permission errors
+remain errors. The [paired evaluation](paired.md) scores raw verdicts before
+these safeguards. Keep [earlier binary results](batch-evaluation.md) separate.

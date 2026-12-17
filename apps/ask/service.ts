@@ -2,6 +2,7 @@ import { parseClaims, verdictMessages, verdicts } from "./claims.ts";
 import { refine, type Retrieval } from "./retrieval.ts";
 import {
   compareNumbers,
+  evidenceLine,
   context,
   type Turn,
 } from "../../packages/core/tools.ts";
@@ -51,7 +52,7 @@ export function pack(rows: Activity[], question: string, ordered = false) {
 }
 
 export function localAnswers(provider: Provider, send: typeof fetch = fetch) {
-  const cache = new Map<string, ReturnType<typeof answer>>();
+  const cache = new Map<string, ReturnType<typeof checkedAnswer>>();
   return (data: Snapshot, input: Question) => {
     const k = JSON.stringify([data.version, input]);
     const found = cache.get(k);
@@ -70,6 +71,14 @@ export function localAnswers(provider: Provider, send: typeof fetch = fetch) {
     });
     return request;
   };
+}
+
+class RejectedVerdict extends Error {
+  readonly records: Activity[];
+  constructor(reason: string, records: Activity[]) {
+    super(reason);
+    this.records = records;
+  }
 }
 
 export async function answer(
@@ -184,14 +193,32 @@ export async function answer(
         )))
   )
     throw Error("route mismatch");
-  const out = JSON.parse(
-    body.choices[0].message.content
-      .trim()
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/, ""),
-  );
+  const decode = () =>
+    JSON.parse(
+      body.choices[0].message.content
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/, ""),
+    );
   if (claims) {
-    const checks = verdicts(out, claims, sources);
+    let checks;
+    try {
+      checks = verdicts(decode(), claims, sources);
+    } catch (error) {
+      if (
+        error instanceof SyntaxError ||
+        error instanceof TypeError ||
+        (error instanceof Error &&
+          ["format", "citation"].includes(error.message))
+      )
+        throw new RejectedVerdict(
+          error instanceof Error && error.message === "citation"
+            ? "citation"
+            : "format",
+          sources.map((s) => allowed.get(s.id)!),
+        );
+      throw error;
+    }
     const zh = /[\u3400-\u9fff]/.test(input.question);
     const labels = zh
       ? { yes: "有证据支持", no: "存在反证", unknown: "证据不足" }
@@ -215,6 +242,7 @@ export async function answer(
         .join("\n"),
     };
   }
+  const out = decode();
   if (
     typeof out.answer !== "string" ||
     !out.answer.trim() ||
@@ -247,8 +275,24 @@ export async function checkedAnswer(...args: Parameters<typeof answer>) {
         rows,
         /[\u3400-\u9fff]/.test(input.question),
       );
-      if (local) return local;
+      if (local) return { ...local, calculated: true };
     }
   }
-  return answer(...args);
+  try {
+    return await answer(...args);
+  } catch (error) {
+    if (!(error instanceof RejectedVerdict)) throw error;
+    const zh = /[一-鿿]/.test(input.question);
+    return {
+      fallback: true,
+      action: "none",
+      ids: error.records.map((r) => r.id),
+      answer: [
+        zh
+          ? "模型格式或引用校验未通过，仅列出原始记录事实。"
+          : "Model format or citations rejected. Record facts only.",
+        ...error.records.map((r) => evidenceLine(r, zh)),
+      ].join("\n"),
+    };
+  }
 }

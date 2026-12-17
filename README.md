@@ -4,7 +4,7 @@
 
 [Play the fictional demo](https://wufei-png.github.io/contribtour/#lang=en&view=path&tour=pr101&version=1&step=problem) · [中文演示](https://wufei-png.github.io/contribtour/#lang=zh) · [Create from template](https://github.com/wufei-png/contribtour/generate) · [中文指南](docs/quickstart-zh.md) · [Validation and limits](docs/status.md)
 
-**0.1.0-alpha.3.** The live demo uses fictional examples. The site runs without a model, account system or hosted database. No hosted AI is enabled in this repository.
+**0.1.0-alpha.4.** The live demo uses fictional examples. The site runs without a model, account system or hosted database. No hosted AI is enabled in this repository.
 
 ## Make a portfolio
 
@@ -54,7 +54,7 @@ The default automated cards are derived from source metadata. They aren't indepe
 
 Studio can call an explicitly configured OpenAI-compatible Chat Completions endpoint using server-side `MODEL_URL` (including the API prefix), `MODEL` and optional `MODEL_KEY`. This can include an existing Magpie, Ollama or LM Studio endpoint. A loopback gateway may still route requests to cloud providers. Verify routing and cost first. No inference occurs until you ask.
 
-For the opt-in local GPT-6 Luna preset, run `npm run studio:magpie` instead of `npm run studio`. It requires a running loopback Magpie gateway and checks that `codex/gpt-6-luna` advertises medium reasoning. Both Studio and its local site preview can ask questions. The public demo remains disconnected. [Configuration and live verification](docs/ask.md).
+For the opt-in local GPT-6 Luna preset, run `npm run studio:magpie` instead of `npm run studio`. It requires a running loopback Magpie gateway and checks that `codex/gpt-6-luna` advertises medium reasoning. For an explicit GPT-6.1 Terra medium session use `npm run studio:terra`. See [paired verification results and costs](docs/paired.md). Neither preset switches models automatically. Both Studio and its local site preview can ask questions. The public demo remains disconnected. [Configuration and live verification](docs/ask.md).
 
 For a public read-only endpoint see [Ask setup](docs/ask.md). Keep personal gateways private.
 
@@ -77,7 +77,7 @@ Rebuild it after updating the data or withdrawing content.
 
 Put approved audio under `content/audio/`. Use a filename such as `intro-en.wav`
 in Studio, one per language per step (mp3, wav, ogg, m4a). Only referenced
-tracks are copied into the build. The step duration controls the cut. A missing
+tracks are copied into the build. Each step can also mix a background track with its own start time and separate music and narration levels. The step duration controls the cut. A missing
 language or unavailable voice leaves the text controls usable. Never commit
 private recordings to a public template.
 

@@ -245,3 +245,47 @@ test("distinguish abstention, contradiction, invalid shape and unrelated citatio
   ])
     assert.throws(() => read(a), /citation/);
 });
+
+test("invalid verdicts show only packed facts without a retry or a route bypass", async () => {
+  const q = { ...input, question: "/verify #101 已合并？" };
+  for (const content of ['{"claim1":["yes","pr111"]}', "broken", "{}"]) {
+    let calls = 0;
+    const send = async () => {
+      calls++;
+      return Response.json({ choices: [{ message: { content } }] });
+    };
+    const result = await checkedAnswer(
+      snapshot,
+      q,
+      cfg,
+      async () => true,
+      send,
+    );
+    assert.ok("fallback" in result && result.fallback);
+    assert.equal(result.action, "none");
+    assert.deepEqual(result.ids, ["pr101"]);
+    assert.match(result.answer, /MERGED/);
+    assert.doesNotMatch(result.answer, /111|broken/);
+    await assert.rejects(
+      checkedAnswer(
+        snapshot,
+        { ...q, version: "old" },
+        cfg,
+        async () => true,
+        send,
+      ),
+      /invalid/,
+    );
+    assert.equal(calls, 1);
+    await assert.rejects(
+      checkedAnswer(
+        snapshot,
+        q,
+        { ...cfg, VERIFY_ROUTE: "1" },
+        async () => true,
+        send,
+      ),
+      /route mismatch/,
+    );
+  }
+});

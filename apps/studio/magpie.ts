@@ -11,7 +11,9 @@ if (
   !origin.port
 )
   throw Error("Start a loopback Magpie gateway first.");
-const model = "codex/gpt-6-luna";
+const model = process.argv.includes("--terra")
+  ? "codex/gpt-6.1-terra"
+  : "codex/gpt-6-luna";
 const url = origin.origin + "/v1";
 const catalog = (await (
   await fetch(url + "/models", {

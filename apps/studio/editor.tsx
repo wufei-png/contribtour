@@ -220,6 +220,7 @@ function Studio({ data: d }: { data: Snapshot }) {
     if (__PORTABLE__) return;
     const req = new AbortController();
     pending.current = req;
+    suggest(null);
     wait(true);
     play(false);
     notify("");
@@ -237,7 +238,12 @@ function Studio({ data: d }: { data: Snapshot }) {
       });
       const result = await res.json();
       if (req.signal.aborted) return;
-      if (res.ok && result.checks?.length && result.ids.length === 0) {
+      if (
+        res.ok &&
+        (result.fallback ||
+          result.calculated ||
+          (result.checks?.length && result.ids.length === 0))
+      ) {
         suggest(null);
         notify(result.answer);
         return;
