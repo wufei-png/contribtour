@@ -1,6 +1,9 @@
+import { Growth } from "./growth.tsx";
 import React, { useState, useEffect } from "react";
 import { stats, key, type Activity } from "../../packages/core/index.ts";
 export function History({
+  user,
+  demo,
   all,
   rows,
   day,
@@ -9,6 +12,8 @@ export function History({
   zh,
   at,
 }: {
+  user: string;
+  demo: boolean;
   all: Activity[];
   rows: Activity[];
   day: string;
@@ -126,6 +131,7 @@ export function History({
         <small>{dates[position]}</small>
         <button onClick={report}>{t("Download report", "导出报告")} ↓</button>
       </div>
+      <Growth user={user} demo={demo} rows={rows} zh={zh} at={at} />
       {Array.from(topics, ([tag, items]) => {
         const [repos, prs, merged, issues, reviews, closed] = stats(items);
         return (

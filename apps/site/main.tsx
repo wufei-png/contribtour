@@ -13,6 +13,7 @@ import React, { useMemo, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   stats,
+  closedBy,
   matches,
   key,
   type Activity,
@@ -183,7 +184,7 @@ function App({ data: d }: { data: Snapshot }) {
           (!read("fix") ||
             (x.kind === "pr" &&
               x.state === "MERGED" &&
-              x.issues.some((s) => s.direct && s.other))) &&
+              x.issues.some((s) => closedBy(x, s) && s.other))) &&
           matches(x, q),
       ),
     [all, q, repo, actor, kind, url],
@@ -935,7 +936,7 @@ function App({ data: d }: { data: Snapshot }) {
                       <small>
                         {t("Closes", "直接关闭")}{" "}
                         {x.issues
-                          .filter((e) => e.direct)
+                          .filter((e) => closedBy(x, e))
                           .map((e) => e.name)
                           .join(", ") || "—"}{" "}
                         · CI{" "}
@@ -967,7 +968,7 @@ function App({ data: d }: { data: Snapshot }) {
                     x.name + " "
                   )}
                   {x.title} · {x.state} ·{" "}
-                  {x.direct
+                  {closedBy(current, x)
                     ? t("Direct closure", "直接关闭")
                     : t("Closure unconfirmed", "未确认直接关闭")}
                 </p>
@@ -1089,6 +1090,8 @@ function App({ data: d }: { data: Snapshot }) {
         </small>
       </div>
       <History
+        user={d.user}
+        demo={d.demo}
         all={all}
         rows={filtered}
         year={read("year")}

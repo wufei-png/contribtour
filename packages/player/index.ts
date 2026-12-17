@@ -1,7 +1,7 @@
 import { captions } from "./captions.ts";
 import { clips, validAudio } from "./media.ts";
 import type { Activity, Tour, Step } from "../core/index.ts";
-import { key } from "../core/index.ts";
+import { key, closedBy } from "../core/index.ts";
 export function changeOrder(t: Tour, from: number, to: number) {
   const steps = t.steps.slice();
   if (to >= 0 && to < steps.length)
@@ -48,20 +48,14 @@ export function facts(x: Activity): Step[] {
       text:
         state +
         (issue
-          ? issue.direct &&
-            issue.state === "CLOSED" &&
-            x.kind === "pr" &&
-            x.state === "MERGED"
+          ? closedBy(x, issue)
             ? " · Closure confirmed"
             : " · Closure by this PR unconfirmed"
           : ""),
       zh:
         state +
         (issue
-          ? issue.direct &&
-            issue.state === "CLOSED" &&
-            x.kind === "pr" &&
-            x.state === "MERGED"
+          ? closedBy(x, issue)
             ? " · 直接关闭已核实"
             : " · 未核实直接关闭"
           : ""),

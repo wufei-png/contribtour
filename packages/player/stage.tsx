@@ -1,3 +1,4 @@
+import { closedBy } from "../core/index.ts";
 import React, { useEffect, useRef } from "react";
 import type { Activity, Step } from "../core/index.ts";
 import { key } from "../core/index.ts";
@@ -106,7 +107,7 @@ export function Stage({
       ? "CI · " + check
       : (zh ? "依据 " : "Sources ") + item.evidence.length,
     issue
-      ? issue.direct
+      ? closedBy(item, issue)
         ? zh
           ? "直接关闭"
           : "Linked close"

@@ -86,3 +86,23 @@ test("offline voice cache partitions language, text and rate", () => {
     assert.notEqual(voiceSpec({ ...a, ...delta }).file, file);
   assert.throws(() => voiceSpec({ ...a, language: "other" }));
 });
+import { stats } from "../packages/core/index.ts";
+test("reopened issues do not count toward current milestones", () => {
+  const r = demo().items[0];
+  const issue = { ...r.issues[0], other: true, direct: true, state: "CLOSED" };
+  assert.equal(
+    stats([{ ...r, kind: "pr", state: "MERGED", issues: [issue] }])[5],
+    1,
+  );
+  assert.equal(
+    stats([
+      {
+        ...r,
+        kind: "pr",
+        state: "MERGED",
+        issues: [{ ...issue, state: "OPEN" }],
+      },
+    ])[5],
+    0,
+  );
+});

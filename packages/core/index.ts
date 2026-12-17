@@ -87,6 +87,14 @@ export type Snapshot = {
   partial: string[];
 };
 export const key = (x: Activity) => x.repo + "#" + x.number;
+export function closedBy(row: Activity, issue: Activity["issues"][number]) {
+  return (
+    row.kind === "pr" &&
+    row.state === "MERGED" &&
+    issue.direct &&
+    issue.state === "CLOSED"
+  );
+}
 export function stats(items: Activity[]) {
   const prs = items.filter((i) => i.kind === "pr");
   return [
@@ -100,7 +108,7 @@ export function stats(items: Activity[]) {
         .filter((i) => i.state === "MERGED")
         .flatMap((i) =>
           i.issues
-            .filter((s) => s.other && s.direct)
+            .filter((s) => s.other && closedBy(i, s))
             .map((s) => s.url || s.name),
         ),
     ).size,
