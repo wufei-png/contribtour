@@ -1,3 +1,4 @@
+import { sentences } from "./claims.ts";
 export type Caption = { at: number; text: string; zh: string; line: number };
 export function captions(
   input: Caption[] | undefined,
@@ -32,10 +33,20 @@ export function captions(
   });
 }
 export function captionAt(
-  s: { timedText?: Caption[]; text: string; zh?: string },
+  s: {
+    voiceTimes?: import("./sync.ts").Timings;
+    timedText?: Caption[];
+    text: string;
+    zh?: string;
+  },
   ms: number,
   zh: boolean,
 ) {
+  const points = zh ? s.voiceTimes?.zh : s.voiceTimes?.en;
+  if (points?.length && !s.timedText?.length) {
+    const i = points.findLastIndex((at) => at * 1000 <= ms);
+    return { text: sentences(zh ? s.zh || "" : s.text)[i] || s.text, line: 0 };
+  }
   const c = s.timedText?.findLast((x) => x.at * 1000 <= ms);
   return {
     text: (zh && c?.zh) || c?.text || (zh && s.zh) || s.text,

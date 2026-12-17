@@ -1,3 +1,4 @@
+import { voiceTimes } from "./sync.ts";
 import { cameraTrack } from "./editing.ts";
 import { anchors } from "./claims.ts";
 import { captions } from "./captions.ts";
@@ -115,6 +116,7 @@ export function validate(t: Tour, items: Activity[]) {
       throw Error("Invalid step or missing evidence");
     cameraTrack(s.cameraKeys, s.seconds);
     anchors(s);
+    voiceTimes(s);
     if (!available(s, item)) throw Error("Unknown citation");
     if (
       s.provenance !== undefined &&
@@ -202,6 +204,7 @@ export function project(t: Tour, items: Activity[]): Tour {
       } = step;
       return {
         cameraKeys: cameraTrack(step.cameraKeys, seconds),
+        voiceTimes: voiceTimes(step),
         anchors: anchors(step),
         timedText: captions(timedText, seconds, excerpt),
         excerpt,
@@ -283,6 +286,7 @@ export function revision(s: Step, r: Activity) {
       s.text,
       s.zh,
       s.provenance,
+      ...(s.voiceTimes ? [voiceTimes(s)] : []),
       ...(s.cameraKeys?.length ? [cameraTrack(s.cameraKeys, s.seconds)] : []),
       ...(s.anchors?.length ? [anchors(s)] : []),
       s.scene,

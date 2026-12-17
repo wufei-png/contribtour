@@ -1,3 +1,4 @@
+import { BatchVoice } from "./batch-voice.tsx";
 import { CameraEditor } from "./camera.tsx";
 import { engineeringCase, refreshCase } from "../../packages/player/case.ts";
 import { Claims } from "../../packages/player/inspector.tsx";
@@ -246,6 +247,12 @@ function Studio({ data: d }: { data: Snapshot }) {
       /^voice-[a-f0-9]{64}\.wav$/.test(active.audioZh ?? "")
     )
       fields.audioZh = undefined;
+    if (active.voiceTimes) {
+      const times = { ...active.voiceTimes };
+      if ("text" in fields || "audioEn" in fields) delete times.en;
+      if ("zh" in fields || "audioZh" in fields) delete times.zh;
+      fields.voiceTimes = times;
+    }
     edit({
       ...tour,
       steps: tour.steps.map((s, i) => (i === index ? { ...s, ...fields } : s)),
@@ -1505,6 +1512,14 @@ function Studio({ data: d }: { data: Snapshot }) {
                 <Trash2 />
               </button>
             </div>
+          )}
+          {!__PORTABLE__ && d.offlineVoice && active && (
+            <BatchVoice
+              tour={tour}
+              zh={zh}
+              apply={edit}
+              pause={() => play(false)}
+            />
           )}
           <div className="approve">
             {conflicts.length > 0 && (

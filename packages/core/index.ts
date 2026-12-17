@@ -45,6 +45,7 @@ export type Activity = {
   topic?: string;
 };
 export type Step = {
+  voiceTimes?: import("../player/sync.ts").Timings;
   cameraKeys?: import("../player/editing.ts").Frame[];
   generated?: { slot: string; base: string };
   anchors?: import("../player/claims.ts").Anchor[];

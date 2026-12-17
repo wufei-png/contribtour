@@ -1,3 +1,4 @@
+import { synchronize } from "./sync-voice.ts";
 import { synthesize } from "./voice.ts";
 import { validAudio } from "../../packages/player/media.ts";
 import { DatabaseSync } from "node:sqlite";
@@ -49,12 +50,15 @@ createServer(async (req, res) => {
       for await (const c of req) body += c;
       const requestAbort = new AbortController();
       res.once("close", () => requestAbort.abort());
+      const input = JSON.parse(body);
       const result =
         url === "/voice"
-          ? await synthesize(JSON.parse(body))
+          ? input.sync === true
+            ? await synchronize(input, requestAbort.signal)
+            : await synthesize(input)
           : await ask(
               JSON.parse(await readFile(snapshot, "utf8")),
-              JSON.parse(body),
+              input,
               requestAbort.signal,
             );
       res.setHeader("Content-Type", "application/json");
