@@ -1,3 +1,4 @@
+import { status, palette } from "./status.ts";
 import { engineeringCase } from "../../packages/player/case.ts";
 import { Claims } from "../../packages/player/inspector.tsx";
 import { contributions } from "../../packages/core/attribution.ts";
@@ -178,15 +179,44 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   const complete =
     !!step && idx === doc.steps.length - 1 && elapsed >= step.seconds * 1000;
   function togglePlay() {
-    if (complete && !running) jump(doc, 0, true);
-    else play(!running);
+    if (running) {
+      play(false);
+      return;
+    }
+    if (current.id !== item?.id) {
+      const selected = cases.get(current.id)!;
+      jump(
+        selected,
+        selected.steps.findIndex((s) => s.ref === current.id),
+        true,
+      );
+      return;
+    }
+    if (complete) {
+      jump(doc, 0, true);
+      return;
+    }
+    if (
+      panel ||
+      view !== "path" ||
+      (!theater && matchMedia("(max-width:820px)").matches)
+    ) {
+      saved.current = null;
+      setPanel("");
+      pin([]);
+      focusMode(true);
+      change({ view: "path", item: "" });
+      requestAnimationFrame(() => window.scrollTo(0, 0));
+    }
+    play(true);
   }
   const [turns, follow] = useState<Turn[]>([]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (panel) resume();
-        else focusMode(false);
+        else if (theater) focusMode(false);
+        else if (position.current > 0) history.back();
         return;
       }
       if (
@@ -228,24 +258,38 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         active.parentElement.clientWidth / 2;
   }, [step?.id]);
   const current = get(read("item")) || item!;
-  const saved = useRef<URLSearchParams | null>(null);
+  // Store only a position in browser history. Questions and transient selections
+  // stay in memory and never enter a shared URL or serialized history state.
+  const position = useRef(0);
+  const saved = useRef<number | null>(null);
   function remember() {
-    if (!saved.current) saved.current = new URLSearchParams(url);
+    saved.current ??= position.current;
   }
   function resume() {
-    pin([]);
-    abort.current?.abort();
-    respond("");
-    cite([]);
-    play(false);
-    setPanel("");
-    if (theater) window.scrollTo(0, 0);
-    if (saved.current) {
-      const p = saved.current;
+    if (saved.current !== null && saved.current < position.current) {
+      history.go(saved.current - position.current);
+    } else {
+      setPanel("");
+      play(false);
+      pin([]);
       saved.current = null;
-      history.pushState(null, "", "#" + p.toString());
-      setUrl(p);
-    } else change({ item: "" });
+      change({ item: "" }, true);
+    }
+  }
+  function goBack() {
+    if (position.current > 0) {
+      history.back();
+      return;
+    }
+    play(false);
+    focusMode(false);
+    setPanel("");
+    pin([]);
+    trail([]);
+    seek(0);
+    saved.current = null;
+    change({ ...clear, tour: "", version: "", step: "", view: "" }, true);
+    window.scrollTo(0, 0);
   }
   const repo = read("repo"),
     q = read("q"),
@@ -302,14 +346,19 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     }
     const p = new URLSearchParams(url);
     for (const [k, v] of Object.entries(obj)) v ? p.set(k, v) : p.delete(k);
+    if (!replace) {
+      frames.current.length = position.current + 1;
+      position.current++;
+    }
     history[replace ? "replaceState" : "pushState"](
-      null,
+      { ct: position.current },
       "",
       "#" + p.toString(),
     );
     setUrl(p);
   }
   const clear = {
+    dense: "",
     day: "",
     year: "",
     fix: "",
@@ -322,7 +371,27 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   const [stack, trail] = useState<
     { idx: number; elapsed: number; view: string }[]
   >([]);
-  function jump(tour: Tour, i = 0, start = false) {
+  function capture() {
+    return {
+      elapsed,
+      panel,
+      saved: saved.current,
+      theater,
+      stack,
+      pins,
+      refs,
+      scope,
+      reply,
+      turns,
+      question,
+      limit,
+    };
+  }
+  const frames = useRef<ReturnType<typeof capture>[]>([]);
+  React.useLayoutEffect(() => {
+    frames.current[position.current] = capture();
+  });
+  function jump(tour: Tour, i = 0, start = false, auto = false) {
     pin([]);
     if (tour.id !== doc?.id || tour.version !== doc?.version) trail([]);
 
@@ -335,15 +404,19 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     setPanel("");
     seek(0);
     play(start);
+    if (start && !auto) {
+      focusMode(true);
+      requestAnimationFrame(() => window.scrollTo(0, 0));
+    }
     change(
       {
         item: "",
-        ...(start && i === 0 ? { view: "path" } : {}),
+        ...(start && !auto ? { view: "path" } : {}),
         tour: tour.id,
         version: String(tour.version),
         step: tour.steps[i].id,
       },
-      start,
+      auto,
     );
   }
   function inspect(id: string) {
@@ -354,7 +427,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     requestAnimationFrame(() =>
       document
         .querySelector("article aside")
-        ?.scrollIntoView({ block: "nearest" }),
+        ?.scrollIntoView({ block: "start" }),
     );
   }
   function pick(id: string) {
@@ -374,11 +447,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       return;
     }
     remember();
+    change({});
     setPanel(name);
     requestAnimationFrame(() =>
       document
         .querySelector("article aside")
-        ?.scrollIntoView({ block: "nearest" }),
+        ?.scrollIntoView({ block: "start" }),
     );
   }
   useEffect(() => {
@@ -386,14 +460,25 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     document.documentElement.lang = zh ? "zh-CN" : "en";
   }, [zh]);
   useEffect(() => {
-    function back() {
-      pin([]);
-      trail([]);
-      saved.current = null;
+    history.replaceState({ ct: 0 }, "");
+    function back(e: PopStateEvent) {
+      const idx = e.state?.ct;
+      const prev = frames.current[idx];
+      position.current = prev ? idx : 0;
+      saved.current = prev?.saved ?? null;
       abort.current?.abort();
       play(false);
-      seek(0);
-      setPanel("");
+      seek(prev?.elapsed ?? 0);
+      focusMode(prev?.theater ?? false);
+      trail(prev?.stack ?? []);
+      pin(prev?.pins ?? []);
+      cite(prev?.refs ?? []);
+      lock(prev?.scope ?? true);
+      follow(prev?.turns ?? []);
+      ask(prev?.question ?? "");
+      respond(prev?.reply === "…" ? "" : (prev?.reply ?? ""));
+      more(prev?.limit ?? 150);
+      setPanel(prev?.panel ?? "");
       setUrl(query());
     }
     window.addEventListener("popstate", back);
@@ -410,7 +495,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       const e = elapsed + (performance.now() - base) * speed;
       if (e >= timeline(step.seconds, 1)) {
         clearInterval(timer);
-        if (idx + 1 < doc.steps.length) jump(doc, idx + 1, true);
+        if (idx + 1 < doc.steps.length) jump(doc, idx + 1, true, true);
         else {
           seek(step.seconds * 1000);
           play(false);
@@ -445,13 +530,18 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         Number(b[0] === current?.repo) - Number(a[0] === current?.repo) ||
         b[1].length - a[1].length,
     );
-    let left = 80;
-    const graph = entries.slice(0, 24).map(([name, rows], i) => {
+    const cap = read("dense") ? 80 : 36,
+      repoLimit = read("dense") ? 24 : 12;
+    let left = cap;
+    const graph = entries.slice(0, repoLimit).map(([name, rows], i) => {
       const limit = focus
-        ? 80
+        ? cap
         : Math.min(
             15,
-            Math.max(1, Math.floor(left / (Math.min(entries.length, 24) - i))),
+            Math.max(
+              1,
+              Math.floor(left / (Math.min(entries.length, repoLimit) - i)),
+            ),
           );
       const members = [...rows]
         .sort(
@@ -463,14 +553,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         name,
         members.map((x) => ({
           ...x,
-          type:
-            x.kind === "issue"
-              ? "issue"
-              : x.state === "MERGED"
-                ? "merged"
-                : x.state === "OPEN"
-                  ? "open"
-                  : "closed",
           related: [],
           targets: x.issues
             .filter((e) => e.direct)
@@ -638,6 +720,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     return (
       <main>
         <h1>{t("Tour version unavailable", "导览版本不可用")}</h1>
+        <button onClick={goBack}>
+          <ArrowLeft />
+          {t("Back", "返回")}
+        </button>
         <button onClick={() => jump(primary[0])}>
           {t("Open latest portfolio", "查看最新作品集")}
         </button>
@@ -646,8 +732,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   const scene = cue(step, item, zh);
   const tourTime = (tour: Tour) =>
     clock(tour.steps.reduce((n, s) => n + s.seconds, 0));
+  const shownStates = new Set(
+    filtered
+      .filter((x) => !pins.length || pins.includes(x.id))
+      .map((r) => r.state),
+  );
   const badge = (r: Activity) => (
-    <small className={r.state}>
+    <small className={r.state} style={{ color: status(r.state)[0] }}>
       {r.kind === "issue" ? (
         <CircleDot />
       ) : r.kind === "review" ? (
@@ -698,7 +789,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         >
           <Languages />
         </button>
-        <a className="studioLink with-icon" href={local ? "/" : "./studio/"}>
+        <a
+          className="studioLink with-icon"
+          referrerPolicy="same-origin"
+          href={local ? "/" : "./studio/"}
+        >
           <PanelsTopLeft />
           {t("Studio", "创作")}
         </a>
@@ -723,14 +818,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             {t("records", "条贡献记录")}
           </small>
           <h1>{t("Follow the evidence.", "从贡献到证据。")}</h1>
+          <p className="intro">
+            {t("Choose a case, then press Play.", "选一个案例，点播放看讲解。")}
+          </p>
         </div>
         <button
           className="play with-icon"
-          onClick={() => {
-            focusMode(true);
-            window.scrollTo(0, 0);
-            jump(overview, 0, true);
-          }}
+          onClick={() => jump(overview, 0, true)}
         >
           <Play fill="currentColor" />
           {t("Play portfolio", "播放个人导览")}{" "}
@@ -743,7 +837,14 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             className="card"
             key={tour.id}
             aria-pressed={tour.id === doc.id}
-            onClick={() => jump(tour)}
+            onClick={() => {
+              jump(tour);
+              requestAnimationFrame(() =>
+                document
+                  .querySelector("section")
+                  ?.scrollIntoView({ block: "nearest" }),
+              );
+            }}
           >
             <small>
               <b>0{i + 1}</b>
@@ -756,13 +857,71 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           </button>
         ))}
       </div>
+      {(position.current > 0 ||
+        theater ||
+        read("tour") ||
+        read("item") ||
+        repo ||
+        q ||
+        kind ||
+        actor ||
+        read("year") ||
+        read("day") ||
+        read("fix") ||
+        read("dense") ||
+        read("view")) && (
+        <nav className="return-bar">
+          <button
+            className="back-nav with-icon"
+            onClick={goBack}
+            aria-label={
+              position.current
+                ? t("Back", "返回上一步")
+                : t("Portfolio home", "作品集首页")
+            }
+          >
+            <ArrowLeft />
+            {position.current ? t("Back", "返回") : t("Home", "首页")}
+          </button>
+          <span>
+            {panel === "proof"
+              ? t("Record details", "贡献详情")
+              : panel === "ask"
+                ? t("Ask", "问答")
+                : panel === "compare"
+                  ? t("Compare", "对比")
+                  : theater
+                    ? doc.title
+                    : repo || q || t("Explore", "贡献探索")}
+          </span>
+          {position.current > 0 && (
+            <small>
+              {/Mac/.test(navigator.platform) ? "⌘ [" : "Alt + ←"} ·{" "}
+              {t("Back", "上一步")}
+            </small>
+          )}
+        </nav>
+      )}
       <section
         className={view === "path" ? "story-view" : ""}
         style={{ "--phase": scene.tone } as React.CSSProperties}
       >
-        <article>
+        <article
+          className={
+            panel === "proof" && current.id !== item.id ? "record-focus" : ""
+          }
+        >
           <div className="row">
             {badge(item)}{" "}
+            {theater && (
+              <button
+                className="icon-btn"
+                {...hint(zh ? "Switch to English" : "切换至中文")}
+                onClick={() => change({ lang: zh ? "en" : "zh" }, true)}
+              >
+                <Languages />
+              </button>
+            )}
             <button
               className="icon-btn"
               {...hint(
@@ -789,7 +948,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               <FileDown />
             </button>
           </div>
-          <h2>{doc.id === "overview" ? item.title : doc.title}</h2>
+          {!(view === "path" && step.generated?.slot === "record") && (
+            <h2>{doc.id === "overview" ? item.title : doc.title}</h2>
+          )}
           <small className="repository">{item.repo}</small>
           <div className="row shot-clock">
             <small>
@@ -859,7 +1020,16 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   "Historical text · evidence changed. Review before continuing.",
                   "历史讲解 · 证据已变化，需复核。",
                 )
-              : captionAt(step, elapsed, zh).text}
+              : step.generated?.slot === "record" && view !== "path" && !running
+                ? t(
+                    "Play this case to follow the evidence across " +
+                      doc.steps.length +
+                      " steps.",
+                    "播放此案例，跟随 " +
+                      doc.steps.length +
+                      " 个步骤核对原始证据。",
+                  )
+                : captionAt(step, elapsed, zh).text}
           </p>
           <Claims step={step} item={item} zh={zh} stale={changed} />
           {!changed && <Excerpt step={step} elapsed={elapsed} zh={zh} />}
@@ -946,19 +1116,24 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               <SkipBack />
             </button>
             <button
-              disabled={changed}
-              className="play icon-btn"
+              disabled={changed && current.id === item.id}
+              className="play with-icon playback"
               {...hint(
                 running
                   ? t("Pause", "暂停")
                   : complete
                     ? t("Replay tour", "重播导览")
                     : t("Play", "播放"),
-                t("Space", "空格"),
               )}
+              data-hint={t("Shortcut · Space", "快捷键 · 空格")}
               onClick={togglePlay}
             >
               {running ? <Pause /> : complete ? <RotateCcw /> : <Play />}
+              {running
+                ? t("Pause", "暂停")
+                : complete
+                  ? t("Replay", "重播")
+                  : t("Play", "播放")}
             </button>
             <button
               className="icon-btn"
@@ -1019,9 +1194,26 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           </div>
           {panel && (
             <aside>
-              <button onClick={resume}>
-                <ArrowLeft /> {t("Back to tour", "返回讲解")}
-              </button>
+              {(panel !== "proof" ||
+                current.id === item.id ||
+                saved.current !== position.current - 1) && (
+                <button onClick={resume}>
+                  <ArrowLeft /> {t("Back to tour", "返回讲解")}
+                </button>
+              )}
+              {panel === "proof" && (
+                <div className="selected-record">
+                  <strong>{key(current)}</strong>
+                  <button
+                    className="play with-icon"
+                    onClick={togglePlay}
+                    disabled={changed && current.id === item.id}
+                  >
+                    <Play />
+                    {t("Play this case", "播放此案例")}
+                  </button>
+                </div>
+              )}
               {panel === "ask" && (
                 <>
                   <p>
@@ -1233,6 +1425,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               )}
               {panel === "proof" && (
                 <button
+                  className="node-ask"
                   onClick={() => {
                     lock(true);
                     follow([]);
@@ -1242,12 +1435,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   {t("Research this node", "研究当前节点")}
                 </button>
               )}
-              <h3>{key(current)}</h3>
+              {panel !== "proof" && <h3>{key(current)}</h3>}
               {badge(current)}
               <p>{current.title}</p>
               <small>
                 {current.date} · {current.topic}
-              </small>
+              </small>{" "}
               {current.url && (
                 <a target="_blank" rel="noreferrer" href={current.url}>
                   GitHub <ExternalLink />
@@ -1316,7 +1509,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   );
                 }}
               >
-                {t("Open case", "进入案例")}
+                {t("Read without playing", "只看案例，不播放")}
               </button>
             </aside>
           )}
@@ -1344,7 +1537,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     aria-pressed={view === v}
                     key={v}
                     data-view={v}
-                    onClick={() => change({ view: v })}
+                    onClick={() => {
+                      play(false);
+                      change({ view: v });
+                    }}
                   >
                     <Icon />
                     <span>{label}</span>
@@ -1372,6 +1568,54 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             <button onClick={() => pin([])}>
               {t("Clear graph focus", "取消图谱聚焦")} ×
             </button>
+          )}
+          {["map", "sun", "space", "people"].includes(view) && (
+            <div className="legend">
+              <div className="legend-line">
+                <b>{t("Color", "颜色")}</b>
+                {Object.entries(palette)
+                  .filter(
+                    ([code]) =>
+                      shownStates.has(code) ||
+                      (code === "UNKNOWN" &&
+                        [...shownStates].some(
+                          (k) => !Object.hasOwn(palette, k),
+                        )),
+                  )
+                  .map(([code, [color, en, cn]]) => (
+                    <span key={code} data-status={code}>
+                      <i style={{ background: color }} />
+                      {zh ? cn : en}
+                    </span>
+                  ))}
+              </div>
+              {view !== "people" && (
+                <div className="legend-line">
+                  <b>{t("Shape", "形状")}</b>
+                  <span>● PR</span>
+                  <span>◆ Issue</span>
+                  <span>■ {t("Review", "评审")}</span>
+                  <span>
+                    {view === "sun"
+                      ? t("Inner ring · repos", "内圈为仓库")
+                      : view === "map"
+                        ? t("⬢ Repo", "⬢ 仓库")
+                        : t("Gray · repos", "灰色为仓库")}
+                  </span>
+                  {filtered.length > 36 || groups.size > 12 ? (
+                    <button
+                      onClick={() =>
+                        change({ dense: read("dense") ? "" : "1" })
+                      }
+                    >
+                      {read("dense")
+                        ? t("Simplify", "精简")
+                        : t("Show more", "展开更多")}
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </div>
           )}
           <div id="scene">
             <div ref={mount} id="stage" />
@@ -1416,22 +1660,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               </p>
             )}
           </div>
-          {["map", "sun", "space"].includes(view) && (
-            <div className="legend">
-              {["#8abbff", "#ab95ff", "#42dfbe", "#fd8396", "#ffbd63"].map(
-                (color, i) => (
-                  <span key={color} hidden={view === "sun" && i === 0}>
-                    <i style={{ background: color }} />
-                    {
-                      (zh
-                        ? ["仓库", "已合并", "开放", "已关闭", "Issue"]
-                        : ["Repo", "Merged", "Open", "Closed", "Issue"])[i]
-                    }
-                  </span>
-                ),
-              )}
-            </div>
-          )}
           <small>
             {view === "path"
               ? null
@@ -1441,8 +1669,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     "公开共同活动 · 最多 6 个账号和 8 条记录",
                   )
                 : t(
-                    "Select a node · up to 80 records in 24 repos",
-                    "点选节点 · 最多 80 条记录 / 24 个仓库",
+                    view === "sun"
+                      ? "Inner ring filters repos. Select an outer segment to inspect."
+                      : "Select a repo to filter, or a record to explore.",
+                    view === "sun"
+                      ? "点内圈筛选仓库，点外圈查看具体贡献。"
+                      : "点仓库缩小范围，点贡献节点查看证据或播放。",
                   )}
           </small>
         </div>
@@ -1474,7 +1706,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         at={d.at}
         select={(day, year) => {
           play(false);
-          change({ day, year }, true);
+          change({ day, year }, !!read("day") && year === read("year"));
         }}
       />
       <div className="stats">
@@ -1527,7 +1759,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           value={q}
           onChange={(e) => {
             play(false);
-            change({ q: e.target.value }, true);
+            change({ q: e.target.value }, !!q);
           }}
           placeholder={t("Title, repo, #number", "标题、仓库、编号")}
         />

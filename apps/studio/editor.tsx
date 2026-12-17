@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { PatchPanel } from "./patch-panel.tsx";
 import { BatchVoice } from "./batch-voice.tsx";
 import { CameraEditor } from "./camera.tsx";
@@ -127,7 +128,13 @@ function Studio({ data: d }: { data: Snapshot }) {
     [d, filter],
   );
   const item = hits.find((x) => x.id === ref) || hits[0];
-  const active = tour.steps[index];
+  const [draftTime, holdDraft] = useState<number | null>(null);
+  const active = draftTime === null ? tour.steps[index] : undefined;
+  function returnToDraft() {
+    play(false);
+    time(draftTime ?? 0);
+    holdDraft(null);
+  }
   const target = active && lookup(active.ref);
   // Timeline navigation switches the evidence scope. Editing the library
   // selection alone still lets the author bring in a different case.
@@ -136,8 +143,20 @@ function Studio({ data: d }: { data: Snapshot }) {
     choose(target.id);
     search((old) => (matches(target, old) ? old : ""));
   }, [target?.id, active?.id, tour.id]);
-  const preview = active ? tour.steps : item ? engineeringCase(item) : [];
-  const cursor = active ? index : 0;
+  const sample = useMemo(() => (item ? engineeringCase(item) : []), [item]);
+  const [sampleIndex, setSample] = useState(0);
+  const preview = active ? tour.steps : sample;
+  const cursor = active
+    ? index
+    : Math.min(sampleIndex, Math.max(0, sample.length - 1));
+  function previewAt(i: number) {
+    play(false);
+    time(0);
+    setSample(i);
+  }
+  useEffect(() => {
+    if (!active) previewAt(0);
+  }, [item?.id]);
   const current = preview[cursor];
   const duration = tour.steps.reduce((n, s) => n + s.seconds, 0);
   const storage = "draft:" + d.user;
@@ -155,6 +174,7 @@ function Studio({ data: d }: { data: Snapshot }) {
     return () => document.removeEventListener("visibilitychange", pause);
   }, [zh]);
   function stop(i: number) {
+    holdDraft(null);
     play(false);
     seek(i);
     time(0);
@@ -231,6 +251,7 @@ function Studio({ data: d }: { data: Snapshot }) {
       edit(changeOrder(tour, i, j), j);
   }
   function patch(fields: Partial<Step>) {
+    if (!active) return;
     if (
       active.provenance === "record" &&
       (("text" in fields && fields.text !== active.text) ||
@@ -308,18 +329,23 @@ function Studio({ data: d }: { data: Snapshot }) {
     }
   }
   useEffect(() => {
-    if (!running || !active) return;
+    if (!running || !current) return;
     const base = performance.now() - elapsed;
     const timer = setInterval(() => {
       const v = performance.now() - base;
-      if (v < active.seconds * 1000) time(v);
-      else if (index + 1 < tour.steps.length) {
+      if (v < current.seconds * 1000) time(v);
+      else if (!active) {
+        if (cursor + 1 < preview.length) {
+          setSample(cursor + 1);
+          time(0);
+        } else previewAt(0);
+      } else if (index + 1 < tour.steps.length) {
         seek(index + 1);
         time(0);
       } else stop(0);
     }, 100);
     return () => clearInterval(timer);
-  }, [running, index, tour]);
+  }, [running, cursor, tour, current]);
   useEffect(() => {
     const ruler = document.querySelector<HTMLElement>(".ruler>div");
     const selected = ruler?.querySelector<HTMLElement>("[aria-current=true]");
@@ -433,6 +459,10 @@ function Studio({ data: d }: { data: Snapshot }) {
   const cmd = apple ? "⌘" : "Ctrl+";
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (e.key === "Escape" && draftTime !== null) {
+        returnToDraft();
+        return;
+      }
       const target = e.target as HTMLElement;
       if (
         e.defaultPrevented ||
@@ -447,28 +477,61 @@ function Studio({ data: d }: { data: Snapshot }) {
         }
         return;
       }
-      if (!active || target.closest("button,a,summary") || e.shiftKey) return;
-      if (e.key === " " && !invalid) {
+      if (!current || target.closest("button,a,summary") || e.shiftKey) return;
+      if (e.key === " " && (!active || !invalid)) {
         e.preventDefault();
         if (!e.repeat) play(!running);
       }
-      if (e.key === "ArrowLeft" && index > 0) {
+      if (e.key === "ArrowLeft" && cursor > 0) {
         e.preventDefault();
-        stop(index - 1);
+        active ? stop(index - 1) : previewAt(cursor - 1);
       }
-      if (e.key === "ArrowRight" && index + 1 < tour.steps.length) {
+      if (e.key === "ArrowRight" && cursor + 1 < preview.length) {
         e.preventDefault();
-        stop(index + 1);
+        active ? stop(index + 1) : previewAt(cursor + 1);
       }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [tour, index, elapsed, running, invalid]);
+  }, [tour, index, elapsed, running, invalid, cursor, current, draftTime]);
   if (!d.items.length) return <main>No records in this snapshot.</main>;
   return (
     <main className="studio">
       <Hints />
       <header>
+        <a
+          className="with-icon studio-back"
+          href={
+            (__PORTABLE__ ? "../" : "/preview/") + "#lang=" + (zh ? "zh" : "en")
+          }
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            if (
+              tour.steps.length &&
+              !saved &&
+              !confirm(
+                t(
+                  "Leave without saving this draft?",
+                  "草稿尚未保存，确定离开吗？",
+                ),
+              )
+            ) {
+              e.preventDefault();
+              return;
+            }
+            if (
+              document.referrer &&
+              new URL(document.referrer).origin === location.origin &&
+              history.length > 1
+            ) {
+              e.preventDefault();
+              history.back();
+            }
+          }}
+        >
+          <ArrowLeft />
+          {t("Back", "返回")}
+        </a>
         <Brand studio />
         <span>
           @{d.user} ·{" "}
@@ -662,6 +725,20 @@ function Studio({ data: d }: { data: Snapshot }) {
                 {item.kind.toUpperCase()} · {item.state} · {item.date}
               </small>
               <h4>{item.title}</h4>
+              {active && target?.id !== item.id && (
+                <button
+                  className="with-icon"
+                  onClick={() => {
+                    holdDraft(elapsed);
+                    setSample(0);
+                    time(0);
+                    play(true);
+                    navigate("preview");
+                  }}
+                >
+                  <Play /> {t("Preview selection", "预览所选案例")}
+                </button>
+              )}
               {tour.steps.some((s) => s.ref === item.id && s.generated) && (
                 <button
                   onClick={() => {
@@ -939,20 +1016,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                 idx={cursor}
                 lookup={lookup}
                 zh={zh}
-                onJump={(i) =>
-                  active
-                    ? stop(i)
-                    : edit(
-                        {
-                          ...tour,
-                          steps: preview.map((s) => ({
-                            ...s,
-                            id: crypto.randomUUID(),
-                          })),
-                        },
-                        i,
-                      )
-                }
+                onJump={(i) => (active ? stop(i) : previewAt(i))}
                 running={running}
                 elapsed={elapsed}
               />
@@ -1041,15 +1105,16 @@ function Studio({ data: d }: { data: Snapshot }) {
             {current && <Excerpt step={current} elapsed={elapsed} zh={zh} />}
             <div className="row transport">
               <button
-                className="icon-btn play"
-                {...hint(
-                  running ? t("Pause", "暂停") : t("Preview", "预览"),
-                  t("Space", "空格"),
-                )}
-                disabled={!active || !!invalid}
+                className="with-icon play playback"
+                disabled={!current || (!!active && !!invalid)}
                 onClick={() => play(!running)}
               >
-                {running ? <Pause /> : <Play />}
+                {running ? <Pause /> : <Play />}{" "}
+                {running
+                  ? t("Pause", "暂停")
+                  : active
+                    ? t("Preview draft", "预览草稿")
+                    : t("Preview case", "预览案例")}
               </button>
               {active && (
                 <Narrate
@@ -1080,6 +1145,10 @@ function Studio({ data: d }: { data: Snapshot }) {
                     {index + 1} / {tour.steps.length}
                   </small>
                 </>
+              ) : draftTime !== null ? (
+                <button onClick={returnToDraft}>
+                  <ArrowLeft /> {t("Back to draft", "返回草稿")}
+                </button>
               ) : (
                 <button
                   className="start-case"

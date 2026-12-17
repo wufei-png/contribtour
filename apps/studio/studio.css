@@ -693,3 +693,20 @@
     gap: 3px;
   }
 }
+.studio .studio-back {
+  color: #d6e8ed;
+  margin-right: 10px;
+}
+@media (max-width: 500px) {
+  .studio .studio-back {
+    margin-right: 2px;
+  }
+  .studio header .preview-link {
+    font-size: 0;
+    gap: 0;
+  }
+  .studio header .preview-link svg {
+    width: 19px;
+    height: 19px;
+  }
+}

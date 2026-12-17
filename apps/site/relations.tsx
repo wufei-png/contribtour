@@ -1,3 +1,4 @@
+import { status } from "./status.ts";
 import React from "react";
 import { key, type Activity } from "../../packages/core/index.ts";
 
@@ -16,8 +17,9 @@ export function Network({
   zh: boolean;
 }) {
   const accounts = new Map<string, Set<Activity>>();
-  const unique=new Map<string,Activity>()
-  for(const r of rows)if(!unique.has(key(r))||r.kind==="pr")unique.set(key(r),r)
+  const unique = new Map<string, Activity>();
+  for (const r of rows)
+    if (!unique.has(key(r)) || r.kind === "pr") unique.set(key(r), r);
   for (const r of unique.values())
     for (const a of r.actors) {
       if (a.name === user || a.bot) continue;
@@ -87,14 +89,21 @@ export function Network({
       {items.map((r, k) => (
         <g
           key={r.id}
-          aria-label={key(r)+" · "+r.kind}
+          aria-label={key(r) + " · " + r.kind}
           tabIndex={0}
           role="button"
           transform={"translate(380 " + y(k, items.length) + ")"}
           onClick={() => pick(r.id)}
           onKeyDown={(e) => e.key === "Enter" && pick(r.id)}
         >
-          <rect width={225} height={34} y={-17} rx="9" fill="#283750" />
+          <rect
+            width={225}
+            height={34}
+            y={-17}
+            rx="9"
+            fill="#182736"
+            stroke={status(r.state)[0]}
+          />
           <text x={10} y={5}>
             {r.repo.split("/")[1].slice(0, 14)} #{r.number} · {r.kind}
           </text>

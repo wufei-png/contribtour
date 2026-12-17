@@ -1,3 +1,4 @@
+import { status, describe } from "./status.ts";
 function library(name, file, github, hint) {
   let ready;
   return {
@@ -42,14 +43,7 @@ export const engines = {
 const chinese = () => document.documentElement.lang.startsWith("zh");
 const tau = 2 * Math.PI;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const colors = {
-  author: "#f5edff",
-  repo: "#8abbff",
-  merged: "#ab95ff",
-  open: "#42dfbe",
-  closed: "#fd8396",
-  issue: "#ffbd63",
-};
+const colors = { author: "#edf3fc", repo: "#8092aa", relation: "#a4b4c9" };
 let tip;
 function tooltip(text, x, y) {
   tip.hidden = !text;
@@ -162,8 +156,9 @@ function network(groups, repo, selected, aspect, space) {
         y: y + r * Math.sin(a),
         z: z + (repo ? 60 : 32) * Math.sin(j * 2.3),
         size: repo ? 14 : 8,
-        type: item.type,
-        info: item.id + " · " + item.title,
+        type: item.kind,
+        state: item.state,
+        info: describe(item, chinese()),
         label: repo ? "#" + item.number : "",
       });
       links.push({ source: id, target: item.id });
@@ -177,7 +172,7 @@ function network(groups, repo, selected, aspect, space) {
   });
   for (const node of nodes) {
     node.active = active.has(node.id);
-    node.color = colors[node.type];
+    node.color = colors[node.type] || status(node.state)[0];
   }
   return { nodes, links };
 }
@@ -217,13 +212,19 @@ function mapChart(mount, graph, pick, repo) {
           "text-margin-y": -5,
           "overlay-padding": 4,
           "overlay-color": "data(color)",
-          "overlay-opacity": 0.09,
+          "overlay-opacity": 0.035,
         },
       },
       {
+        selector: 'node[type="issue"]',
+        style: { shape: "diamond", width: 13, height: 13 },
+      },
+      { selector: 'node[type="review"]', style: { shape: "rectangle" } },
+      {
         selector: 'node[type="repo"]',
         style: {
-          "border-color": "#ccdeff",
+          shape: "hexagon",
+          "border-color": "#b4c2d4",
           "border-width": 1.5,
           "overlay-padding": 7,
           "overlay-opacity": 0.13,
@@ -254,7 +255,7 @@ function mapChart(mount, graph, pick, repo) {
         selector: "edge.pair",
         style: {
           width: 2.4,
-          "line-color": colors.issue,
+          "line-color": colors.relation,
           opacity: 1,
           "curve-style": "bezier",
         },
@@ -307,14 +308,6 @@ function mapChart(mount, graph, pick, repo) {
 function sunChart(mount, groups, pick, selected) {
   const chart = window.echarts.init(mount);
   const count = groups.reduce((sum, [, rows]) => sum + rows.length, 0);
-  const palette = [
-    "#426aa4",
-    "#6f59ac",
-    "#307f90",
-    "#425586",
-    "#76508d",
-    "#386696",
-  ];
   chart.setOption({
     animation: !reduce,
     series: [
@@ -326,11 +319,11 @@ function sunChart(mount, groups, pick, selected) {
         emphasis: { focus: "ancestor" },
         itemStyle: { borderColor: "#0d1423", borderWidth: 1 },
         levels: [{}, { radius: ["31%", "69%"] }, { radius: ["69%", "92%"] }],
-        data: groups.map(([repo, rows], i) => ({
+        data: groups.map(([repo, rows]) => ({
           id: repo,
           name: repo.split("/")[1],
           info: repo + " · " + rows.length,
-          itemStyle: { color: palette[i % palette.length] },
+          itemStyle: { color: "#334b63" },
           label: {
             show: groups.length > 1 && rows.length / count > 0.018,
             rotate: "radial",
@@ -344,19 +337,27 @@ function sunChart(mount, groups, pick, selected) {
           },
           children: rows.map((item) => ({
             id: item.id,
-            name: "#" + item.number,
+            name:
+              (item.kind === "issue"
+                ? "◆"
+                : item.kind === "review"
+                  ? "■"
+                  : "●") +
+              (count <= 32 && mount.clientWidth > 450
+                ? " #" + item.number
+                : ""),
             value: 1,
-            info: item.id + " · " + item.title,
+            info: describe(item, chinese()),
             itemStyle: {
-              color: colors[item.type],
+              color: status(item.state)[0],
               borderColor: item.id === selected ? "white" : "#0e1423",
               borderWidth: item.id === selected ? 4 : 1,
             },
             label: {
-              show: count <= 32 && mount.clientWidth > 450,
+              show: true,
               color: "#081126",
               rotate: "radial",
-              fontSize: 11,
+              fontSize: count > 36 ? 8 : 11,
             },
           })),
         })),
@@ -401,7 +402,9 @@ function spaceChart(mount, data, pick, repo) {
     .nodeResolution(16)
     .nodeVal((n) => Math.pow(n.size * (n.active ? 0.9 : 0.59), 3))
     .nodeRelSize(1)
-    .linkColor((l) => (l.pair ? colors.issue : l.main ? "#729ae2" : "#96b0de"))
+    .linkColor((l) =>
+      l.pair ? colors.relation : l.main ? "#729ae2" : "#96b0de",
+    )
     .linkOpacity(0.44)
     .linkWidth((l) => (l.pair ? 1.6 : 0))
     .linkDirectionalParticles((l) => (!reduce && l.main ? 1 : 0))
@@ -483,6 +486,17 @@ function spaceChart(mount, data, pick, repo) {
       light.addColorStop(1, n.color + "00");
       ctx.fillStyle = light;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (const n of data.nodes) {
+      if (n.type !== "issue" && n.type !== "review") continue;
+      const { x, y } = graph.graph2ScreenCoords(n.x, n.y, n.z);
+      ctx.save();
+      ctx.translate(x, y);
+      if (n.type === "issue") ctx.rotate(Math.PI / 4);
+      ctx.strokeStyle = n.color;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(-5, -5, 10, 10);
+      ctx.restore();
     }
     const occupied = [];
     for (const { n, label, width } of labels) {

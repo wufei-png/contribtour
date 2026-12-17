@@ -935,3 +935,97 @@ test("batch voice applies measured timing and never overwrites manually timed te
   await expect(page.locator(".subtitles")).toHaveText("Author caption");
   await expect(page.getByText(/Generate and align/)).toBeDisabled();
 });
+
+test("play opens the active case stage, Back restores the filtered map and playhead", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  await page.locator(".cases button").nth(1).click();
+  const title = await page.locator("article h2").innerText();
+  await page.getByLabel("Seek step").fill("2300");
+  const url = page.url();
+  await page.locator(".controls .play").click();
+  await expect(page.locator(".scene-art")).toBeInViewport();
+  await expect(page.locator(".controls .play")).toHaveAccessibleName("Pause");
+  await expect
+    .poll(() =>
+      page
+        .getByLabel("Seek step")
+        .evaluate((el) => +(el as HTMLInputElement).value),
+    )
+    .toBeGreaterThan(2300);
+  await page.locator(".back-nav").click();
+  await expect(page).toHaveURL(url);
+  await expect(page.locator("article h2")).toHaveText(title);
+  await expect(page.getByLabel("Seek step")).toHaveValue("2300");
+  await expect(page.locator(".controls .play")).toHaveAccessibleName("Play");
+  await page.goForward();
+  await expect(page.locator(".scene-art")).toBeVisible();
+  await expect(page.locator(".controls .play")).toHaveAccessibleName("Play");
+});
+test("play from a selected graph record narrates the selection, not the previous case", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  await page.locator("[data-view=people]").click();
+  const row = page.locator(".people g[aria-label]").nth(1);
+  const name = (await row.getAttribute("aria-label"))!.split(" · ")[0];
+  await row.click();
+  await expect(page.locator(".selected-record")).toContainText(name);
+  await page.getByRole("button", { name: "Play this case" }).click();
+  await expect(page.locator(".controls .play")).toHaveAccessibleName("Pause");
+  await expect(page.locator("article>.row small").first()).toContainText(
+    "#" + name.split("#")[1],
+  );
+  await page.locator(".back-nav").click();
+  await expect(page.locator(".selected-record")).toContainText(name);
+  await page.goBack();
+  await expect(page.locator("aside")).toHaveCount(0);
+  await expect(page.locator("[data-view=people]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+test("empty Studio previews without creating a draft", async ({ page }) => {
+  await page.goto("/");
+  const play = page.getByRole("button", { name: "Preview case", exact: true });
+  await play.click();
+  await expect
+    .poll(() => page.locator(".counter").innerText())
+    .toContain("00:01");
+  await page.locator(".frame .play").click();
+  await page.locator(".path button").nth(1).click();
+  await expect(page.locator(".clips button")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});
+test("a direct deep link always has a route home, Escape steps back from exploration", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en&view=sun&repo=relay%2Friver");
+  await page.getByRole("button", { name: "Portfolio home" }).click();
+  await expect(page.locator("[data-view=map]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.locator("[data-view=path]").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-view=map]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("Studio preview of another source returns to the original draft time", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByText(/Add case/).click();
+  await page.getByLabel("Timeline position").fill("2300");
+  const original = await page.locator(".subtitles").innerText();
+  await page.getByLabel("Evidence", { exact: true }).selectOption("pr111");
+  await page.getByText("Preview selection").click();
+  await expect(page.locator(".subtitles")).not.toHaveText(original);
+  await page.getByText("Back to draft").click();
+  await expect(page.getByLabel("Timeline position")).toHaveValue("2300");
+  await expect(page.locator(".subtitles")).toHaveText(original);
+});
