@@ -61,3 +61,31 @@ test("budget exhaustion and stale scope prevent model calls", async () => {
   }
   assert.equal(n, 0);
 });
+
+import { localAnswers, pack } from "../apps/ask/service.ts";
+test("local requests coalesce by question, snapshot and exact scope; failures retry", async () => {
+  let calls = 0;
+  const ask = localAnswers(cfg, async () => {
+    calls++;
+    if (calls === 1) throw Error("offline");
+    return provider("pr101")();
+  });
+  await assert.rejects(ask(snapshot, input));
+  await Promise.all([ask(snapshot, input), ask(snapshot, input)]);
+  await ask(snapshot, input);
+  assert.equal(calls, 2);
+  await ask(snapshot, { ...input, ids: ["pr101", "pr111"] });
+  await ask({ ...snapshot, version: "next" }, { ...input, version: "next" });
+  assert.equal(calls, 4);
+});
+test("serialized input stays bounded and keeps commit evidence", () => {
+  const records = snapshot.items.map((x) => ({
+    ...x,
+    title: "测试".repeat(200),
+    evidence: [{ label: "Commit abc", url: "", authors: ["dev"] }],
+  }));
+  const rows = pack(records, "作者");
+  assert.ok(rows.length > 0 && rows.length <= 5);
+  assert.ok(Buffer.byteLength(JSON.stringify(rows)) <= 4096);
+  assert.deepEqual(rows[0].evidence, [["Commit abc", "dev"]]);
+});

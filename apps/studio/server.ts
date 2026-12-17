@@ -1,11 +1,18 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { answer } from "../ask/service.ts";
+import { localAnswers } from "../ask/service.ts";
 const port = Number(process.env.STUDIO_PORT || 4218);
 const host = "127.0.0.1:" + port;
 const root = "apps/site/dist/";
 const snapshot = process.env.ATLAS_SNAPSHOT || root + "data.json";
 const enabled = Boolean(process.env.MODEL_URL && process.env.MODEL);
+const ask = localAnswers({
+  MODEL_URL: process.env.MODEL_URL,
+  MODEL: process.env.MODEL,
+  MODEL_KEY: process.env.MODEL_KEY,
+  MODEL_EFFORT: process.env.MODEL_EFFORT,
+  VERIFY_ROUTE: process.env.VERIFY_ROUTE,
+});
 const mime: Record<string, string> = {
   html: "text/html",
   js: "text/javascript",
@@ -27,17 +34,9 @@ createServer(async (req, res) => {
     ) {
       let body = "";
       for await (const c of req) body += c;
-      const result = await answer(
+      const result = await ask(
         JSON.parse(await readFile(snapshot, "utf8")),
         JSON.parse(body),
-        {
-          MODEL_URL: process.env.MODEL_URL,
-          MODEL: process.env.MODEL,
-          MODEL_KEY: process.env.MODEL_KEY,
-          MODEL_EFFORT: process.env.MODEL_EFFORT,
-          VERIFY_ROUTE: process.env.VERIFY_ROUTE,
-        },
-        async () => true,
       );
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(result));
