@@ -158,3 +158,9 @@
     }
   }
 }
+.scene-art text.signal-label {
+  font:
+    500 14px ui-monospace,
+    monospace;
+  fill: #dbe7f2;
+}

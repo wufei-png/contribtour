@@ -538,3 +538,14 @@ main.theater > :not(section) {
     font-size: 13px;
   }
 }
+.compareRow {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+}
+.compareRow b {
+  color: var(--mint);
+}
+.compareRow small {
+  font-size: 11px;
+}

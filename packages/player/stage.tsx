@@ -91,6 +91,29 @@ export function Stage({
   }, [idx, step?.id]);
   if (!item) return null;
   const scene = cue(step, item, zh);
+  const issue = item.issues[0];
+  const check = item.evidence.find((e) => e.check)?.check;
+  const left = [
+    item.kind.toUpperCase() + " #" + item.number,
+    item.date,
+    issue
+      ? "Issue " + issue.name.slice(issue.name.lastIndexOf("#"))
+      : item.topic,
+  ];
+  const right = [
+    item.state,
+    check
+      ? "CI · " + check
+      : (zh ? "依据 " : "Sources ") + item.evidence.length,
+    issue
+      ? issue.direct
+        ? zh
+          ? "直接关闭"
+          : "Linked close"
+        : (zh ? "关联 " : "Issue · ") + issue.state
+      : "",
+  ];
+
   const pct = Math.min(100, elapsed / step.seconds / 10);
   const offset = steps.slice(0, idx).reduce((a, s) => a + s.seconds, 0);
   return (
@@ -125,8 +148,24 @@ export function Stage({
             className="signal"
             d="M0 139 H100 C180 139 167 88 245 88 H329 C412 88 406 39 491 39 H580"
           />
-          {[39, 89, 139].map((y) => (
+          {[39, 89, 139].map((y, i) => (
             <g key={y}>
+              <text
+                className="signal-label"
+                x="98"
+                y={y - 11}
+                textAnchor="middle"
+              >
+                {left[i]}
+              </text>
+              <text
+                className="signal-label"
+                x="490"
+                y={y - 11}
+                textAnchor="middle"
+              >
+                {right[i]}
+              </text>
               <circle cx="98" cy={y} r="4" />
               <circle cx="490" cy={y} r="4" />
             </g>

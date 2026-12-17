@@ -98,6 +98,11 @@ function App({ data: d }: { data: Snapshot }) {
   } | null>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (panel) resume();
+        else focusMode(false);
+        return;
+      }
       if (
         (e.target as HTMLElement).closest(
           "button,input,select,textarea,a,[contenteditable]",
@@ -107,11 +112,6 @@ function App({ data: d }: { data: Snapshot }) {
         e.altKey
       )
         return;
-      if (e.key === "Escape") {
-        if (panel) resume();
-        else focusMode(false);
-        return;
-      }
       if (!step || panel) return;
       if (e.key === " ") {
         e.preventDefault();
@@ -642,6 +642,11 @@ function App({ data: d }: { data: Snapshot }) {
                       ? t("Sent to a model service", "将发往模型服务")
                       : t("Keyword search · AI off", "关键词检索 · AI 已关闭")}
                   </p>
+                  {d.localModel && (
+                    <small>
+                      {d.localModel.model} · {d.localModel.effort}
+                    </small>
+                  )}
                   <label>
                     <input
                       type="checkbox"
@@ -711,8 +716,23 @@ function App({ data: d }: { data: Snapshot }) {
                           .slice(0, 4),
                       ]
                   ).map((x) => (
-                    <button key={x.id} onClick={() => inspect(x.id)}>
-                      {key(x)} · {x.state} · {x.title}
+                    <button
+                      className="compareRow"
+                      key={x.id}
+                      onClick={() => inspect(x.id)}
+                    >
+                      <b>{key(x)}</b> · {x.kind} · {x.state}
+                      <span>{x.title}</span>
+                      <small>
+                        {t("Closes", "直接关闭")}{" "}
+                        {x.issues
+                          .filter((e) => e.direct)
+                          .map((e) => e.name)
+                          .join(", ") || "—"}{" "}
+                        · CI{" "}
+                        {x.evidence.find((e) => e.check)?.check ||
+                          t("unknown", "未知")}
+                      </small>
                     </button>
                   ))}
                 </>
@@ -752,7 +772,8 @@ function App({ data: d }: { data: Snapshot }) {
                 <p key={i}>
                   {e.url ? (
                     <a href={e.url} target="_blank" rel="noreferrer">
-                      {e.label} ↗
+                      {e.label}{" "}
+                      {e.authors?.map((name) => "@" + name).join(" · ")} ↗
                     </a>
                   ) : (
                     e.label
