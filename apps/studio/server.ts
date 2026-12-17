@@ -100,6 +100,7 @@ createServer(async (req, res) => {
       }
     }
     if (file === "/data.json") {
+      res.setHeader("X-ContribTour-Studio", "1");
       const data = JSON.parse(bytes.toString());
       if (url === "/data.json" && /^[a-z0-9-]+$/i.test(data.user)) {
         const name = data.demo

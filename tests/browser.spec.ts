@@ -397,3 +397,37 @@ test("recorded narration follows seek, pause, speed and language", async ({
   await page.getByText("中文", { exact: true }).click();
   await expect(track).toHaveAttribute("src", "./audio/zh.wav");
 });
+
+test("filtered result keeps its scope across steps, with a working local Studio link", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  await expect(page.getByRole("link", { name: "Studio" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+  const select = page.getByLabel("Repository", { exact: true });
+  const repo = await select.locator("option").nth(1).innerText();
+  await select.selectOption({ label: repo });
+  await page.locator(".list .entry").first().click();
+  await page.locator(".steps button").nth(1).click();
+  await expect(select).toHaveValue(repo);
+  await expect(page.locator(".list .entry").first()).toContainText(repo);
+  await page.locator("input[type=search]").fill("nonexistent-input");
+  await expect(page.locator("main > .empty")).toBeVisible();
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(select).toHaveValue("");
+});
+test("changing a filter clears previously scoped evidence", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  await page.locator(".actions button").nth(1).click();
+  await page.locator("aside form input").fill("/facts");
+  await page.locator("aside form button").click();
+  await expect(page.locator("aside [aria-live]")).toContainText(
+    "Record author",
+  );
+  await page.locator("input[type=search]").fill("new scope");
+  await expect(page.locator("aside [aria-live]")).toHaveText("");
+});

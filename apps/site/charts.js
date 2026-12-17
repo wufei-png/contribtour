@@ -8,7 +8,11 @@ function library(name, file, github, hint) {
       return (ready ??= new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.onload = resolve;
-        script.onerror = reject;
+        script.onerror = (e) => {
+          ready = undefined;
+          script.remove();
+          reject(e);
+        };
         script.src = "vendor/" + file + ".min.js";
         document.head.append(script);
       }));
@@ -35,6 +39,7 @@ export const engines = {
     "内圈选仓库 · 外圈选 PR 或 Issue · 每格一条贡献",
   ),
 };
+const chinese = () => document.documentElement.lang.startsWith("zh");
 const tau = 2 * Math.PI;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const colors = {
@@ -314,7 +319,7 @@ function sunChart(mount, groups, pick, selected) {
     animation: !reduce,
     title: {
       text: String(count),
-      subtext: groups.length + " 个仓库",
+      subtext: groups.length + (chinese() ? " 个仓库" : " repos"),
       left: "center",
       top: "center",
       textStyle: { color: "#fff", fontSize: 32 },
@@ -425,7 +430,13 @@ function spaceChart(mount, data, pick, repo) {
   controls.autoRotateSpeed = 0.65;
   function rotate(flag) {
     controls.autoRotate = flag;
-    spin.textContent = flag ? "暂停旋转" : "开始旋转";
+    spin.textContent = chinese()
+      ? flag
+        ? "暂停旋转"
+        : "开始旋转"
+      : flag
+        ? "Pause rotation"
+        : "Rotate";
   }
   rotate(!reduce);
   spin.hidden = false;
