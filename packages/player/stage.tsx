@@ -1,15 +1,9 @@
-import {
-  FileText,
-  CircleAlert,
-  GitMerge,
-  FlaskConical,
-  CodeXml,
-  Flag,
-} from "lucide-react";
-import { closedBy } from "../core/index.ts";
+import { GitMerge, Play, Pause } from "lucide-react";
+import { sceneOf, story } from "./story.ts";
+import { Illustration, symbols } from "./illustration.tsx";
 import React, { useEffect, useRef } from "react";
 import type { Activity, Step } from "../core/index.ts";
-import { key } from "../core/index.ts";
+
 import "./stage.css";
 
 export function clock(seconds: number) {
@@ -21,49 +15,21 @@ export function clock(seconds: number) {
   );
 }
 export function cue(step: Step, item: Activity, zh: boolean) {
-  const source = step.source;
-  const issue = item.issues.find((i) => source && i.url === source);
-  const ev = item.evidence.find(
-    (e) => source && source !== item.url && e.url === source,
-  );
-  const id = step.scene || step.id.split("-").at(-1);
-  if (id === "record")
-    return {
-      Icon: FileText,
-      title: zh ? "原始记录" : "Record",
-      value: key(item),
-      tone: "#91bfec",
-    };
-  if ((!step.scene && issue) || id === "problem")
-    return {
-      Icon: CircleAlert,
-      title: zh ? "问题" : "Problem",
-      value: issue?.name || item.issues[0]?.name || key(item),
-      tone: "#ffbd76",
-    };
-  if (id === "result" || (!step.scene && ev?.label.startsWith("Merged ")))
-    return {
-      Icon: item.state === "MERGED" ? GitMerge : Flag,
-      title: zh ? "结果" : "Outcome",
-      value: ev?.label || item.state,
-      tone: "#8ddbc5",
-    };
-  if (
-    id === "test" ||
-    (!step.scene &&
-      (ev?.label.startsWith("GitHub check") || ev?.label.includes("test")))
-  )
-    return {
-      Icon: FlaskConical,
-      title: zh ? "验证" : "Verification",
-      value: ev?.label || (zh ? "验证记录" : "Verification notes"),
-      tone: "#bda9ff",
-    };
+  const kind = sceneOf(step, item);
+  const [en, cn, tone] = {
+    record: ["Record", "原始记录", "#91bfec"],
+    problem: ["Problem", "问题", "#ffbd76"],
+    change: ["Change", "改动", "#86c7ff"],
+    test: ["Verification", "验证", "#c2a5ff"],
+    result: ["Outcome", "结果", "#75e4c1"],
+  }[kind];
   return {
-    Icon: CodeXml,
-    title: zh ? "工程记录" : "Change",
-    value: ev?.label || key(item),
-    tone: "#86c7ff",
+    Icon:
+      kind === "result" && item.kind === "pr" && item.state === "MERGED"
+        ? GitMerge
+        : symbols[kind],
+    title: zh ? cn : en,
+    tone,
   };
 }
 type Props = {
@@ -100,33 +66,7 @@ export function Stage({
   }, [idx, step?.id]);
   if (!item) return null;
   const scene = cue(step, item, zh);
-  const issue =
-    item.issues.find((x) => step.source && x.url === step.source) ??
-    item.issues[0];
-  const check =
-    item.evidence.find((e) => step.source && e.url === step.source && e.check)
-      ?.check ?? item.evidence.find((e) => e.check)?.check;
-  const left = [
-    item.kind.toUpperCase() + " #" + item.number,
-    item.date,
-    issue
-      ? "Issue " + issue.name.slice(issue.name.lastIndexOf("#"))
-      : item.topic,
-  ];
-  const right = [
-    item.state,
-    check
-      ? "CI · " + check
-      : (zh ? "依据 " : "Sources ") + item.evidence.length,
-    issue
-      ? closedBy(item, issue)
-        ? zh
-          ? "直接关闭"
-          : "Linked close"
-        : (zh ? "关联 " : "Issue · ") + issue.state
-      : "",
-  ];
-
+  const data = story(step, item, zh);
   const pct = Math.min(100, elapsed / step.seconds / 10);
   const offset = steps.slice(0, idx).reduce((a, s) => a + s.seconds, 0);
   return (
@@ -136,80 +76,36 @@ export function Stage({
     >
       <div className="counter">
         <span>
-          {running ? "●" : "Ⅱ"}　{item.repo}
+          {running ? <Play /> : <Pause />} {item.repo}
         </span>
         <span>
           {clock(offset + elapsed / 1000)} /{" "}
           {clock(steps.reduce((a, s) => a + s.seconds, 0))}
         </span>
       </div>
-      <div className="scene-art" key={step.id}>
-        <div className="signal-stage">
-          <svg
-            viewBox="0 0 580 175"
-            preserveAspectRatio="xMidYMid meet"
-            aria-hidden="true"
+      <div className="scene-art" data-scene={data.scene} key={step.id}>
+        <Illustration data={data} zoom={step.zoom || 1} />
+        <div className="story-copy">
+          <div className="cue-heading">
+            <scene.Icon />
+            {scene.title}
+          </div>
+          <strong className="cue-name">{data.headline}</strong>
+          <div className="cue-detail">{data.detail}</div>
+          <small
+            className={
+              data.meta.startsWith("CI · ") && data.ci === "FAILURE"
+                ? "failed"
+                : ""
+            }
           >
-            <path
-              className="wire"
-              d="M0 89 H90 C180 89 188 88 230 88 H350 C413 88 410 89 491 89 H580"
-            />
-            <path
-              className="wire"
-              d="M5 139 H100 C180 139 167 88 245 88 H329 C412 88 406 39 491 39 H580 M5 39 H100 C180 39 167 88 245 88 H329 C412 88 406 139 491 139 H580"
-            />
-            <path
-              className="signal"
-              d="M0 139 H100 C180 139 167 88 245 88 H329 C412 88 406 39 491 39 H580"
-            />
-            {[39, 89, 139].map((y) => (
-              <g key={y}>
-                <circle cx="98" cy={y} r="4" />
-                <circle cx="490" cy={y} r="4" />
-              </g>
-            ))}
-            <g
-              style={{
-                transformOrigin: "290px 88px",
-                transform: "scale(" + (step.zoom || 1) + ")",
-              }}
-            >
-              <circle className="orbit" cx="290" cy="88" r="75" />
-              <circle
-                className="halo"
-                cx="290"
-                cy="88"
-                r="61"
-                pathLength="100"
-                strokeDasharray={pct + " 100"}
-                transform="rotate(-90 290 88)"
-              />
-              <circle className="core" cx="290" cy="88" r="51" />
-              <text x="290" y="100" textAnchor="middle">
-                {String(idx + 1).padStart(2, "0")}
-              </text>
-            </g>
-          </svg>
-          {[left, right].map((labels, side) => (
-            <div
-              key={side}
-              className={"signal-labels " + (side ? "ends" : "starts")}
-            >
-              {labels.map((label, i) => (
-                <span key={i}>
-                  {label}
-                </span>
-              ))}
-            </div>
-          ))}
+            {data.meta}
+          </small>
         </div>
-        <div className="cue-heading">
-          <scene.Icon />
-          {scene.title}
-        </div>
-        <span className="cue-name">
-          {scene.value}
-        </span>
+        <div
+          className="shot-progress"
+          style={{ transform: "scaleX(" + pct / 100 + ")" }}
+        />
       </div>
       <div className="path" ref={track}>
         {steps.map((s, i) => {
@@ -227,7 +123,9 @@ export function Stage({
                 <stage.Icon /> {stage.title}
               </span>
               <small>
-                {record.repo.split("/")[1]} #{record.number} · {s.seconds}s
+                {String(i + 1).padStart(2, "0")}　
+                {s.ref !== step.ref ? "#" + record.number + " · " : ""}
+                {s.seconds}s
               </small>
             </button>
           );

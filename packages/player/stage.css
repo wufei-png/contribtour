@@ -1,7 +1,9 @@
 .storyboard {
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: size;
   gap: 10px;
   isolation: isolate;
   overflow: hidden;
@@ -25,73 +27,13 @@
   color: var(--cue);
   padding: 0 8px;
 }
-.counter span:first-child,
-.cue-name {
+.counter span:first-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .counter span:last-child {
   flex-shrink: 0;
-}
-.scene-art {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  min-height: 0;
-  overflow: hidden;
-}
-.signal-stage > svg {
-  width: 100%;
-  height: clamp(110px, 18vh, 210px);
-  color: var(--cue);
-  fill: currentColor;
-}
-.scene-art .wire,
-.scene-art .signal,
-.scene-art .orbit,
-.scene-art .halo {
-  fill: none;
-  stroke: currentColor;
-  opacity: 0.28;
-}
-.scene-art .signal {
-  stroke-width: 2;
-  opacity: 0.9;
-  stroke-dasharray: 3 17;
-}
-.scene-art .halo {
-  stroke-width: 4;
-  opacity: 0.85;
-}
-.scene-art .orbit {
-  stroke-dasharray: 1 6;
-  stroke-width: 3;
-  transform-origin: 290px 88px;
-}
-.scene-art .core {
-  fill: #0b1822;
-  stroke: currentColor;
-  filter: drop-shadow(
-    0 0 10px color-mix(in srgb, currentColor 48%, transparent)
-  );
-}
-.scene-art text {
-  font:
-    500 34px ui-monospace,
-    monospace;
-}
-.cue-heading {
-  font-size: 18px;
-  color: var(--cue);
-  font-weight: 650;
-}
-.cue-name {
-  font:
-    13px/2 ui-monospace,
-    monospace;
-  max-width: 92%;
-  color: #d4e2f4;
 }
 .storyboard .path {
   display: flex;
@@ -131,104 +73,152 @@
 .storyboard .path button:hover {
   border-color: var(--cue);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .playing .signal {
-    animation: flow 1.4s linear infinite;
-  }
-  .playing .orbit {
-    animation: spin 20s linear infinite;
-  }
-  .scene-art {
-    animation: zoom 0.45s ease-out;
-  }
-  @keyframes flow {
-    to {
-      stroke-dashoffset: -80;
-    }
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @keyframes zoom {
-    from {
-      opacity: 0.15;
-      transform: scale(0.91);
-    }
-  }
-}
-.scene-art text.signal-label {
-  font:
-    500 14px ui-monospace,
-    monospace;
-  fill: #dbe7f2;
-}
-.signal-stage {
-  position: relative;
-  width: 100%;
-  container-type: inline-size;
-}
-.signal-stage svg {
-  display: block;
-  overflow: visible;
-}
-.signal-labels {
-  position: absolute;
-  top: 50%;
-  width: 33%;
-  height: min(26cqw, 85%);
-  transform: translateY(-57%);
-  display: grid;
-  grid-template-rows: repeat(3, 1fr);
-  align-items: center;
-  text-align: center;
-  pointer-events: none;
-}
-.signal-labels.starts {
-  left: 0;
-}
-.signal-labels.ends {
-  right: 0;
-}
-.signal-labels span {
-  margin: auto;
-  color: #e2eef8;
-  background: #0e1d2bdf;
-  max-width: 100%;
-  border-radius: 5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font:
-    500 clamp(10px, 2cqw, 14px)/1.5 ui-monospace,
-    monospace;
-  padding: 1px 5px;
-}
-.signal-labels span:empty {
-  visibility: hidden;
-}
-.scene-art .core {
-  stroke-width: 1.5;
+.storyboard .counter svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
 }
 .storyboard .path button {
   min-width: 0;
+  flex-basis: 128px;
 }
 .storyboard .path small {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
-@media (max-width: 550px) {
-  .scene-art .cue-heading {
-    font-size: 16px;
+.scene-art {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 49% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  border-radius: 15px;
+  border: 1px solid color-mix(in srgb, var(--cue) 25%, #10202e);
+  background:
+    radial-gradient(
+      ellipse 37% 86% at 24% 50%,
+      color-mix(in srgb, var(--cue) 16%, transparent),
+      transparent
+    ),
+    linear-gradient(120deg, #0e1d2d, #0a1422);
+  isolation: isolate;
+}
+.scene-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--cue) 22%, transparent) 0.8px,
+    transparent 1px
+  );
+  background-size: 15px 15px;
+  mask-image: linear-gradient(90deg, #000, transparent 70%);
+}
+.story-art {
+  width: 100%;
+  height: 100%;
+  color: var(--cue);
+}
+.story-art .camera {
+  transform-origin: 160px 106px;
+}
+.story-art .trace {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.story-art .faint {
+  opacity: 0.34;
+}
+.story-art .medallion {
+  fill: #102032;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  filter: drop-shadow(
+    0 0 9px color-mix(in srgb, currentColor 42%, transparent)
+  );
+}
+.storyboard .failed {
+  color: #ff998c;
+}
+.storyboard .passed {
+  color: #7be3c9;
+}
+.story-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: clamp(5px, 2cqh, 15px);
+  min-width: 0;
+  padding: 0 7% 0 4%;
+}
+.story-copy .cue-heading {
+  color: var(--cue);
+  font-size: clamp(13px, 2cqw, 20px);
+  font-weight: 600;
+}
+.story-copy .cue-heading svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.cue-name,
+.cue-detail {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+}
+.story-copy .cue-name {
+  font-size: clamp(18px, min(4.3cqw, 8cqh), 46px);
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.story-copy .cue-detail {
+  font-size: clamp(13px, min(2cqw, 4.2cqh), 22px);
+  line-height: 1.35;
+  color: #bcd1e1;
+}
+.story-copy small {
+  font-size: clamp(11px, 1.75cqw, 16px);
+  color: var(--cue);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.shot-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--cue);
+  transform-origin: left;
+}
+@container (max-width:480px) {
+  .scene-art {
+    grid-template-columns: 40% minmax(0, 1fr);
   }
-  .scene-art .cue-name {
+  .story-copy {
+    gap: 6px;
+    padding-right: 10px;
+  }
+  .story-copy .cue-name {
+    font-size: clamp(16px, 5.3cqw, 22px);
+  }
+  .story-copy .cue-detail {
     font-size: 12px;
   }
+  .storyboard .counter {
+    font-size: 11px;
+    padding: 0 3px;
+  }
   .storyboard .path button {
-    flex-basis: 132px;
+    flex-basis: 112px;
     padding: 8px;
   }
 }

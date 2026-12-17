@@ -512,30 +512,12 @@ main.theater > :not(section) {
 .theater .caption {
   font-size: clamp(19px, 1.7vw, 32px);
 }
-.theater .signal-stage > svg {
-  height: clamp(150px, 35vh, 450px);
-}
-.theater .cue-heading {
-  font-size: 26px;
-}
-.theater .cue-name {
-  font-size: 16px;
-}
 @media (max-width: 820px) {
   .theater #scene {
     height: 365px;
   }
-  .theater .signal-stage > svg {
-    height: 135px;
-  }
   .theater section {
     justify-content: flex-start;
-  }
-  .theater .cue-heading {
-    font-size: 18px;
-  }
-  .theater .cue-name {
-    font-size: 13px;
   }
 }
 .compareRow {

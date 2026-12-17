@@ -129,9 +129,6 @@
 .frame .storyboard {
   height: clamp(315px, 38vh, 450px);
 }
-.frame .signal-stage > svg {
-  height: clamp(100px, 14vh, 165px);
-}
 .frame .subtitles {
   font-size: 17px;
   text-align: center;
