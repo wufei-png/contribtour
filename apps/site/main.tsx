@@ -1,3 +1,4 @@
+import { engineeringCase } from "../../packages/player/case.ts";
 import { Claims } from "../../packages/player/inspector.tsx";
 import { contributions } from "../../packages/core/attribution.ts";
 import { hint, Hints } from "../../packages/player/controls.tsx";
@@ -103,8 +104,19 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     const assigned = new Set(d.tours.flatMap((x) => x.steps.map((s) => s.ref)));
     const auto = all
       .filter((i) => !assigned.has(i.id))
-      .map((x) => ({ id: x.id, version: 1, title: x.title, steps: facts(x) }));
-    const tours: Tour[] = [...d.tours, ...auto];
+      .map((x) => ({
+        id: x.id,
+        version: x.url ? 2 : 1,
+        title: x.title,
+        steps: engineeringCase(x),
+      }));
+    const tours: Tour[] = [
+      ...d.tours,
+      ...auto,
+      ...auto
+        .filter((t) => get(t.id)?.url)
+        .map((t) => ({ ...t, version: 1, steps: facts(get(t.id)!) })),
+    ];
     const seen = new Set<string>(),
       primary: Tour[] = [];
     for (const tour of tours) {

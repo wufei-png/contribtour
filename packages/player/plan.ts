@@ -1,5 +1,6 @@
+import { engineeringCase } from "./case.ts";
 import type { Activity, Step } from "../core/index.ts";
-import { facts } from "./index.ts";
+
 export type Mode = "brief" | "interview" | "technical";
 export function plan(
   rows: Activity[],
@@ -18,7 +19,7 @@ export function plan(
   }
   const steps: Step[] = [];
   for (const x of preserveOrder ? candidates : [...first, ...rest]) {
-    const all = facts(x);
+    const all = engineeringCase(x);
     const middle = all.slice(1, -1);
     const body =
       mode === "brief"

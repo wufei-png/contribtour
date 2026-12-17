@@ -1,3 +1,4 @@
+import { engineeringCase, refreshCase } from "../../packages/player/case.ts";
 import { Claims } from "../../packages/player/inspector.tsx";
 import { retained } from "../../packages/player/claims.ts";
 import { hint, Hints } from "../../packages/player/controls.tsx";
@@ -68,7 +69,6 @@ import {
   conflict,
   expectations,
   changeOrder,
-  facts,
   project,
   validate,
   scenes,
@@ -133,7 +133,7 @@ function Studio({ data: d }: { data: Snapshot }) {
     choose(target.id);
     search((old) => (matches(target, old) ? old : ""));
   }, [target?.id, active?.id, tour.id]);
-  const preview = active ? tour.steps : item ? facts(item) : [];
+  const preview = active ? tour.steps : item ? engineeringCase(item) : [];
   const cursor = active ? index : 0;
   const current = preview[cursor];
   const duration = tour.steps.reduce((n, s) => n + s.seconds, 0);
@@ -178,6 +178,9 @@ function Studio({ data: d }: { data: Snapshot }) {
           );
           return;
         }
+        const prior = localStorage.getItem(storage);
+        if (prior && JSON.parse(prior).id !== frame.tour.id)
+          localStorage.setItem(storage + ":previous", prior);
         localStorage.setItem(storage, JSON.stringify(frame.tour));
       }
       cache(!__PORTABLE__ && frame.tour.steps.length > 0);
@@ -644,6 +647,28 @@ function Studio({ data: d }: { data: Snapshot }) {
                 {item.kind.toUpperCase()} · {item.state} · {item.date}
               </small>
               <h4>{item.title}</h4>
+              {tour.steps.some((s) => s.ref === item.id && s.generated) && (
+                <button
+                  onClick={() => {
+                    const result = refreshCase(tour, item);
+                    if (result.updated) edit(result.tour);
+                    notify(
+                      t("Refreshed", "已更新") +
+                        " " +
+                        result.updated +
+                        " · " +
+                        t(
+                          "Kept edited or missing steps",
+                          "保留作者修改或已失去来源的步骤",
+                        ) +
+                        " " +
+                        result.protectedCount,
+                    );
+                  }}
+                >
+                  {t("Refresh generated steps", "刷新自动生成的步骤")}
+                </button>
+              )}
               {item.url && (
                 <a
                   className="original"
@@ -672,7 +697,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                       ...tour,
                       steps: [
                         ...tour.steps,
-                        ...facts(item).map((s) => ({
+                        ...engineeringCase(item).map((s) => ({
                           ...s,
                           id: crypto.randomUUID(),
                         })),
@@ -855,6 +880,21 @@ function Studio({ data: d }: { data: Snapshot }) {
                 );
               })}
             </details>
+          )}
+          {!__PORTABLE__ && (
+            <button
+              onClick={() => {
+                try {
+                  const old = localStorage.getItem(storage + ":previous");
+                  if (old) restore(JSON.parse(old));
+                  else notify(t("No previous draft", "没有上一份草稿"));
+                } catch {
+                  notify(t("Cannot read draft", "无法读取草稿"));
+                }
+              }}
+            >
+              {t("Previous draft", "上一份草稿")}
+            </button>
           )}
           <h3>
             <FolderOpen />
