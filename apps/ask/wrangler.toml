@@ -1,0 +1,14 @@
+name = "contribtour-ask"
+main = "worker.ts"
+compatibility_date = "2026-01-01"
+[vars]
+SITE = ""
+MODEL_URL = ""
+MODEL = ""
+DAILY_LIMIT = "0"
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "Budget"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Budget"]
