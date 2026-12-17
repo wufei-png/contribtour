@@ -1,3 +1,11 @@
+import {
+  FileText,
+  CircleAlert,
+  GitMerge,
+  FlaskConical,
+  CodeXml,
+  Flag,
+} from "lucide-react";
 import { closedBy } from "../core/index.ts";
 import React, { useEffect, useRef } from "react";
 import type { Activity, Step } from "../core/index.ts";
@@ -21,21 +29,21 @@ export function cue(step: Step, item: Activity, zh: boolean) {
   const id = step.scene || step.id.split("-").at(-1);
   if (id === "record")
     return {
-      icon: "◎",
+      Icon: FileText,
       title: zh ? "原始记录" : "Record",
       value: key(item),
       tone: "#91bfec",
     };
   if ((!step.scene && issue) || id === "problem")
     return {
-      icon: "◎",
+      Icon: CircleAlert,
       title: zh ? "问题" : "Problem",
       value: issue?.name || item.issues[0]?.name || key(item),
       tone: "#ffbd76",
     };
   if (id === "result" || (!step.scene && ev?.label.startsWith("Merged ")))
     return {
-      icon: "◇",
+      Icon: item.state === "MERGED" ? GitMerge : Flag,
       title: zh ? "结果" : "Outcome",
       value: ev?.label || item.state,
       tone: "#8ddbc5",
@@ -46,13 +54,13 @@ export function cue(step: Step, item: Activity, zh: boolean) {
       (ev?.label.startsWith("GitHub check") || ev?.label.includes("test")))
   )
     return {
-      icon: "⌁",
+      Icon: FlaskConical,
       title: zh ? "验证" : "Verification",
       value: ev?.label || (zh ? "验证记录" : "Verification notes"),
       tone: "#bda9ff",
     };
   return {
-    icon: "⑂",
+    Icon: CodeXml,
     title: zh ? "工程记录" : "Change",
     value: ev?.label || key(item),
     tone: "#86c7ff",
@@ -196,7 +204,8 @@ export function Stage({
           ))}
         </div>
         <div className="cue-heading">
-          {scene.icon}　{scene.title}
+          <scene.Icon />
+          {scene.title}
         </div>
         <span className="cue-name" title={scene.value}>
           {scene.value}
@@ -216,7 +225,7 @@ export function Stage({
               title={record.title}
             >
               <span>
-                {String(i + 1).padStart(2, "0")}　{stage.title}
+                <stage.Icon /> {stage.title}
               </span>
               <small>
                 {record.repo.split("/")[1]} #{record.number} · {s.seconds}s

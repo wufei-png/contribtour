@@ -1,3 +1,4 @@
+import { Sparkles } from "lucide-react";
 import React, { useState, useEffect, useRef } from "react";
 import { rank } from "../../packages/core/rank.ts";
 import { key, type Activity, type Step } from "../../packages/core/index.ts";
@@ -72,7 +73,7 @@ export function Director({
   return (
     <details>
       <summary>
-        {t("AI director", "AI 导演")} · {model}
+        <Sparkles /> {t("AI director", "AI 导演")} · {model}
       </summary>
       <p>
         {t(

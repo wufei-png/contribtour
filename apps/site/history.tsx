@@ -1,3 +1,4 @@
+import { History as HistoryIcon, Download, ShieldCheck } from "lucide-react";
 import { Growth } from "./growth.tsx";
 import React, { useState, useEffect } from "react";
 import { stats, key, type Activity } from "../../packages/core/index.ts";
@@ -85,7 +86,7 @@ export function History({
       }}
     >
       <summary>
-        {t("Timeline & practice profile", "时间轴与实践画像")} ·{" "}
+        <HistoryIcon /> {t("Timeline & practice profile", "时间轴与实践画像")} ·{" "}
         {day || year || t("All dates", "全部日期")}
       </summary>
       <p>
@@ -129,7 +130,9 @@ export function History({
           }}
         />
         <small>{dates[position]}</small>
-        <button onClick={report}>{t("Download report", "导出报告")} ↓</button>
+        <button onClick={report}>
+          <Download /> {t("Download report", "导出报告")}
+        </button>
       </div>
       <Growth user={user} demo={demo} rows={rows} zh={zh} at={at} />
       {Array.from(topics, ([tag, items]) => {
@@ -139,7 +142,7 @@ export function History({
             <summary>
               {tag} · {repos} {t("repos", "仓库")} · {merged}/{prs}{" "}
               {t("merged PRs", "已合并 PR")} · {issues} Issue · {reviews}{" "}
-              {t("reviews", "评审")} · ◆ {closed}{" "}
+              {t("reviews", "评审")} · <ShieldCheck /> {closed}{" "}
               {t("community fixes", "社区问题修复")}
             </summary>
             {items.map((x) => (

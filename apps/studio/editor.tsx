@@ -1,3 +1,46 @@
+import { hint, Hints } from "../../packages/player/controls.tsx";
+import {
+  Undo2,
+  Redo2,
+  Languages,
+  ExternalLink,
+  FilePlus2,
+  History,
+  Download,
+  Upload,
+  Database,
+  MonitorPlay,
+  TextCursorInput,
+  Clapperboard,
+  FolderOpen,
+  Plus,
+  Layers3,
+  Sparkles,
+  Send,
+  X,
+  ClipboardCheck,
+  Activity,
+  ChevronRight,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  ZoomIn,
+  AudioLines,
+  Paperclip,
+  GitBranch,
+  Mic,
+  CodeXml,
+  Captions,
+  ArrowUp,
+  ArrowDown,
+  Copy,
+  Trash2,
+  FileCheck2,
+  HardDrive,
+  CheckCheck,
+  GripVertical,
+} from "lucide-react";
 import { Brand } from "../../packages/player/brand.tsx";
 import { VoicePanel } from "./voice-panel.tsx";
 import { Planner } from "./planner.tsx";
@@ -361,30 +404,86 @@ function Studio({ data: d }: { data: Snapshot }) {
       i,
     );
   }
+  const apple = /Mac|iPhone|iPad/.test(navigator.platform);
+  const cmd = apple ? "⌘" : "Ctrl+";
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      const target = e.target as HTMLElement;
+      if (
+        e.defaultPrevented ||
+        e.altKey ||
+        target.closest("input,textarea,select,[contenteditable]")
+      )
+        return;
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          travel(!e.shiftKey);
+        }
+        return;
+      }
+      if (!active || target.closest("button,a,summary") || e.shiftKey) return;
+      if (e.key === " " && !invalid) {
+        e.preventDefault();
+        if (!e.repeat) play(!running);
+      }
+      if (e.key === "ArrowLeft" && index > 0) {
+        e.preventDefault();
+        stop(index - 1);
+      }
+      if (e.key === "ArrowRight" && index + 1 < tour.steps.length) {
+        e.preventDefault();
+        stop(index + 1);
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [tour, index, elapsed, running, invalid]);
   if (!d.items.length) return <main>No records in this snapshot.</main>;
   return (
     <main className="studio">
+      <Hints />
       <header>
         <Brand studio />
         <span>
           @{d.user} ·{" "}
           {__PORTABLE__
-            ? t("Browser only · download to save", "浏览器编辑 · 下载保存")
+            ? t("Browser only · download to save", "浏览器草稿 · 请下载保存")
             : t("Local workspace", "本地工作台")}
         </span>
-        <button disabled={!undo.current.length} onClick={() => travel(true)}>
-          ↶ {t("Undo", "撤销")}
+        <button
+          className="icon-btn"
+          {...hint(t("Undo", "撤销"), cmd + "Z")}
+          disabled={!undo.current.length}
+          onClick={() => travel(true)}
+        >
+          <Undo2 />
         </button>
-        <button disabled={!redo.current.length} onClick={() => travel(false)}>
-          ↷ {t("Redo", "重做")}
+        <button
+          className="icon-btn"
+          {...hint(t("Redo", "重做"), cmd + (apple ? "⇧" : "Shift+") + "Z")}
+          disabled={!redo.current.length}
+          onClick={() => travel(false)}
+        >
+          <Redo2 />
         </button>
-        <button onClick={() => language(!zh)}>{zh ? "EN" : "中文"}</button>
+        <button
+          className="icon-btn"
+          {...hint(zh ? "Switch to English" : "切换至中文")}
+          onClick={() => language(!zh)}
+        >
+          <Languages />
+        </button>
         <a
-          href={__PORTABLE__ ? "../" : "/preview/"}
+          className="with-icon preview-link"
+          href={
+            (__PORTABLE__ ? "../" : "/preview/") + "#lang=" + (zh ? "zh" : "en")
+          }
           target="_blank"
           rel="noreferrer"
         >
-          {t("Site preview", "站点预览")} ↗
+          <ExternalLink />
+          {t("Site preview", "预览站点")}
         </a>
       </header>
       <div className="toolbar">
@@ -402,57 +501,72 @@ function Studio({ data: d }: { data: Snapshot }) {
           onChange={(e) => edit({ ...tour, version: Number(e.target.value) })}
         />
         <span>
+          {saved ? <CheckCheck /> : <HardDrive />}{" "}
           {saved
             ? t("Saved locally", "本地已保存")
             : __PORTABLE__
               ? t("In memory", "尚未下载")
               : t("Local draft", "本机草稿")}
         </span>
-        <button
-          onClick={() =>
-            edit({ ...blank(), title: t("My tour", "我的导览") }, 0)
-          }
-        >
-          {t("New tour", "新建导览")}
-        </button>
-        {!__PORTABLE__ && (
+        <div className="file-tools">
           <button
-            onClick={() => {
-              try {
-                const saved = localStorage.getItem(storage);
-                if (!saved) {
-                  notify(t("No saved draft yet.", "暂无已保存的草稿。"));
-                  return;
-                }
-                restore(JSON.parse(saved));
-              } catch {
-                notify("No draft");
-              }
-            }}
+            className="icon-btn"
+            {...hint(t("New tour", "新建导览"))}
+            onClick={() =>
+              edit({ ...blank(), title: t("My tour", "我的导览") }, 0)
+            }
           >
-            {t("Restore browser draft", "恢复浏览器草稿")}
+            <FilePlus2 />
           </button>
-        )}
-        <button onClick={() => save("private-draft.json", tour)}>
-          {t("Save draft", "下载草稿")}
-        </button>
-        <label className="load">
-          {t("Import", "导入")}
-          <input
-            type="file"
-            accept=".json"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (!file) return;
-              try {
-                restore(JSON.parse(await file.text()));
-              } catch {
-                notify("Invalid JSON");
-              }
-            }}
-          />
-        </label>
+          {!__PORTABLE__ && (
+            <button
+              className="icon-btn"
+              {...hint(t("Restore browser draft", "恢复浏览器草稿"))}
+              onClick={() => {
+                try {
+                  const saved = localStorage.getItem(storage);
+                  if (!saved) {
+                    notify(t("No saved draft yet.", "暂无已保存的草稿。"));
+                    return;
+                  }
+                  restore(JSON.parse(saved));
+                } catch {
+                  notify("No draft");
+                }
+              }}
+            >
+              <History />
+            </button>
+          )}
+          <button
+            className="icon-btn"
+            {...hint(t("Save draft", "下载草稿"))}
+            onClick={() => save("private-draft.json", tour)}
+          >
+            <Download />
+          </button>
+          <label
+            className="load icon-btn"
+            data-hint={t("Import draft", "导入草稿")}
+          >
+            <Upload />
+            <input
+              aria-label={t("Import draft", "导入草稿")}
+              type="file"
+              accept=".json"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                try {
+                  restore(JSON.parse(await file.text()));
+                } catch {
+                  notify("Invalid JSON");
+                }
+              }}
+            />
+          </label>
+        </div>
       </div>
       {message && (
         <p role="status" className="notice">
@@ -465,12 +579,15 @@ function Studio({ data: d }: { data: Snapshot }) {
           ["preview", t("Player", "预览")],
           ["script", t("Script", "文案")],
           ["sequence", t("Sequence", "时间线")],
-        ].map(([id, label]) => (
+        ].map(([id, label], i) => (
           <button
             key={id}
             disabled={id === "script" && !active}
             onClick={() => navigate(id)}
           >
+            {React.createElement(
+              [Database, MonitorPlay, TextCursorInput, Clapperboard][i],
+            )}
             {label}
           </button>
         ))}
@@ -491,6 +608,7 @@ function Studio({ data: d }: { data: Snapshot }) {
             }
           />
           <h3>
+            <Database />
             {t("Evidence", "证据库")}{" "}
             <small>
               {hits.length} / {d.items.length}
@@ -526,7 +644,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {t("Original record", "查看原始记录")} ↗
+                  {t("Original record", "查看原始记录")} <ExternalLink />
                 </a>
               )}
               {target && item.id !== target.id && (
@@ -557,7 +675,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                   )
                 }
               >
-                ＋ {t("Add case", "加入案例")}
+                <Layers3 /> {t("Add case", "加入案例")}
               </button>
               <button
                 onClick={() =>
@@ -578,11 +696,13 @@ function Studio({ data: d }: { data: Snapshot }) {
                   )
                 }
               >
-                ＋ {t("One step", "单步")}
+                <Plus /> {t("One step", "单步")}
               </button>
               {!__PORTABLE__ && (
                 <details open={!!d.localModel}>
-                  <summary>{t("Evidence assistant", "证据问答")}</summary>
+                  <summary>
+                    <Sparkles /> {t("Evidence assistant", "证据问答")}
+                  </summary>
                   {d.localModel ? (
                     <>
                       <small>
@@ -606,11 +726,23 @@ function Studio({ data: d }: { data: Snapshot }) {
                           onChange={(e) => query(e.target.value)}
                         />
                         {busy ? (
-                          <button key="cancel" type="button" onClick={cancel}>
-                            {t("Cancel", "取消")}
+                          <button
+                            className="icon-btn"
+                            {...hint(t("Cancel", "取消"))}
+                            key="cancel"
+                            type="button"
+                            onClick={cancel}
+                          >
+                            <X />
                           </button>
                         ) : (
-                          <button key="send">{t("Ask", "提问")}</button>
+                          <button
+                            className="icon-btn"
+                            {...hint(t("Ask", "提问"))}
+                            key="send"
+                          >
+                            <Send />
+                          </button>
                         )}
                       </form>
                       {fragment && fragment.ref === item.id && (
@@ -623,7 +755,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                           </small>
                           {item.url && (
                             <a href={item.url} rel="noreferrer" target="_blank">
-                              {key(item)} ↗
+                              {key(item)} <ExternalLink />
                             </a>
                           )}
                           <button
@@ -671,7 +803,7 @@ function Studio({ data: d }: { data: Snapshot }) {
           )}
           <details open={queue.length > 0}>
             <summary>
-              {t("Review queue", "待复核")} · {queue.length}
+              <ClipboardCheck /> {t("Review queue", "待复核")} · {queue.length}
             </summary>
             {queue.map(({ doc, i }) => (
               <button
@@ -683,17 +815,15 @@ function Studio({ data: d }: { data: Snapshot }) {
             ))}
             {!queue.length && (
               <p>
-                {t(
-                  "No changed references in latest tours.",
-                  "最新导览没有待复核的引用。",
-                )}
+                {t("All references up to date.", "最新导览没有待复核的引用。")}
               </p>
             )}
           </details>
           {d.changes && (
             <details>
               <summary>
-                {t("Recent changes", "变更记录")} · {d.changes.length}
+                <Activity /> {t("Recent changes", "变更记录")} ·{" "}
+                {d.changes.length}
               </summary>
               {d.changes.map((e, i) => {
                 const r = lookup(e.id);
@@ -720,6 +850,7 @@ function Studio({ data: d }: { data: Snapshot }) {
             </details>
           )}
           <h3>
+            <FolderOpen />
             {t("Saved tours", "已有导览")} <small>{d.tours.length}</small>
           </h3>
           <div className="saved-list">
@@ -730,7 +861,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                 onClick={() => openRevision(x)}
               >
                 <small>
-                  {x.steps.length} {t("steps", "步")}　↗
+                  {x.steps.length} {t("steps", "步")} <ChevronRight />
                 </small>
                 <br />
                 {x.title}
@@ -846,13 +977,17 @@ function Studio({ data: d }: { data: Snapshot }) {
               {current ? captionAt(current, elapsed, zh).text : ""}
             </p>
             {current && <Excerpt step={current} elapsed={elapsed} zh={zh} />}
-            <div className="row">
+            <div className="row transport">
               <button
-                className="play"
+                className="icon-btn play"
+                {...hint(
+                  running ? t("Pause", "暂停") : t("Preview", "预览"),
+                  t("Space", "空格"),
+                )}
                 disabled={!active || !!invalid}
                 onClick={() => play(!running)}
               >
-                {running ? t("Ⅱ Pause", "Ⅱ 暂停") : t("▶ Preview", "▶ 预览")}
+                {running ? <Pause /> : <Play />}
               </button>
               {active && (
                 <Narrate
@@ -863,14 +998,21 @@ function Studio({ data: d }: { data: Snapshot }) {
               )}
               {active ? (
                 <>
-                  <button disabled={!index} onClick={() => stop(index - 1)}>
-                    ←
+                  <button
+                    className="icon-btn prev"
+                    {...hint(t("Previous step", "上一步"), "←")}
+                    disabled={!index}
+                    onClick={() => stop(index - 1)}
+                  >
+                    <SkipBack />
                   </button>
                   <button
+                    className="icon-btn next"
+                    {...hint(t("Next step", "下一步"), "→")}
                     disabled={index + 1 >= tour.steps.length}
                     onClick={() => stop(index + 1)}
                   >
-                    →
+                    <SkipForward />
                   </button>
                   <small>
                     {index + 1} / {tour.steps.length}
@@ -881,7 +1023,8 @@ function Studio({ data: d }: { data: Snapshot }) {
                   className="start-case"
                   onClick={() => navigate("library")}
                 >
-                  {t("Choose evidence to start", "选取证据开始创作")} ↓
+                  <Database />{" "}
+                  {t("Choose evidence to start", "选取证据开始创作")}
                 </button>
               )}
             </div>
@@ -889,11 +1032,13 @@ function Studio({ data: d }: { data: Snapshot }) {
           {active && target && (
             <div className="inspector" id="script" tabIndex={-1}>
               <h3>
+                <TextCursorInput />
                 {t("Narration", "讲解文案")} <small>{key(target)}</small>
               </h3>
               <div className="row">
                 <label>
-                  {t("Camera", "镜头")} {Math.round((active.zoom || 1) * 100)}%
+                  <ZoomIn /> {t("Camera", "镜头")}{" "}
+                  {Math.round((active.zoom || 1) * 100)}%
                   <input
                     type="range"
                     aria-label="Camera zoom"
@@ -937,7 +1082,9 @@ function Studio({ data: d }: { data: Snapshot }) {
                 )}
               </div>
               <details>
-                <summary>{t("Audio tracks", "录音轨道")}</summary>
+                <summary>
+                  <AudioLines /> {t("Audio tracks", "录音轨道")}
+                </summary>
                 <div className="mix">
                   <label>
                     {t("Background music", "背景音轨")}{" "}
@@ -1129,13 +1276,13 @@ function Studio({ data: d }: { data: Snapshot }) {
                     rel="noreferrer"
                     target="_blank"
                   >
-                    {t("Verify", "核验")} ↗
+                    {t("Verify", "核验")} <ExternalLink />
                   </a>
                 )}
               </div>
               <details>
                 <summary>
-                  {t("Additional evidence", "补充证据")} ·{" "}
+                  <Paperclip /> {t("Additional evidence", "补充证据")} ·{" "}
                   {active.citations?.length || 0}
                 </summary>
                 {[
@@ -1167,70 +1314,100 @@ function Studio({ data: d }: { data: Snapshot }) {
         </div>
         <div className="queue" id="sequence" tabIndex={-1}>
           <h3>
+            <Clapperboard />
             {t("Timeline", "时间线")} <small>{clock(duration)}</small>
           </h3>
           <div className="clips">
             {!active && (
               <p>
-                {t(
-                  "Add a record or open a saved tour. Drag clips to reorder.",
-                  "加入证据或打开已有导览。可拖动排序。",
-                )}
+                {t("Add a case or open a tour.", "添加案例或打开已有导览。")}
               </p>
             )}
-            {tour.steps.map((s, i) => (
-              <button
-                draggable
-                key={s.id}
-                onDragStart={() => (drag.current = i)}
-                onDragEnd={() => (drag.current = -1)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  move(drag.current, i);
-                }}
-                aria-current={i === index}
-                onClick={() => stop(i)}
-              >
-                <small>
-                  {String(i + 1).padStart(2, "0")} ·{" "}
-                  {cue(s, lookup(s.ref)!, zh).title} · {s.seconds}s
-                </small>
-                <span>{(zh && s.zh) || s.text}</span>
-                {s.branch ||
-                s.audioEn ||
-                s.audioZh ||
-                s.timedText?.length ||
-                s.excerpt ? (
-                  <small className="clip-meta">
-                    {[
-                      s.branch ? "↗ " + t("Branch", "分支") : "",
-                      s.audioEn || s.audioZh ? "♫ " + t("Voice", "旁白") : "",
-                      s.timedText?.length ? "CC " + s.timedText.length : "",
-                      s.excerpt ? "‹/›" : "",
-                    ]
-                      .filter(Boolean)
-                      .join("　")}
+            {tour.steps.map((s, i) => {
+              const stage = cue(s, lookup(s.ref)!, zh);
+              return (
+                <button
+                  draggable
+                  key={s.id}
+                  onDragStart={() => (drag.current = i)}
+                  onDragEnd={() => (drag.current = -1)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    move(drag.current, i);
+                  }}
+                  aria-current={i === index}
+                  onClick={() => stop(i)}
+                >
+                  <small className="clip-top">
+                    <GripVertical />
+                    {String(i + 1).padStart(2, "0")}{" "}
+                    <stage.Icon color={stage.tone} />
+                    {stage.title} <time>{s.seconds}s</time>
                   </small>
-                ) : null}
-              </button>
-            ))}
+                  <span>{(zh && s.zh) || s.text}</span>
+                  {s.branch ||
+                  s.audioEn ||
+                  s.audioZh ||
+                  s.timedText?.length ||
+                  s.excerpt ? (
+                    <small className="clip-meta">
+                      {s.branch && (
+                        <span role="img" {...hint(t("Has a branch", "含分支"))}>
+                          <GitBranch />
+                        </span>
+                      )}
+                      {(s.audioEn || s.audioZh) && (
+                        <span
+                          role="img"
+                          {...hint(t("Recorded narration", "已配音"))}
+                        >
+                          <Mic />
+                        </span>
+                      )}
+                      {!!s.timedText?.length && (
+                        <span
+                          role="img"
+                          {...hint(t("Timed subtitles", "分时字幕"))}
+                        >
+                          <Captions /> {s.timedText.length}
+                        </span>
+                      )}
+                      {s.excerpt && (
+                        <span
+                          role="img"
+                          {...hint(t("Code excerpt", "代码片段"))}
+                        >
+                          <CodeXml />
+                        </span>
+                      )}
+                    </small>
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
           {active && (
-            <div className="row">
+            <div className="row clip-tools">
               <button
+                className="icon-btn"
+                {...hint(t("Move up", "上移"))}
                 disabled={index === 0}
                 onClick={() => move(index, index - 1)}
               >
-                ↑
+                <ArrowUp />
               </button>
               <button
+                className="icon-btn"
+                {...hint(t("Move down", "下移"))}
                 disabled={index === tour.steps.length - 1}
                 onClick={() => move(index, index + 1)}
               >
-                ↓
+                <ArrowDown />
               </button>
               <button
+                className="icon-btn"
+                {...hint(t("Copy", "复制"))}
                 onClick={() =>
                   edit(
                     {
@@ -1245,9 +1422,11 @@ function Studio({ data: d }: { data: Snapshot }) {
                   )
                 }
               >
-                {t("Copy", "复制")}
+                <Copy />
               </button>
               <button
+                className="icon-btn danger"
+                {...hint(t("Remove", "移除"))}
                 onClick={() =>
                   edit({
                     ...tour,
@@ -1261,7 +1440,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                   })
                 }
               >
-                {t("Remove", "移除")}
+                <Trash2 />
               </button>
             </div>
           )}
@@ -1320,7 +1499,7 @@ function Studio({ data: d }: { data: Snapshot }) {
               className="play"
               onClick={publish}
             >
-              {t("Export approved tours", "导出已审核导览")}
+              <FileCheck2 /> {t("Export approved tours", "导出已审核导览")}
             </button>
           </div>
         </div>

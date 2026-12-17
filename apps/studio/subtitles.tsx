@@ -1,3 +1,4 @@
+import { Captions, Play } from "lucide-react";
 import React from "react";
 import type { Step } from "../../packages/core/index.ts";
 import type { Caption } from "../../packages/player/captions.ts";
@@ -22,7 +23,8 @@ export function Subtitles({
   return (
     <details>
       <summary>
-        {t("Timed subtitles & code", "分时字幕与代码")} · {rows.length}
+        <Captions /> {t("Timed subtitles & code", "分时字幕与代码")} ·{" "}
+        {rows.length}
       </summary>
       <label>
         {t("Author excerpt · public on export", "作者代码片段 · 导出后公开")}
@@ -57,7 +59,9 @@ export function Subtitles({
           save(rows.map((r, j) => (i === j ? { ...r, ...p } : r)));
         return (
           <fieldset key={i}>
-            <button onClick={() => seek(c.at * 1000)}>▶ {c.at}s</button>
+            <button onClick={() => seek(c.at * 1000)}>
+              <Play /> {c.at}s
+            </button>
             <label>
               {t("Start (s)", "开始秒数")}
               <input

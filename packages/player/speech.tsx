@@ -1,3 +1,5 @@
+import { Volume2, VolumeX } from "lucide-react";
+import { hint } from "./controls.tsx";
 import React, { useState, useEffect } from "react";
 export function Narrate({
   text,
@@ -51,14 +53,22 @@ export function Narrate({
   }
   return (
     <>
-      <button type="button" aria-pressed={speaking} onClick={start}>
-        {speaking
-          ? zh
-            ? "停止朗读"
-            : "Stop voice"
-          : zh
-            ? "朗读本步"
-            : "Read step"}
+      <button
+        type="button"
+        className="icon-btn"
+        {...hint(
+          speaking
+            ? zh
+              ? "停止朗读"
+              : "Stop voice"
+            : zh
+              ? "朗读本步"
+              : "Read step",
+        )}
+        aria-pressed={speaking}
+        onClick={start}
+      >
+        {speaking ? <VolumeX /> : <Volume2 />}
       </button>
       {missing && (
         <small role="status">

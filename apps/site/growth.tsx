@@ -1,3 +1,4 @@
+import { Trophy, Download } from "lucide-react";
 import React, { useState } from "react";
 import {
   type Activity,
@@ -90,7 +91,8 @@ export function Growth({
   return (
     <details>
       <summary>
-        {t("Milestones & share card", "成长里程碑与分享卡")} · {range}
+        <Trophy /> {t("Milestones & share card", "成长里程碑与分享卡")} ·{" "}
+        {range}
       </summary>
       <p>
         {t(
@@ -133,7 +135,7 @@ export function Growth({
         )}
       </p>
       <button onClick={download}>
-        {t("Download card", "下载分享卡")} · PNG ↓
+        <Download /> {t("Download card", "下载分享卡")} · PNG
       </button>
     </details>
   );

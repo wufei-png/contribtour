@@ -428,13 +428,15 @@ function spaceChart(mount, data, pick, repo) {
   controls.autoRotateSpeed = 0.65;
   function rotate(flag) {
     controls.autoRotate = flag;
-    spin.textContent = chinese()
+    spin.setAttribute("aria-pressed", String(flag));
+    spin.dataset.hint = chinese()
       ? flag
         ? "暂停旋转"
         : "开始旋转"
       : flag
         ? "Pause rotation"
         : "Rotate";
+    spin.setAttribute("aria-label", spin.dataset.hint);
   }
   rotate(!reduce);
   spin.hidden = false;

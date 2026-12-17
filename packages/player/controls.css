@@ -1,0 +1,143 @@
+.lucide {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+  flex: none;
+  vertical-align: -0.2em;
+  pointer-events: none;
+}
+.key-hint {
+  position: fixed;
+  z-index: 100;
+  max-width: calc(100vw - 12px);
+  color: #ecf7ff;
+  background: #1d3343;
+  border: 1px solid #395569;
+  box-shadow: 0 5px 20px #0006;
+  font: 500 13px/1.4 system-ui;
+  border-radius: 8px;
+  padding: 7px 10px;
+  pointer-events: none;
+}
+.key-hint kbd {
+  font:
+    12px ui-monospace,
+    monospace;
+  background: #0a1925;
+  padding: 2px 5px;
+  margin-left: 9px;
+  border-radius: 4px;
+}
+main :is(button, a, label).icon-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  line-height: 1;
+  color: #bdcedd;
+  background: transparent;
+  border-color: transparent;
+  flex: none;
+  cursor: pointer;
+}
+main .icon-btn[hidden] {
+  display: none;
+}
+main
+  .icon-btn:not(:disabled):is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--mint);
+  background: #254243;
+  border-color: #35665e;
+}
+main .icon-btn.danger:hover {
+  color: #ffa29d;
+  background: #422530;
+  border-color: #874756;
+}
+main .icon-btn:disabled {
+  cursor: not-allowed;
+}
+main .icon-btn .lucide {
+  width: 18px;
+  height: 18px;
+}
+main .transport .icon-btn {
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  background: #1c3343;
+}
+main .transport .play.icon-btn {
+  width: 46px;
+  height: 46px;
+  background: var(--mint);
+  color: #0d2e2b;
+  box-shadow:
+    0 0 0 4px #8ae2cc0c,
+    0 4px 14px #06131a77;
+}
+main .transport .play.icon-btn:hover {
+  background: #a6f7df;
+  color: #0b3029;
+}
+.transport .play .lucide {
+  fill: currentColor;
+}
+main .with-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+main .with-icon[hidden] {
+  display: none;
+}
+main .phase,
+.cue-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cue-heading .lucide {
+  width: 21px;
+  height: 21px;
+}
+main header {
+  gap: 7px;
+}
+main header .logo {
+  margin-right: 10px;
+}
+main header .studioLink {
+  margin-inline: 7px;
+}
+main .studioLink img {
+  width: 20px;
+  height: 20px;
+}
+header .mark {
+  width: 20px;
+  height: 20px;
+  filter: invert(1);
+  opacity: 0.88;
+}
+main .ai .lucide {
+  color: #c6abff;
+}
+main .transport {
+  gap: 9px;
+}
+@media (max-width: 820px) {
+  main .icon-btn {
+    min-width: 38px;
+    min-height: 38px;
+  }
+  main header .logo {
+    margin-right: auto;
+  }
+  main header {
+    gap: 4px;
+  }
+}

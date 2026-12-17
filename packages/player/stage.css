@@ -41,7 +41,7 @@
   min-height: 0;
   overflow: hidden;
 }
-.scene-art svg {
+.signal-stage > svg {
   width: 100%;
   height: clamp(110px, 18vh, 210px);
   color: var(--cue);

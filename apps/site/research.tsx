@@ -1,3 +1,4 @@
+import { Workflow, ExternalLink } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { paths } from "../../packages/core/research.ts";
 import { key, type Activity } from "../../packages/core/index.ts";
@@ -50,7 +51,7 @@ export function Research({
       }}
     >
       <summary>
-        {t("Guided research", "分步研究")} · {step + 1}/3
+        <Workflow /> {t("Guided research", "分步研究")} · {step + 1}/3
       </summary>
       <p>
         {t("Current scope", "当前范围")} · {rows.length}{" "}
@@ -114,7 +115,7 @@ export function Research({
               {evidenceLine(r, zh)}{" "}
               {r.url && (
                 <a href={r.url} target="_blank" rel="noreferrer">
-                  GitHub ↗
+                  GitHub <ExternalLink />
                 </a>
               )}
             </p>

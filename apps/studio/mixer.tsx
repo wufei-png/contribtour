@@ -1,3 +1,4 @@
+import { SlidersVertical, AudioLines } from "lucide-react";
 import React, { useState } from "react";
 import { validAudio, type Clip } from "../../packages/player/media.ts";
 export function Mixer({
@@ -16,12 +17,13 @@ export function Mixer({
   return (
     <details className="mixer">
       <summary>
-        {t("Timeline audio", "跨镜头音轨")} · {tracks.length}/16
+        <SlidersVertical /> {t("Timeline audio", "跨镜头音轨")} ·{" "}
+        {tracks.length}/16
       </summary>
       <small>
         {t(
-          "Absolute time in seconds. Tracks stay in place when scenes move. Playback ends at the tour cut.",
-          "按整条时间线计秒，镜头排序不移动音轨。导览结束时切断。",
+          "Seconds from tour start. Reordering scenes keeps audio in place.",
+          "从导览起点计秒，调整镜头顺序不移动音轨。",
         )}
       </small>
       {tracks.map((clip, i) => {
@@ -29,7 +31,9 @@ export function Mixer({
           change(tracks.map((c, j) => (j === i ? { ...c, ...p } : c)));
         return (
           <fieldset key={i}>
-            <legend>♫ {i + 1}</legend>
+            <legend>
+              <AudioLines /> {i + 1}
+            </legend>
             <input
               aria-label={t("Audio filename", "音频文件名")}
               placeholder="music.mp3"

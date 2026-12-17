@@ -19,7 +19,7 @@ test("pause, inspect, return and share an exact step", async ({ page }) => {
   await expect(page.locator("canvas").first()).toBeVisible();
   await page.locator("aside button").first().click();
   expect(page.url()).toBe(url);
-  await expect(page.locator(".controls .play")).toContainText("Play");
+  await expect(page.locator(".controls .play")).toHaveAccessibleName("Play");
   await page.reload();
   await expect(page.locator(".caption")).toHaveText(caption);
   await expect(page.locator(".caption")).toBeInViewport();
@@ -50,7 +50,9 @@ test("editing cancels prior approval and private draft can be restored", async (
   await page.locator(".texts textarea").first().fill("A changed claim");
   await expect(box).not.toBeChecked();
   await page.reload();
-  await page.getByText("Restore browser draft").click();
+  await page
+    .getByRole("button", { name: "Restore browser draft", exact: true })
+    .click();
   await expect(page.locator(".texts textarea").first()).toHaveValue(
     "A changed claim",
   );
@@ -82,15 +84,15 @@ test("timeline reorder, undo, redo, preview and reviewed export", async ({
   await page.goto("/");
   await page.getByText("Add case", { exact: false }).click();
   await page.locator(".texts textarea").first().fill("First proof");
-  await page.getByRole("button", { name: "↓", exact: true }).click();
+  await page.getByRole("button", { name: "Move down", exact: true }).click();
   await expect(page.locator(".clips button").nth(1)).toContainText(
     "First proof",
   );
-  await page.getByText(/Undo/).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.locator(".clips button").first()).toContainText(
     "First proof",
   );
-  await page.getByText(/Redo/).click();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(page.locator(".clips button").nth(1)).toContainText(
     "First proof",
   );
@@ -202,9 +204,9 @@ test("portable Studio round trips a local draft without writing browser storage 
     ),
   });
   await page.locator(".texts textarea").first().fill("Portable edit");
-  await page.getByRole("button", { name: "↓", exact: true }).click();
+  await page.getByRole("button", { name: "Move down", exact: true }).click();
   const download = page.waitForEvent("download");
-  await page.getByText("Save draft").click();
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
   const file = await (await download).path();
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   await expect(page.locator("form")).toHaveCount(0);
@@ -292,7 +294,7 @@ test("narration falls back when there is no local voice", async ({ page }) => {
     }),
   );
   await page.goto("/preview/#lang=en");
-  await page.getByText("Read step").click();
+  await page.getByRole("button", { name: "Read step", exact: true }).click();
   await expect(page.getByText("No matching local voice")).toBeVisible();
 });
 test("visitor can check multiple claims against a selected record", async ({
@@ -394,7 +396,7 @@ test("recorded narration follows seek, pause, speed and language", async ({
   await expect
     .poll(() => track.evaluate((e: HTMLAudioElement) => e.paused))
     .toBe(true);
-  await page.getByText("中文", { exact: true }).click();
+  await page.getByRole("button", { name: "切换至中文", exact: true }).click();
   await expect(track).toHaveAttribute("src", "./audio/zh.wav");
 });
 
@@ -445,7 +447,7 @@ test("removing a branch target unlinks its source and undo restores both", async
   await page.locator(".clips button").first().click();
   await expect(branch).toHaveValue("");
   await expect(page.locator(".approve [role=alert]")).toHaveCount(0);
-  await page.getByText(/Undo/).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.locator(".clips button").first().click();
   await expect(branch).toHaveValue(target);
 });
@@ -475,7 +477,9 @@ test("mobile planner, timed code, undo and draft recovery stay usable at 360px",
   await expect(page.locator(".frame mark")).toHaveCount(0);
   await page.getByLabel("seconds", { exact: true }).fill("1");
   await expect(page.locator(".approve [role=alert]")).toBeVisible();
-  await page.getByText("Restore browser draft").click();
+  await page
+    .getByRole("button", { name: "Restore browser draft", exact: true })
+    .click();
   await expect(page.locator(".approve [role=alert]")).toHaveCount(0);
   await page.getByLabel("Timeline position").fill("1500");
   await expect(page.locator(".frame mark")).toContainText("b");
@@ -605,4 +609,55 @@ test("filtered milestone card downloads a nonempty PNG", async ({ page }) => {
   ).readFile(await download.path());
   expect(bytes.subarray(1, 4).toString()).toBe("PNG");
   expect(bytes.readUInt32BE(16)).toBe(1200);
+});
+
+test("icon controls keep accessible names, hints and keyboard transport", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en&view=path");
+  const buttons = page.locator(
+    "button.icon-btn:visible, a.icon-btn:visible, [data-view]",
+  );
+  expect(await buttons.count()).toBeGreaterThan(10);
+  for (const b of await buttons.all())
+    await expect(b).toHaveAccessibleName(/.+/);
+  await page.locator(".controls .play").hover();
+  await expect(page.locator(".key-hint")).toContainText("Space");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".key-hint")).toBeHidden();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".controls .play")).toHaveAccessibleName("Pause");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".steps button").nth(1)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "切换至中文" }).click();
+  await expect(page.locator(".controls .play")).toHaveAccessibleName("播放");
+  await expect(page.locator(".cue-heading svg")).toBeVisible();
+  expect(
+    (await page.locator(".cue-heading svg").boundingBox())!.height,
+  ).toBeLessThan(32);
+});
+test("Studio icon toolbar supports keyboard undo and redo without intercepting text edits", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByText(/Add case/).click();
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  const after = await page.locator(".clips button").count();
+  await page.keyboard.press("Control+z");
+  await expect(page.locator(".clips button")).toHaveCount(after - 1);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(page.locator(".clips button")).toHaveCount(after);
+  await page.locator(".texts textarea").first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".clips button").nth(1)).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(
+    page.getByRole("button", { name: "Export approved tours" }),
+  ).toBeDisabled();
 });

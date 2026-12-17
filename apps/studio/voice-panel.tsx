@@ -1,3 +1,4 @@
+import { Mic } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
 import type { Step } from "../../packages/core/index.ts";
 import { validAudio } from "../../packages/player/media.ts";
@@ -49,7 +50,9 @@ export function VoicePanel({
   }
   return (
     <details>
-      <summary>{t("Generate offline narration", "生成离线旁白")}</summary>
+      <summary>
+        <Mic /> {t("Generate offline narration", "生成离线旁白")}
+      </summary>
       <p>
         {t(
           "Uses macOS voices. Review before attaching. Attaching replaces the language track. Audio ends at the scene cut.",

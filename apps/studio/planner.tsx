@@ -1,3 +1,4 @@
+import { WandSparkles } from "lucide-react";
 import { Director } from "./director.tsx";
 import React, { useState, useMemo } from "react";
 import { plan, type Mode } from "../../packages/player/plan.ts";
@@ -33,11 +34,13 @@ export function Planner({
   const names = rows.filter((r) => refs.has(r.id)).map((r) => key(r));
   return (
     <details>
-      <summary>{t("Plan a tour", "自动编排导览")}</summary>
+      <summary>
+        <WandSparkles /> {t("Plan a tour", "自动编排导览")}
+      </summary>
       <p>
         {t(
-          "From current results, one case per repository first. Only complete cases within the time limit. No model call.",
-          "从当前筛选结果编排，优先覆盖不同仓库，仅加入时长内的完整案例。无需模型。",
+          "Offline · complete cases from current results, prioritizing different repositories.",
+          "离线编排 · 仅选时长内的完整案例，优先覆盖不同仓库。",
         )}
       </p>
       <select

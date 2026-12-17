@@ -40,11 +40,11 @@ This last example uses a POSIX shell. On Windows, set the same environment varia
 
 ## Present a tour
 
-Use **Present** to hide portfolio navigation and bring the current evidence into focus. The stage shows the current source, record state, step clock and elapsed time across the tour. Use the seek bar, speed control or numbered clips. With focus outside form controls, Space toggles playback, left/right move between steps and Escape leaves a branch or presentation. Switching browser tabs pauses playback. Reduced motion keeps the static cues and timing controls.
+Hover over an icon or focus it with Tab for its name and available shortcut. Use **Present** to hide portfolio navigation and bring the current evidence into focus. The stage shows the current source, record state, step clock and elapsed time across the tour. Use the seek bar, speed control or numbered clips. With focus outside form controls, Space toggles playback, left/right move between steps and Escape closes the evidence panel or leaves presentation mode. Switching browser tabs pauses playback. Reduced motion keeps the static cues and timing controls.
 
 ## Write and share a tour
 
-Search by repository, title or #number. Add a case or a single step, adjust bilingual narration, duration, scene and source in the inspector, and preview the same stage visitors see. Drag a clip or use the arrows to reorder. Undo and redo keep up to 60 edits in memory. All edits clear approval. Local Studio saves the latest working draft for the selected user. **Save draft** exports a separate backup that can preserve extension fields. Keep private drafts out of Git.
+Search by repository, title or #number. Add a case or a single step, adjust bilingual narration, duration, scene and source in the inspector, and preview the same stage visitors see. Drag a clip or use the arrows to reorder. Outside text fields, use Ctrl/⌘+Z to undo and Ctrl/⌘+Shift+Z to redo. Undo and redo keep up to 60 edits in memory. All edits clear approval. Local Studio saves the latest working draft for the selected user. **Save draft** exports a separate backup that can preserve extension fields. Keep private drafts out of Git.
 
 Review the text and links, then export the approved tours. Inspect the downloaded JSON, replace `content/tours.json` with it and rebuild. Keep the same account configuration when editing and publishing. Increase the version when editing a prior tour. A change to the associated record flags reviewed steps for another look. Share a particular version and step with **Share**. Markdown export is available from **↓ MD**.
 

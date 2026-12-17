@@ -1,3 +1,43 @@
+import { hint, Hints } from "../../packages/player/controls.tsx";
+import {
+  Share2,
+  Check,
+  Languages,
+  PanelsTopLeft,
+  Play,
+  Pause,
+  Minimize2,
+  Maximize2,
+  FileDown,
+  ExternalLink,
+  GitBranch,
+  Undo2,
+  SkipBack,
+  SkipForward,
+  FileSearch,
+  MessageCircle,
+  Search,
+  Columns2,
+  ArrowLeft,
+  Send,
+  Network as Graph,
+  Orbit,
+  ChartPie,
+  Route,
+  Users,
+  Scan,
+  Rotate3D,
+  GitPullRequest,
+  GitMerge,
+  CircleDot,
+  MessageSquareText,
+  Clock3,
+  Compass,
+  BarChart3,
+  X,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 import { Brand } from "../../packages/player/brand.tsx";
 import { overviewMix } from "../../packages/player/media.ts";
 import { Research } from "./research.tsx";
@@ -27,6 +67,7 @@ import { outdated, facts, timeline } from "../../packages/player/index.ts";
 import { engines, render } from "./charts.js";
 import "./style.css";
 
+const viewIcons = [Graph, Orbit, ChartPie, Route, Users];
 const query = () => new URLSearchParams(location.hash.slice(1));
 function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   const [device, useDevice] = useState(false);
@@ -118,7 +159,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       }
       if (
         (e.target as HTMLElement).closest(
-          "button,input,select,textarea,a,[contenteditable]",
+          "button,input,select,textarea,a,summary,[contenteditable]",
         ) ||
         e.ctrlKey ||
         e.metaKey ||
@@ -128,7 +169,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       if (!step || panel) return;
       if (e.key === " " && !changed) {
         e.preventDefault();
-        play(!running);
+        if (!e.repeat) play(!running);
       }
       if (e.key === "ArrowRight" && idx + 1 < doc.steps.length)
         jump(doc, idx + 1);
@@ -555,17 +596,33 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     clock(tour.steps.reduce((n, s) => n + s.seconds, 0));
   const badge = (r: Activity) => (
     <small className={r.state}>
+      {r.kind === "issue" ? (
+        <CircleDot />
+      ) : r.kind === "review" ? (
+        <MessageSquareText />
+      ) : r.state === "MERGED" ? (
+        <GitMerge />
+      ) : (
+        <GitPullRequest />
+      )}{" "}
       {r.kind.toUpperCase()} #{r.number} · {r.state}
     </small>
   );
   return (
     <main className={theater ? "theater" : ""}>
+      <Hints />
       <header>
         <Brand />
         <span>
           @{d.user}　{d.demo ? t("Fictional demo", "合成数据演示") : ""}
         </span>
         <button
+          className="icon-btn"
+          {...hint(
+            copied
+              ? t("Link copied", "已复制链接")
+              : t("Share this view", "分享当前视图"),
+          )}
           onClick={() => {
             if (!navigator.clipboard) {
               prompt("URL", location.href);
@@ -580,15 +637,32 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               .catch(() => prompt("URL", location.href));
           }}
         >
-          {copied ? "✓" : t("Share ↗", "分享 ↗")}
+          {copied ? <Check /> : <Share2 />}
         </button>
-        <button onClick={() => change({ lang: zh ? "en" : "zh" })}>
-          {zh ? "EN" : "中文"}
+        <button
+          className="icon-btn"
+          {...hint(zh ? "Switch to English" : "切换至中文")}
+          onClick={() => change({ lang: zh ? "en" : "zh" })}
+        >
+          <Languages />
         </button>
-        <a className="studioLink" href={local ? "/" : "./studio/"}>
+        <a className="studioLink with-icon" href={local ? "/" : "./studio/"}>
+          <PanelsTopLeft />
           {t("Studio", "创作")}
         </a>
-        <a href="https://github.com/wufei-png/contribtour">GitHub ↗</a>
+        <a
+          className="icon-btn"
+          {...hint(t("GitHub repository", "GitHub 仓库"))}
+          href="https://github.com/wufei-png/contribtour"
+        >
+          <img
+            className="mark"
+            alt=""
+            src={
+              new URL("../../packages/player/github.svg", import.meta.url).href
+            }
+          />
+        </a>
       </header>
       <div className="hero">
         <div>
@@ -598,8 +672,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           </small>
           <h1>{t("Follow the evidence.", "从贡献到证据。")}</h1>
         </div>
-        <button className="play" onClick={() => jump(overview, 0, true)}>
-          ▶　{t("Play portfolio", "播放个人导览")}{" "}
+        <button
+          className="play with-icon"
+          onClick={() => jump(overview, 0, true)}
+        >
+          <Play fill="currentColor" />
+          {t("Play portfolio", "播放个人导览")}{" "}
           <span>{tourTime(overview)}</span>
         </button>
       </div>
@@ -614,7 +692,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             <small>
               <b>0{i + 1}</b>
               <span>{get(tour.steps[0].ref)?.repo}</span>
-              <time>{tourTime(tour)}</time>
+              <time>
+                <Clock3 /> {tourTime(tour)}
+              </time>
             </small>
             <strong>{tour.title}</strong>
           </button>
@@ -625,6 +705,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           <div className="row">
             {badge(item)}{" "}
             <button
+              className="icon-btn"
+              {...hint(
+                theater
+                  ? t("Exit presentation", "退出演示")
+                  : t("Present", "演示"),
+                theater ? "Esc" : undefined,
+              )}
               onClick={() => {
                 focusMode(!theater);
                 if (!theater) {
@@ -633,13 +720,14 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 }
               }}
             >
-              {theater ? t("↙ Exit", "↙ 退出") : t("↗ Present", "↗ 演示")}
+              {theater ? <Minimize2 /> : <Maximize2 />}
             </button>{" "}
             <button
-              title={t("Download Markdown outline", "下载 Markdown 提纲")}
+              className="icon-btn"
+              {...hint(t("Download Markdown outline", "下载 Markdown 提纲"))}
               onClick={download}
             >
-              ↓ MD
+              <FileDown />
             </button>
           </div>
           <h2>{doc.id === "overview" ? item.title : doc.title}</h2>
@@ -647,7 +735,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           <div className="row">
             <small>
               <b className="phase">
-                {scene.icon} {scene.title}
+                <scene.Icon /> {scene.title}
               </b>
               　{idx + 1} / {doc.steps.length}
             </small>
@@ -717,7 +805,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           )}
           {step.source && (
             <a rel="noreferrer" target="_blank" href={step.source}>
-              {t("Source", "依据")} ↗
+              {t("Source", "原始证据")} <ExternalLink />
             </a>
           )}
           {step.provenance && (
@@ -737,7 +825,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           {step.citations?.map((href, i) => (
             <a key={href} target="_blank" rel="noreferrer" href={href}>
               {" "}
-              [{i + 1}] ↗{" "}
+              [{i + 1}] <ExternalLink />{" "}
             </a>
           ))}
           {!panel && (
@@ -751,7 +839,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     trail([...stack, { idx, elapsed, view }]);
                   }}
                 >
-                  {t("Explore branch", "探索分支")} ↗
+                  <GitBranch /> {t("Explore branch", "探索分支")}
                 </button>
               )}
               {stack.length > 0 && (
@@ -765,7 +853,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     trail(stack.slice(0, -1));
                   }}
                 >
-                  ↶ {t("Return to step", "返回步骤")}
+                  <Undo2 /> {t("Return to step", "返回步骤")}
                 </button>
               )}
             </div>
@@ -782,27 +870,33 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               </button>
             ))}
           </div>
-          <div className="controls">
+          <div className="controls transport">
             <button
-              title={t("Previous step", "上一步")}
+              className="icon-btn"
+              {...hint(t("Previous step", "上一步"), "←")}
               disabled={!idx}
               onClick={() => jump(doc, idx - 1)}
             >
-              ←
+              <SkipBack />
             </button>
             <button
               disabled={changed}
-              className="play"
+              className="play icon-btn"
+              {...hint(
+                running ? t("Pause", "暂停") : t("Play", "播放"),
+                t("Space", "空格"),
+              )}
               onClick={() => play(!running)}
             >
-              {running ? t("Ⅱ Pause", "Ⅱ 暂停") : t("▶ Play", "▶ 播放")}
+              {running ? <Pause /> : <Play />}
             </button>
             <button
-              title={t("Next step", "下一步")}
+              className="icon-btn"
+              {...hint(t("Next step", "下一步"), "→")}
               disabled={idx === doc.steps.length - 1}
               onClick={() => jump(doc, idx + 1)}
             >
-              →
+              <SkipForward />
             </button>
             {!changed && (
               <Narrate
@@ -813,7 +907,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               />
             )}
             <select
-              aria-label="Speed"
+              {...hint(t("Speed", "播放速度"))}
               value={speed}
               onChange={(e) => rate(Number(e.target.value))}
             >
@@ -825,20 +919,38 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             </select>
           </div>
           <div className="row actions">
-            <button onClick={() => show("proof")}>
-              {t("Evidence", "核验证据")}
+            <button
+              className="with-icon"
+              aria-pressed={panel === "proof"}
+              onClick={() => show("proof")}
+            >
+              {" "}
+              <FileSearch />
+              {t("Evidence", "核验")}
             </button>
-            <button onClick={() => show("ask")}>
+            <button
+              className="with-icon"
+              aria-pressed={panel === "ask"}
+              onClick={() => show("ask")}
+            >
+              {" "}
+              {device || d.ask ? <MessageCircle /> : <Search />}
               {device || d.ask ? t("Ask AI", "AI 问答") : t("Search", "搜索")}
             </button>
-            <button onClick={() => show("compare")}>
+            <button
+              className="with-icon"
+              aria-pressed={panel === "compare"}
+              onClick={() => show("compare")}
+            >
+              {" "}
+              <Columns2 />
               {t("Compare", "对比")}
             </button>
           </div>
           {panel && (
             <aside>
               <button onClick={resume}>
-                ↶ {t("Back to tour", "返回讲解")}
+                <ArrowLeft /> {t("Back to tour", "返回讲解")}
               </button>
               {panel === "ask" && (
                 <>
@@ -906,7 +1018,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                       placeholder={t("Search or ask…", "搜索或提问…")}
                       onChange={(e) => ask(e.target.value)}
                     />
-                    <button>↗</button>
+                    <button
+                      className="icon-btn"
+                      {...hint(t("Send question", "发送问题"))}
+                    >
+                      <Send />
+                    </button>
                   </form>
                   <Research
                     network={d.network}
@@ -1031,14 +1148,14 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               </small>
               {current.url && (
                 <a target="_blank" rel="noreferrer" href={current.url}>
-                  GitHub ↗
+                  GitHub <ExternalLink />
                 </a>
               )}
               {current.issues.map((x) => (
                 <p key={x.name}>
                   {x.url ? (
                     <a href={x.url} target="_blank" rel="noreferrer">
-                      {x.name} ↗{" "}
+                      {x.name} <ExternalLink />{" "}
                     </a>
                   ) : (
                     x.name + " "
@@ -1059,7 +1176,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   {e.url ? (
                     <a href={e.url} target="_blank" rel="noreferrer">
                       {e.label}{" "}
-                      {e.authors?.map((name) => "@" + name).join(" · ")} ↗
+                      {e.authors?.map((name) => "@" + name).join(" · ")}{" "}
+                      <ExternalLink />
                     </a>
                   ) : (
                     e.label
@@ -1089,25 +1207,43 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 "sun",
                 "path",
                 ...(d.network ? ["people"] : []),
-              ].map((v, i) => (
-                <button
-                  aria-pressed={view === v}
-                  key={v}
-                  data-view={v}
-                  onClick={() => change({ view: v })}
-                >
-                  {
-                    (zh
-                      ? ["关系图", "3D 星图", "旭日图", "路径", "协作"]
-                      : ["Network", "3D", "Sunburst", "Path", "People"])[i]
-                  }
-                </button>
-              ))}
+              ].map((v, i) => {
+                const Icon = viewIcons[i];
+                const label = (
+                  zh
+                    ? ["关系图", "3D 星图", "旭日图", "路径", "协作"]
+                    : ["Network", "3D", "Sunburst", "Path", "People"]
+                )[i];
+                return (
+                  <button
+                    className="with-icon"
+                    {...hint(label)}
+                    aria-pressed={view === v}
+                    key={v}
+                    data-view={v}
+                    onClick={() => change({ view: v })}
+                  >
+                    <Icon />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
-            <button id="spin" hidden>
-              {t("Rotate", "旋转")}
+            <button
+              className="icon-btn"
+              id="spin"
+              hidden
+              {...hint(t("Rotate", "旋转"))}
+            >
+              <Rotate3D />
             </button>
-            <button onClick={() => change(clear)}>{t("Reset", "全景")}</button>
+            <button
+              className="icon-btn"
+              {...hint(t("Reset", "全景"))}
+              onClick={() => change(clear)}
+            >
+              <Scan />
+            </button>
           </div>
           <div id="scene">
             <div ref={mount} id="stage" />
@@ -1176,14 +1312,15 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     "公开共同活动 · 最多 6 个账号和 8 条记录",
                   )
                 : t(
-                    "Select a node · Up to 80 activities / 24 repos",
-                    "点选节点 · 最多显示 80 条活动 / 24 个仓库",
+                    "Select a node · up to 80 records in 24 repos",
+                    "点选节点 · 最多 80 条记录 / 24 个仓库",
                   )}
           </small>
         </div>
       </section>
       <div className="hero">
         <h2 id="explore">
+          <Compass />
           {t("Explore contributions", "贡献探索")}{" "}
           <small>
             {filtered.length} / {all.length}
@@ -1240,7 +1377,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             aria-pressed={!!read("fix")}
             onClick={() => change({ fix: read("fix") ? "" : "1" })}
           >
-            ◆ {t("Community fixes", "社区问题修复")} · {totals[5]}
+            <ShieldCheck /> {t("Community fixes", "社区问题修复")} · {totals[5]}
           </button>
         )}
         {[...new Set(all.map((i) => i.topic).filter(Boolean))].map((topic) => (
@@ -1254,6 +1391,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         ))}
       </div>
       <div className="filters">
+        <SlidersHorizontal />
         <input
           type="search"
           value={q}
@@ -1297,7 +1435,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             )}
           </select>
         )}
-        <button onClick={() => change(clear)}>{t("Clear", "清空")} ×</button>
+        <button className="with-icon" onClick={() => change(clear)}>
+          <X />
+          {t("Clear", "清空")}
+        </button>
       </div>
       {d.partial.length > 0 && (
         <details>
@@ -1309,6 +1450,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       )}
       <details>
         <summary>
+          <BarChart3 />{" "}
           {t(
             "Volume by repository · current filters",
             "按仓库查看贡献数 · 当前筛选",
