@@ -8,6 +8,8 @@ export function context(turns: Turn[], rows: Activity[]) {
     .slice(-3);
 }
 export function tool(query: string, rows: Activity[], zh: boolean) {
+  const comparison = compareNumbers(query, rows, zh);
+  if (comparison) return comparison;
   const m = /^\/(stats|compare|evidence|facts)(?:\s+(.+))?$/i.exec(
     query.trim(),
   );
@@ -62,4 +64,49 @@ export function evidenceLine(row: Activity, zh: boolean) {
     (zh ? "已核实直接关闭 " : "Confirmed closures ") +
       (closed.join(", ") || "—"),
   ].join(" · ");
+}
+
+// Multi-PR verification is a lookup, not an inference. Do not silently
+// choose one of two repos sharing a number, or widen a restricted selection.
+export function compareNumbers(query: string, rows: Activity[], zh: boolean) {
+  if (!/^\/verify\b/i.test(query.trim())) return;
+  const refs = [...new Set(query.match(/(?:[\w.-]+\/[\w.-]+)?#\d+/g) || [])];
+  if (refs.length < 2) return;
+  const hits: Activity[] = [];
+  for (const ref of refs) {
+    const options = rows.filter(
+      (r) =>
+        r.kind === "pr" &&
+        (ref.startsWith("#")
+          ? "#" + r.number === ref
+          : key(r).toLowerCase() === ref.toLowerCase()),
+    );
+    if (options.length !== 1)
+      return {
+        ids: [],
+        action: "none",
+        answer: zh
+          ? "范围内编号缺失或不唯一，请指定 owner/repo#编号 并检查范围。"
+          : "Missing or ambiguous PR in scope. Check filters and use owner/repo#number.",
+      };
+    if (!hits.includes(options[0])) hits.push(options[0]);
+  }
+  const merged = hits.filter((r) => r.state === "MERGED").length;
+  const open = hits.filter((r) => r.state === "OPEN").length;
+  return {
+    action: "none",
+    ids: hits.map((r) => r.id),
+    answer: [
+      zh
+        ? "仅核对原始状态，其他判断需查证。"
+        : "Recorded states only. Other claims need verification.",
+      merged +
+        " MERGED · " +
+        open +
+        " OPEN · " +
+        (hits.length - merged - open) +
+        " CLOSED",
+      ...hits.map((r) => evidenceLine(r, zh)),
+    ].join("\n"),
+  };
 }

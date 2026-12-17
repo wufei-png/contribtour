@@ -208,3 +208,26 @@ test("claim validation rejects missing, extraneous, mistyped and out-of-scope fi
   ])
     assert.throws(() => parseClaims(invalid));
 });
+import { checkedAnswer } from "../apps/ask/service.ts";
+test("multi-record verification lists states without invoking the model", async () => {
+  const q = {
+    ...input,
+    question: "/verify #101 and #111 both merged?",
+    ids: ["pr101", "pr111"],
+  };
+  const stop = async () => {
+    throw Error("should never call provider");
+  };
+  const result = await checkedAnswer(snapshot, q, cfg, stop, stop);
+  assert.deepEqual(result.ids, q.ids);
+  assert.match(result.answer, /2 MERGED/);
+  const restricted = await checkedAnswer(
+    snapshot,
+    { ...q, ids: ["pr101"] },
+    cfg,
+    stop,
+    stop,
+  );
+  assert.deepEqual(restricted.ids, []);
+  assert.match(restricted.answer, /Missing/);
+});

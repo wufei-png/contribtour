@@ -78,3 +78,15 @@ local caches out of published artifacts.
 
 Keep this a prerelease. The 60 synthetic preflight tests and the ten compact
 model calls do not establish the full acceptance criteria.
+
+## 0.1.0-alpha.3 · 2026-12-17
+
+Q8/Q9: per-step bilingual audio references, duration-based playback, seeking,
+speed and local byte ranges. This is not a multi-track mixer or a voice synthesis
+quality test. Q39/Q40: recovery to a new directory, plus a checksum-verified
+emergency data projection. No automatic deletion of historical public copies.
+Q46: [model-blind reruns](blind.md) failed the citation and coverage gates.
+Q23: multi-PR /verify now routes to deterministic status lookup. No reruns
+of the exposed holdout count as blind validation. Real-user testing, device
+trials, open-ended adjudication, public Worker deployment and third-party
+provider verification remain outstanding.

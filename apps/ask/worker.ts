@@ -1,4 +1,8 @@
-import { answer, type Provider, type Question } from "./service.ts";
+import {
+  checkedAnswer as answer,
+  type Provider,
+  type Question,
+} from "./service.ts";
 import type { Snapshot } from "../../packages/core/index.ts";
 type Env = Provider & { SITE: string; DAILY_LIMIT: string; BUDGET: any };
 export class Budget {

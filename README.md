@@ -4,7 +4,7 @@
 
 [Play the fictional demo](https://wufei-png.github.io/contribtour/#lang=en&view=path&tour=pr101&version=1&step=problem) · [中文演示](https://wufei-png.github.io/contribtour/#lang=zh) · [Create from template](https://github.com/wufei-png/contribtour/generate) · [中文指南](docs/quickstart-zh.md) · [Validation and limits](docs/status.md)
 
-**0.1.0-alpha.2.** The live demo uses fictional examples. The site runs without a model, account system or hosted database. No hosted AI is enabled in this repository.
+**0.1.0-alpha.3.** The live demo uses fictional examples. The site runs without a model, account system or hosted database. No hosted AI is enabled in this repository.
 
 ## Make a portfolio
 
@@ -72,3 +72,31 @@ Build and review your public snapshot with `npm run build`, then run
 Open http://127.0.0.1:4268/ or /studio/. The container serves only
 apps/site/dist, without local drafts, SQLite, inference credentials or a model server.
 Rebuild it after updating the data or withdrawing content.
+
+## Recorded narration and recovery
+
+Put approved audio under `content/audio/`. Use a filename such as `intro-en.wav`
+in Studio, one per language per step (mp3, wav, ogg, m4a). Only referenced
+tracks are copied into the build. The step duration controls the cut. A missing
+language or unavailable voice leaves the text controls usable. Never commit
+private recordings to a public template.
+
+Back up the public source configuration and approved tours outside the
+repository with `npm run recovery -- backup /path/to/new-backup.json`.
+Use `npm run recovery -- restore /path/to/new-backup.json /path/to/new-directory`.
+Review differences before copying files, especially exclusions. Export browser
+drafts separately and back up audio separately. The checksum detects accidental
+changes; it is not authentication or encryption.
+
+If collection is unavailable, edit withdraw in the current config, then use
+`npm run recovery -- withdraw /trusted/public/data.json /new/restricted.json`.
+Use only your own previously published snapshot. This creates a restricted
+candidate with no authored tours, Ask or collaboration network. Check it before
+replacing data.json in a clean static build. Remove old audio and other assets
+separately. Stop serving sensitive content immediately when appropriate.
+Normal builds collect again and do not automatically use this recovery file.
+
+See [the independent structured evaluation](docs/blind.md) before enabling AI.
+Use /facts or /stats for state and counts. Multi-PR /verify with explicit
+numbers now returns recorded states without model inference. This safeguard
+does not turn the original model score into a pass.

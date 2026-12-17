@@ -1,6 +1,10 @@
 import { parseClaims, claimMessages, readClaims } from "./claims.ts";
 import { refine, type Retrieval } from "./retrieval.ts";
-import { context, type Turn } from "../../packages/core/tools.ts";
+import {
+  compareNumbers,
+  context,
+  type Turn,
+} from "../../packages/core/tools.ts";
 import { rank } from "../../packages/core/rank.ts";
 import type { Activity, Snapshot } from "../../packages/core/index.ts";
 export type Provider = Retrieval & {
@@ -52,7 +56,13 @@ export function localAnswers(provider: Provider, send: typeof fetch = fetch) {
     const k = JSON.stringify([data.version, input]);
     const found = cache.get(k);
     if (found) return found;
-    const request = answer(data, input, provider, async () => true, send);
+    const request = checkedAnswer(
+      data,
+      input,
+      provider,
+      async () => true,
+      send,
+    );
     if (cache.size >= 16) cache.delete(cache.keys().next().value!);
     cache.set(k, request);
     request.catch(() => {
@@ -215,4 +225,28 @@ export async function answer(
   )
     throw Error("unverified");
   return { answer: out.answer, ids: out.ids, action: out.action };
+}
+
+// Keep the raw model path available for the frozen benchmark only.
+export async function checkedAnswer(...args: Parameters<typeof answer>) {
+  const [d, input] = args;
+  if (
+    input.version === d.version &&
+    Array.isArray(input.ids) &&
+    input.ids.length <= 80 &&
+    typeof input.question === "string" &&
+    input.question.length <= 300
+  ) {
+    const ids = new Set(input.ids);
+    const rows = d.items.filter((x) => ids.has(x.id));
+    if (rows.length === ids.size) {
+      const local = compareNumbers(
+        input.question,
+        rows,
+        /[\u3400-\u9fff]/.test(input.question),
+      );
+      if (local) return local;
+    }
+  }
+  return answer(...args);
 }
