@@ -78,7 +78,8 @@ export function validate(t: Tour, items: Activity[]) {
     )
       throw Error("Invalid step or missing evidence");
     if (
-      s.source &&
+      s.source != null &&
+      s.source !== "" &&
       ![
         item.url,
         ...item.evidence.map((e) => e.url),
@@ -95,13 +96,35 @@ export function project(t: Tour, items: Activity[]): Tour {
     id: t.id,
     title: t.title,
     version: t.version,
-    steps: t.steps.map(({ id, text, zh, seconds, ref, source }) => ({
-      id,
-      text,
-      zh,
-      seconds,
-      ref,
-      source,
-    })),
+    steps: t.steps.map(
+      ({ id, text, zh, seconds, ref, source, fingerprint }) => ({
+        fingerprint:
+          typeof fingerprint === "string" && /^[0-9a-f]{1,8}$/.test(fingerprint)
+            ? fingerprint
+            : undefined,
+        id,
+        text,
+        zh,
+        seconds,
+        ref,
+        source,
+      }),
+    ),
   };
+}
+
+// A change detector, never an authorization token.
+export function basis(r: Activity) {
+  const text = JSON.stringify([
+    r.id,
+    r.state,
+    r.title,
+    r.actors,
+    r.issues,
+    r.evidence,
+  ]);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++)
+    h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(16);
 }

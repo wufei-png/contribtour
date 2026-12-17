@@ -35,9 +35,18 @@ const data = {
     ...(sample
       ? demo().tours.filter((t) => items.some((i) => i.id === t.id))
       : []),
-    ...tours.map((t) => project(t, items)),
+    ...tours
+      .filter((t) => t.steps.every((s) => items.some((i) => i.id === s.ref)))
+      .map((t) => project(t, items)),
   ],
 };
+const tourIds = data.tours.map((t) => t.id + "@" + t.version);
+if (
+  new Set(tourIds).size !== tourIds.length ||
+  data.tours.some((t) => t.id === "overview")
+)
+  throw Error("Duplicate or reserved tour version");
+data.tours.sort((a, b) => b.version - a.version);
 const version = createHash("sha256").update(JSON.stringify(data)).digest("hex");
 mkdirSync(".atlas", { recursive: true });
 const db = new DatabaseSync(".atlas/index.sqlite");
