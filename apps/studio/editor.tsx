@@ -1,3 +1,4 @@
+import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
@@ -493,6 +494,10 @@ function Studio({ data: d }: { data: Snapshot }) {
                         <div className="result">
                           <small>{fragment.question}</small>
                           <p>{fragment.text}</p>
+                          <small>
+                            {t("Check before use", "使用前核对")} ·{" "}
+                            {evidenceLine(item, zh)}
+                          </small>
                           {item.url && (
                             <a href={item.url} rel="noreferrer" target="_blank">
                               {key(item)} ↗

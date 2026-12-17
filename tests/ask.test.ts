@@ -142,3 +142,14 @@ test("optional retrieval validates returned indices and never sends to external 
   );
   assert.equal(sent, false);
 });
+
+test("facts bypass the model and distinguish an open issue from a direct closure", () => {
+  const result = tool(
+    "/facts",
+    [snapshot.items[0], snapshot.items.find((i) => i.id === "pr121")!],
+    false,
+  )!;
+  assert.match(result.answer, /relay\/river#100/);
+  assert.doesNotMatch(result.answer, /terra\/seed#120/);
+  assert.match(result.answer, /@alex/);
+});

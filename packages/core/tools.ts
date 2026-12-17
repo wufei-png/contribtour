@@ -8,7 +8,9 @@ export function context(turns: Turn[], rows: Activity[]) {
     .slice(-3);
 }
 export function tool(query: string, rows: Activity[], zh: boolean) {
-  const m = /^\/(stats|compare|evidence)(?:\s+(.+))?$/i.exec(query.trim());
+  const m = /^\/(stats|compare|evidence|facts)(?:\s+(.+))?$/i.exec(
+    query.trim(),
+  );
   if (!m) return;
   const subset = m[2] ? rows.filter((r) => matches(r, m[2])) : rows;
   const action = m[1].toLowerCase();
@@ -32,8 +34,32 @@ export function tool(query: string, rows: Activity[], zh: boolean) {
   return {
     ids: hits.map((x) => x.id),
     action: action === "compare" ? "compare" : "none",
-    answer: hits
-      .map((x) => key(x) + " · " + x.state + " · " + x.title)
-      .join("\n"),
+    answer:
+      action === "facts"
+        ? hits.map((x) => evidenceLine(x, zh)).join("\n")
+        : hits
+            .map((x) => key(x) + " · " + x.state + " · " + x.title)
+            .join("\n"),
   };
+}
+
+// A missing event cannot establish a negative; show only confirmed closures.
+export function evidenceLine(row: Activity, zh: boolean) {
+  const authors = row.actors
+    .filter((a) => a.role === "AUTHOR")
+    .map((a) => "@" + a.name);
+  const closed =
+    row.kind === "pr" && row.state === "MERGED"
+      ? row.issues
+          .filter((i) => i.direct && i.state === "CLOSED")
+          .map((i) => i.name)
+      : [];
+  return [
+    key(row),
+    row.kind,
+    row.state,
+    (zh ? "原记录作者 " : "Record author ") + (authors.join(", ") || "—"),
+    (zh ? "已核实直接关闭 " : "Confirmed closures ") +
+      (closed.join(", ") || "—"),
+  ].join(" · ");
 }

@@ -1,3 +1,4 @@
+import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
 import { tool, context, type Turn } from "../../packages/core/tools.ts";
 import { History } from "./history.tsx";
@@ -453,9 +454,14 @@ function App({ data: d }: { data: Snapshot }) {
         throw Error();
       if (controller.signal.aborted) return;
       respond(
-        result.answer +
+        t(
+          "Model interpretation · verify against these records",
+          "模型解读 · 请对照以下原始记录",
+        ) +
           "\n" +
-          result.ids.map((id: string) => key(get(id)!)).join(" · "),
+          result.answer +
+          "\n\n" +
+          result.ids.map((id: string) => evidenceLine(get(id)!, zh)).join("\n"),
       );
       follow([...history, { ids: result.ids, question }].slice(-3));
       ask("");
@@ -764,7 +770,7 @@ function App({ data: d }: { data: Snapshot }) {
                     />
                     <button>↗</button>
                   </form>
-                  <small>/stats · /compare · /evidence #123</small>
+                  <small>/stats · /compare · /evidence #123 · /facts</small>
                   {context(turns, scope ? [current] : filtered).map((x, i) => (
                     <p key={i}>
                       <small>{x.question}</small>
