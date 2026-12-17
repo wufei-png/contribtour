@@ -239,3 +239,27 @@
   transform-box: fill-box;
   transform-origin: center;
 }
+.storyboard .path button[data-past="true"] {
+  border-color: #34594f;
+}
+.storyboard .path button[data-past="true"] svg {
+  color: #79cbb9;
+}
+.storyboard .path button[aria-current="true"] {
+  box-shadow: inset 0 -2px var(--cue);
+}
+@container (min-height:460px) and (min-width:570px) {
+  .storyboard .path button {
+    min-height: 76px;
+  }
+  .storyboard .counter {
+    padding: 4px 8px;
+    font-size: 14px;
+  }
+  .story-copy .cue-detail {
+    -webkit-line-clamp: 4;
+  }
+  .story-copy .cue-name {
+    -webkit-line-clamp: 3;
+  }
+}

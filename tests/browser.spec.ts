@@ -709,3 +709,37 @@ test("the lens follows the playhead across speed changes, pause, seek and reduce
     .toBe(0);
   await expect(page.locator(".story-copy")).toBeVisible();
 });
+
+test("phone presentation keeps scene, narration and transport together", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/preview/#lang=zh");
+  await page.locator(".hero .play").click();
+  await expect(page.locator("main")).toHaveClass("theater");
+  await expect(page.locator(".scene-art")).toBeInViewport({ ratio: 0.95 });
+  await expect(page.locator(".caption")).toBeInViewport({ ratio: 0.95 });
+  await expect(page.locator(".controls .play")).toBeInViewport({ ratio: 0.95 });
+  await expect(page.locator(".steps")).toBeHidden();
+  await page.getByRole("button", { name: "退出演示" }).click();
+  await expect(page.locator("header")).toBeVisible();
+});
+test("a finished case holds its final evidence and replays from the first step", async ({
+  page,
+}) => {
+  await page.goto(
+    "/preview/#lang=en&view=path&tour=pr101&version=1&step=result",
+  );
+  const seek = page.getByLabel("Seek step");
+  await seek.fill("8700");
+  await page.locator(".controls .play").click();
+  await expect(page.locator(".controls .play")).toHaveAccessibleName(
+    "Replay tour",
+  );
+  await expect(seek).toHaveValue("9000");
+  await page.locator(".controls .play").click();
+  await expect(page.locator(".scene-art")).toHaveAttribute(
+    "data-scene",
+    "problem",
+  );
+});

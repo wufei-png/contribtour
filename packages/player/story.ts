@@ -39,7 +39,9 @@ export function story(step: Step, item: Activity, zh: boolean) {
   );
   const issue =
     item.issues.find((i) => step.source && i.url === step.source) ??
-    item.issues[0];
+    (item.kind === "issue"
+      ? undefined
+      : (item.issues.find((i) => closedBy(item, i)) ?? item.issues[0]));
   const branch =
     item.kind === "pr"
       ? "PR"
@@ -93,7 +95,7 @@ export function story(step: Step, item: Activity, zh: boolean) {
         ...result,
         headline: name || (ev?.check ? ci : t("Test evidence", "测试依据")),
         detail: file ? folder : ev?.sha ? ev.sha.slice(0, 12) : ref,
-        meta: ev?.check ? item.state : ci,
+        meta: ev?.check ? status || item.state : ci,
       };
     case "result":
       return {

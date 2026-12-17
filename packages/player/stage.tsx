@@ -17,11 +17,18 @@ export function clock(seconds: number) {
 }
 export function cue(step: Step, item: Activity, zh: boolean) {
   const kind = sceneOf(step, item);
+  const source =
+    step.source && item.evidence.find((e) => e.url === step.source);
   const [en, cn, tone] = {
     record: ["Record", "原始记录", "#91bfec"],
     problem: ["Problem", "问题", "#ffbd76"],
     change: ["Change", "改动", "#86c7ff"],
-    test: ["Verification", "验证", "#c2a5ff"],
+    test:
+      source && source.check
+        ? ["CI checks", "检查汇总", "#c2a5ff"]
+        : source && source.label.startsWith("Diff · ")
+          ? ["Test file", "测试文件", "#c2a5ff"]
+          : ["Verification", "验证", "#c2a5ff"],
     result: ["Outcome", "结果", "#75e4c1"],
   }[kind];
   return {
@@ -133,13 +140,16 @@ export function Stage({
               key={s.id}
               type="button"
               aria-current={idx === i}
+              data-past={i < idx}
+              aria-label={`${i + 1} · ${stage.title} · ${record.repo} #${record.number} · ${s.seconds}s`}
               onClick={() => onJump(i)}
             >
               <span>
                 <stage.Icon /> {stage.title}
               </span>
               <small>
-                {String(i + 1).padStart(2, "0")}　
+                {String(i + 1).padStart(2, "0")}
+                {" · "}
                 {s.ref !== step.ref ? "#" + record.number + " · " : ""}
                 {s.seconds}s
               </small>

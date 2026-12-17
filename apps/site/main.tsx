@@ -5,6 +5,7 @@ import {
   Languages,
   PanelsTopLeft,
   Play,
+  RotateCcw,
   Pause,
   Minimize2,
   Maximize2,
@@ -149,6 +150,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       : "map";
   const [scrubVersion, resetClock] = useState(0);
   const [theater, focusMode] = useState(false);
+  const complete =
+    !!step && idx === doc.steps.length - 1 && elapsed >= step.seconds * 1000;
+  function togglePlay() {
+    if (complete && !running) jump(doc, 0, true);
+    else play(!running);
+  }
   const [turns, follow] = useState<Turn[]>([]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -169,7 +176,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       if (!step || panel) return;
       if (e.key === " " && !changed) {
         e.preventDefault();
-        if (!e.repeat) play(!running);
+        if (!e.repeat) togglePlay();
       }
       if (e.key === "ArrowRight" && idx + 1 < doc.steps.length)
         jump(doc, idx + 1);
@@ -177,7 +184,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [url, panel, running]);
+  }, [url, panel, running, complete]);
   useEffect(() => {
     const pause = () => {
       if (document.hidden) play(false);
@@ -206,6 +213,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     cite([]);
     play(false);
     setPanel("");
+    if (theater) window.scrollTo(0, 0);
     if (saved.current) {
       const p = saved.current;
       saved.current = null;
@@ -375,7 +383,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         clearInterval(timer);
         if (idx + 1 < doc.steps.length) jump(doc, idx + 1, true);
         else {
-          seek(0);
+          seek(step.seconds * 1000);
           play(false);
         }
       } else seek(e);
@@ -674,7 +682,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         </div>
         <button
           className="play with-icon"
-          onClick={() => jump(overview, 0, true)}
+          onClick={() => {
+            focusMode(true);
+            window.scrollTo(0, 0);
+            jump(overview, 0, true);
+          }}
         >
           <Play fill="currentColor" />
           {t("Play portfolio", "播放个人导览")}{" "}
@@ -700,8 +712,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           </button>
         ))}
       </div>
-      <section>
-        <article style={{ "--phase": scene.tone } as React.CSSProperties}>
+      <section
+        className={view === "path" ? "story-view" : ""}
+        style={{ "--phase": scene.tone } as React.CSSProperties}
+      >
+        <article>
           <div className="row">
             {badge(item)}{" "}
             <button
@@ -732,12 +747,18 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           </div>
           <h2>{doc.id === "overview" ? item.title : doc.title}</h2>
           <small className="repository">{item.repo}</small>
-          <div className="row">
+          <div className="row shot-clock">
             <small>
               <b className="phase">
-                <scene.Icon /> {scene.title}
-              </b>
-              　{idx + 1} / {doc.steps.length}
+                {view === "path" ? (
+                  t("Step", "步骤")
+                ) : (
+                  <>
+                    <scene.Icon /> {scene.title}
+                  </>
+                )}
+              </b>{" "}
+              {idx + 1} / {doc.steps.length}
             </small>
             <small>
               {clock(elapsed / 1000)} / {clock(step.seconds)}
@@ -883,12 +904,16 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               disabled={changed}
               className="play icon-btn"
               {...hint(
-                running ? t("Pause", "暂停") : t("Play", "播放"),
+                running
+                  ? t("Pause", "暂停")
+                  : complete
+                    ? t("Replay tour", "重播导览")
+                    : t("Play", "播放"),
                 t("Space", "空格"),
               )}
-              onClick={() => play(!running)}
+              onClick={togglePlay}
             >
-              {running ? <Pause /> : <Play />}
+              {running ? <Pause /> : complete ? <RotateCcw /> : <Play />}
             </button>
             <button
               className="icon-btn"
@@ -1306,7 +1331,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           )}
           <small>
             {view === "path"
-              ? t("Select a step to jump", "选择步骤跳转")
+              ? null
               : view === "people"
                 ? t(
                     "Shared activity · 6 accounts / 8 records",
