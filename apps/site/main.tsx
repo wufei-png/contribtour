@@ -1,3 +1,4 @@
+import { History } from "./history.tsx";
 import { Stage, clock } from "../../packages/player/stage.tsx";
 import { rank } from "../../packages/core/rank.ts";
 import { Network } from "./relations.tsx";
@@ -167,6 +168,8 @@ function App({ data: d }: { data: Snapshot }) {
     () =>
       all.filter(
         (x) =>
+          x.date.startsWith(read("year")) &&
+          (!read("day") || x.date <= read("day")) &&
           (!repo || x.repo === repo) &&
           (!actor || x.actors.some((a) => a.name === actor)) &&
           (!kind || x.kind === kind || x.state === kind) &&
@@ -207,7 +210,16 @@ function App({ data: d }: { data: Snapshot }) {
     );
     setUrl(p);
   }
-  const clear = { fix: "", item: "", actor: "", repo: "", q: "", kind: "" };
+  const clear = {
+    day: "",
+    year: "",
+    fix: "",
+    item: "",
+    actor: "",
+    repo: "",
+    q: "",
+    kind: "",
+  };
   const [stack, trail] = useState<
     { idx: number; elapsed: number; view: string }[]
   >([]);
@@ -936,6 +948,18 @@ function App({ data: d }: { data: Snapshot }) {
           {Date.now() - Date.parse(d.at) > 64800000 ? " · ⚠ stale" : ""}
         </small>
       </div>
+      <History
+        all={all}
+        rows={filtered}
+        year={read("year")}
+        day={read("day")}
+        zh={zh}
+        at={d.at}
+        select={(day, year) => {
+          play(false);
+          change({ day, year }, true);
+        }}
+      />
       <div className="stats">
         {totals.map((v, i) => (
           <div key={i}>

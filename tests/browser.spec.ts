@@ -234,3 +234,17 @@ test("visitor returns from an authored branch to the same time", async ({
   await page.getByText(/Return to step/).click();
   await expect(page.getByLabel("Seek step")).toHaveValue("3300");
 });
+test("historical slice keeps current status and exports scoped rows", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  await page.locator(".history > summary").click();
+  await page.getByLabel("Activity date").fill("0");
+  await expect(page.locator(".stats strong").first()).toHaveText("1");
+  await page.reload();
+  await expect(page.locator(".stats strong").first()).toHaveText("1");
+  await page.locator(".history > summary").click();
+  const file = page.waitForEvent("download");
+  await page.getByText(/Download report/).click();
+  expect((await file).suggestedFilename()).toBe("activity-all.md");
+});
