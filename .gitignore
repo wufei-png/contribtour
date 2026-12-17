@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.atlas/
+.env*
+.dev.vars*
+.wrangler/
+*.sqlite*
+.DS_Store
+apps/site/public/data.json
