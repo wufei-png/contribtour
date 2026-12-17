@@ -272,22 +272,6 @@
 .ruler {
   margin: 8px 0;
 }
-.ruler > div {
-  display: flex;
-  gap: 3px;
-  overflow: auto;
-}
-.ruler button {
-  flex-basis: 0;
-  min-width: 60px;
-  color: #b5cbdf;
-  font-size: 11px;
-  padding: 6px 0;
-}
-.ruler button[aria-current="true"] {
-  color: var(--mint);
-  border-color: var(--mint);
-}
 .ruler input,
 .inspector input[type="range"] {
   display: block;
@@ -377,15 +361,6 @@
   max-height: 36vh;
   overflow: auto;
   scrollbar-width: thin;
-}
-.frame .ruler > div {
-  position: relative;
-  scrollbar-width: thin;
-  padding-bottom: 5px;
-}
-.frame .ruler button {
-  border-radius: 5px;
-  font-variant-numeric: tabular-nums;
 }
 .frame .ruler input {
   margin: 0;

@@ -2,27 +2,6 @@ import type { Frame } from "./editing.ts";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Scene } from "./story.ts";
 
-// Framing is relative to the 320 × 212 artwork, inside the author's zoom.
-// Keep labels fixed while the lens follows the important point in each shot.
-const lens: Record<Scene, string[]> = {
-  record: [
-    "translate(-7px,6px) scale(.93)",
-    "translate(4px,-2px) scale(1.08)",
-    "scale(1)",
-  ],
-  problem: ["translate(13px,0) scale(.94)", "scale(1.14)", "scale(1)"],
-  change: [
-    "translate(12px,-6px) scale(.94)",
-    "translate(-12px,10px) scale(1.08)",
-    "scale(1)",
-  ],
-  test: ["scale(.92)", "translate(-9px,0) scale(1.04)", "scale(1)"],
-  result: [
-    "translate(8px,4px) scale(.95)",
-    "translate(-7px,-5px) scale(1.08)",
-    "scale(1)",
-  ],
-};
 export function useShot(
   scene: Scene | undefined,
   id: string | undefined,
@@ -65,33 +44,12 @@ export function useShot(
             transform: `translate(${c.x}px,${c.y}px) scale(${c.scale})`,
             easing: "ease-in-out",
           }))
-        : lens[scene].map((transform) => ({
-            transform,
-            easing: "ease-in-out",
-          })),
+        : [
+            { transform: "translateY(5px)" },
+            { transform: "translateY(0px)", offset: 0.2 },
+            { transform: "translateY(0px)" },
+          ],
     );
-    animate(".travel", [
-      { strokeDashoffset: 1.1, opacity: 0 },
-      { offset: 0.08, opacity: 1 },
-      { offset: 0.74, strokeDashoffset: 0, opacity: 1 },
-      { strokeDashoffset: 0, opacity: 0 },
-    ]);
-    animate(".pulse", [
-      { transform: "scale(.63)", opacity: 0 },
-      { offset: 0.35, transform: "scale(.78)", opacity: 0.8 },
-      { offset: 0.78, transform: "scale(1.22)", opacity: 0 },
-      { transform: "scale(1.22)", opacity: 0 },
-    ]);
-    animate(".sheet", [
-      { transform: "translate(-26px,14px)" },
-      { offset: 0.48, transform: "translate(0,0)", easing: "ease-out" },
-      { transform: "translate(0,0)" },
-    ]);
-    animate(".detail-reveal", [
-      { opacity: 0.72, transform: "translateY(5px)" },
-      { opacity: 1, transform: "none", offset: 0.22 },
-      { opacity: 1, transform: "none" },
-    ]);
     animate(".shot-progress", [
       { transform: "scaleX(0)" },
       { transform: "scaleX(1)" },

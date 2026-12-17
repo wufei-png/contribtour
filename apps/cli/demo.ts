@@ -56,6 +56,92 @@ const examples = [
     "锁文件保持不变。",
   ],
 ];
+// Illustrative inputs only. Never attached to a GitHub record.
+const scenarios: NonNullable<Activity["example"]>[] = [
+  {
+    input: [
+      "Receive messages A and B, then lose the connection",
+      "收到消息 A、B 后断网",
+    ],
+    before: ["A → B → normal end", "A → B → 正常结束"],
+    after: ["A → B → ConnectionClosed", "A → B → 抛出 ConnectionClosed"],
+    risk: [
+      "The caller may treat an incomplete stream as complete.",
+      "调用方可能误以为数据已收齐。",
+    ],
+    check: [
+      "Disconnect before C and inspect the error at the caller.",
+      "在消息 C 到达前断网，检查调用方收到的错误。",
+    ],
+  },
+  {
+    input: [
+      "Select slides 2–4 from five slides",
+      "共 5 页，只导出第 2 至 4 页",
+    ],
+    before: [
+      "Notes from slides 1 and 5 can leak into the export.",
+      "导出文件可能带上第 1、5 页的备注。",
+    ],
+    after: ["Only notes 2, 3 and 4 remain.", "只保留第 2、3、4 页的备注。"],
+    risk: [
+      "Unselected speaker notes become visible.",
+      "未选中的演讲备注会被看到。",
+    ],
+    check: [
+      "Inspect all three pages and search for the excluded notes.",
+      "核对导出页数，再搜索被排除的备注。",
+    ],
+  },
+  {
+    input: [
+      "Three losses: 1, 2, 3. Pad with a copy of 3.",
+      "三条损失值为 1、2、3，补齐时复制 3。",
+    ],
+    before: ["(1 + 2 + 3 + 3) / 4 = 2.25", "(1 + 2 + 3 + 3) ÷ 4 = 2.25"],
+    after: ["(1 + 2 + 3) / 3 = 2", "(1 + 2 + 3) ÷ 3 = 2"],
+    risk: [
+      "The last sample receives double weight.",
+      "最后一条样本被计算了两次。",
+    ],
+    check: [
+      "Compare the masked mean on two and four workers.",
+      "分别用 2 个和 4 个进程核对屏蔽后的均值。",
+    ],
+  },
+  {
+    input: [
+      "Attempt one stops at “Hel”. The retry returns “Hello”.",
+      "第一次只收到 Hel，重试收到 Hello。",
+    ],
+    before: [
+      "Both Hel and Hello may be replayed.",
+      "恢复时可能同时出现 Hel 和 Hello。",
+    ],
+    after: ["Hello × 1", "只恢复一次 Hello"],
+    risk: [
+      "A partial response appears as a second reply.",
+      "不完整的内容被当作另一条回复。",
+    ],
+    check: [
+      "Restart and count completed replies.",
+      "重启后统计恢复的完整回复。",
+    ],
+  },
+  {
+    input: ["Cancel inside the installation callback", "在安装回调中取消操作"],
+    before: ["The write stage still starts.", "取消后仍进入写入阶段。"],
+    after: ["Stop before the first write.", "首次写入前就停止。"],
+    risk: [
+      "A cancelled install can leave changed files.",
+      "取消操作后仍可能留下文件改动。",
+    ],
+    check: [
+      "Compare the lockfile before and after cancellation.",
+      "比较取消操作前后的锁文件。",
+    ],
+  },
+];
 export function demo() {
   const items: Activity[] = [],
     tours: Tour[] = [];
@@ -106,7 +192,7 @@ export function demo() {
           { label: test, url: "" },
         ],
       };
-      items.push(base);
+      items.push({ ...base, example: scenarios[j] });
       tours.push({
         id,
         version: 1,

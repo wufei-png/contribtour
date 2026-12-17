@@ -1,4 +1,11 @@
 export type Activity = {
+  example?: {
+    input: [string, string];
+    before: [string, string];
+    after: [string, string];
+    risk: [string, string];
+    check: [string, string];
+  };
   id: string;
   repo: string;
   number: number;

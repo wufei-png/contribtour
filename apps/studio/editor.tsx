@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { PatchPanel } from "./patch-panel.tsx";
+import { PatchPanel } from "../../packages/player/patch-panel.tsx";
 import { BatchVoice } from "./batch-voice.tsx";
 import { CameraEditor } from "./camera.tsx";
 import { engineeringCase, refreshCase } from "../../packages/player/case.ts";
@@ -77,7 +77,7 @@ import {
   validate,
   scenes,
 } from "../../packages/player/index.ts";
-import { Stage, clock, cue } from "../../packages/player/stage.tsx";
+import { Stage, clock, cue, chapter } from "../../packages/player/stage.tsx";
 import "../site/style.css";
 import "./studio.css";
 
@@ -347,11 +347,6 @@ function Studio({ data: d }: { data: Snapshot }) {
     return () => clearInterval(timer);
   }, [running, cursor, tour, current]);
   useEffect(() => {
-    const ruler = document.querySelector<HTMLElement>(".ruler>div");
-    const selected = ruler?.querySelector<HTMLElement>("[aria-current=true]");
-    if (ruler && selected)
-      ruler.scrollLeft =
-        selected.offsetLeft - (ruler.clientWidth - selected.offsetWidth) / 2;
     const list = document.querySelector<HTMLElement>(".clips");
     const clip = list?.querySelector<HTMLElement>("[aria-current=true]");
     if (
@@ -1023,18 +1018,7 @@ function Studio({ data: d }: { data: Snapshot }) {
             )}
             {active && (
               <div className="ruler">
-                <div>
-                  {tour.steps.map((clip, i) => (
-                    <button
-                      key={clip.id}
-                      style={{ flexGrow: clip.seconds }}
-                      aria-current={index === i}
-                      onClick={() => stop(i)}
-                    >
-                      {i + 1} · {clip.seconds}s
-                    </button>
-                  ))}
-                </div>
+                <small>{t("Seek across the tour", "整段讲解进度")}</small>
                 <input
                   aria-label="Timeline position"
                   type="range"
@@ -1311,6 +1295,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                   (e) => e.type === "change" && e.url === active.source,
                 ) && (
                   <PatchPanel
+                    pause={() => play(false)}
                     key={active.id + active.source}
                     id={target.id}
                     source={active.source}
@@ -1512,7 +1497,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                     <GripVertical />
                     {String(i + 1).padStart(2, "0")}{" "}
                     <stage.Icon color={stage.tone} />
-                    {stage.title} <time>{s.seconds}s</time>
+                    {chapter(s, lookup(s.ref)!, zh)} <time>{s.seconds}s</time>
                   </small>
                   <span>{(zh && s.zh) || s.text}</span>
                   {s.branch ||

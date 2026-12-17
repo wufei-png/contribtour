@@ -1,7 +1,7 @@
 import { useShot } from "./motion.ts";
 import { GitMerge, Play, Pause } from "lucide-react";
 import { sceneOf, story } from "./story.ts";
-import { Illustration, symbols } from "./illustration.tsx";
+import { EvidenceRows, evidenceRows, symbols } from "./evidence.tsx";
 import React, { useEffect, useRef } from "react";
 import type { Activity, Step } from "../core/index.ts";
 
@@ -39,6 +39,25 @@ export function cue(step: Step, item: Activity, zh: boolean) {
     title: zh ? cn : en,
     tone,
   };
+}
+export function chapter(step: Step, item: Activity, zh: boolean) {
+  const scene = cue(step, item, zh);
+  const source = item.evidence.find(
+    (e) => step.source && e.url === step.source,
+  );
+  if (source?.label.startsWith("Commit ") && source.authors?.length)
+    return (zh ? "提交 · " : "Commit · ") + "@" + source.authors[0];
+  if (step.generated?.slot?.startsWith("closure:"))
+    return zh ? "关闭关联" : "Issue closure";
+  const title =
+    source?.type === "review"
+      ? zh
+        ? "评审反馈"
+        : "Review"
+      : source?.label.startsWith("Commit ")
+        ? source.label
+        : source?.path?.split("/").at(-1) || scene.title;
+  return title;
 }
 type Props = {
   steps: Step[];
@@ -86,6 +105,14 @@ export function Stage({
   if (!item) return null;
   const scene = cue(step, item, zh);
   const data = story(step, item, zh);
+  const t = (en: string, cn: string) => (zh ? cn : en);
+  const prompts = {
+    record: t("Who opened this?", "这条记录由谁发起？"),
+    problem: t("What went wrong?", "原来发生了什么？"),
+    change: t("What changed?", "修复前后有什么不同？"),
+    test: t("How can we check it?", "怎样验证修复？"),
+    result: t("What is confirmed?", "哪些结果已确认？"),
+  };
   const pct = Math.min(100, elapsed / step.seconds / 10);
   const offset = steps.slice(0, idx).reduce((a, s) => a + s.seconds, 0);
   return (
@@ -108,23 +135,15 @@ export function Stage({
         data-scene={data.scene}
         key={step.id}
       >
-        <Illustration data={data} zoom={step.zoom || 1} />
         <div className="story-copy">
           <div className="cue-heading">
             <scene.Icon />
             {scene.title}
           </div>
-          <strong className="cue-name">{data.headline}</strong>
-          <div className="cue-detail detail-reveal">{data.detail}</div>
-          <small
-            className={
-              data.meta.startsWith("CI · ") && data.ci === "FAILURE"
-                ? "failed"
-                : ""
-            }
-          >
-            {data.meta}
-          </small>
+          <strong className="cue-name lens" style={{ zoom: step.zoom || 1 }}>
+            {!item.url && item.example ? prompts[data.scene] : data.headline}
+          </strong>
+          <EvidenceRows rows={evidenceRows(item, step, zh)} />
         </div>
         <div
           className="shot-progress"
@@ -136,23 +155,23 @@ export function Stage({
           const record = lookup(s.ref);
           if (!record) return null;
           const stage = cue(s, record, zh);
+          const title = chapter(s, record, zh);
           return (
             <button
               key={s.id}
               type="button"
               aria-current={idx === i}
               data-past={i < idx}
-              aria-label={`${i + 1} · ${stage.title} · ${record.repo} #${record.number} · ${s.seconds}s`}
+              aria-label={`${i + 1} · ${title} · ${record.repo} #${record.number} · ${s.seconds}s`}
               onClick={() => onJump(i)}
             >
               <span>
-                <stage.Icon /> {stage.title}
+                <stage.Icon /> {title}
               </span>
               <small>
-                {String(i + 1).padStart(2, "0")}
-                {" · "}
                 {s.ref !== step.ref ? "#" + record.number + " · " : ""}
-                {s.seconds}s
+                {Math.round(s.seconds * 10) / 10}
+                {zh ? " 秒" : "s"}
               </small>
             </button>
           );

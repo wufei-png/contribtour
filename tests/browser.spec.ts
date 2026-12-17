@@ -266,10 +266,7 @@ test("visitor returns from an authored branch to the same time", async ({
   await page.goto("/preview/#lang=en");
   await page.getByLabel("Seek step").fill("3300");
   await page.getByText(/Explore branch/).click();
-  await expect(page.getByLabel("Step 3", { exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByLabel("Chapters", { exact: true })).toHaveValue("2");
   await page.getByText(/Return to step/).click();
   await expect(page.getByLabel("Seek step")).toHaveValue("3300");
 });
@@ -412,7 +409,7 @@ test("filtered result keeps its scope across steps, with a working local Studio 
   const repo = await select.locator("option").nth(1).innerText();
   await select.selectOption({ label: repo });
   await page.locator(".list .entry").first().click();
-  await page.locator(".steps button").nth(1).click();
+  await page.getByLabel("Chapters", { exact: true }).selectOption("1");
   await expect(select).toHaveValue(repo);
   await expect(page.locator(".list .entry").first()).toContainText(repo);
   await page.locator("input[type=search]").fill("nonexistent-input");
@@ -629,8 +626,8 @@ test("icon controls keep accessible names, hints and keyboard transport", async 
   await expect(page.locator(".controls .play")).toHaveAccessibleName("Pause");
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".steps button").nth(1)).toHaveAttribute(
-    "aria-pressed",
+  await expect(page.locator(".path button").nth(1)).toHaveAttribute(
+    "aria-current",
     "true",
   );
   await page.getByRole("button", { name: "切换至中文" }).click();
@@ -683,6 +680,14 @@ test("the lens follows the playhead across speed changes, pause, seek and reduce
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/data.json", async (route) => {
+    const data = await (await route.fetch()).json();
+    data.tours[0].steps[0].cameraKeys = [
+      { at: 0, x: 0, y: 0, scale: 1 },
+      { at: 9, x: 12, y: 4, scale: 1.1 },
+    ];
+    await route.fulfill({ json: data });
+  });
   await page.goto("/preview/#lang=en&view=path");
   const lens = page.locator(".lens");
   const seek = page.getByLabel("Seek step");
@@ -720,7 +725,7 @@ test("phone presentation keeps scene, narration and transport together", async (
   await expect(page.locator(".scene-art")).toBeInViewport({ ratio: 0.95 });
   await expect(page.locator(".caption")).toBeInViewport({ ratio: 0.95 });
   await expect(page.locator(".controls .play")).toBeInViewport({ ratio: 0.95 });
-  await expect(page.locator(".steps")).toBeHidden();
+  await expect(page.locator(".chapter-picker")).toHaveCount(0);
   await page.getByRole("button", { name: "退出演示" }).click();
   await expect(page.locator("header")).toBeVisible();
 });
@@ -1028,4 +1033,110 @@ test("Studio preview of another source returns to the original draft time", asyn
   await page.getByText("Back to draft").click();
   await expect(page.getByLabel("Timeline position")).toHaveValue("2300");
   await expect(page.locator(".subtitles")).toHaveText(original);
+});
+
+test("charts use the browser fullscreen element and exit without losing the selection", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto("/preview/#lang=en");
+  const button = page.locator(".fullscreen-toggle");
+  await button.click();
+  if (
+    browserName !== "chromium" &&
+    !(await page.evaluate(() => document.fullscreenEnabled))
+  ) {
+    await expect(page.locator(".canvas [role=status]")).toBeVisible();
+    return;
+  }
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.fullscreenElement === document.querySelector(".canvas"),
+      ),
+    )
+    .toBe(true);
+  await page.locator("[data-view=sun]").click();
+  await expect(page.locator(".sun-count")).toBeVisible();
+  await button.click();
+  await expect
+    .poll(() => page.evaluate(() => !document.fullscreenElement))
+    .toBe(true);
+  await expect(page.locator("[data-view=sun]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+test("a denied fullscreen request explains the limit, keeping the original chart", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = async () => {
+      throw Error("denied");
+    };
+  });
+  await page.goto("/preview/#lang=en");
+  await page.locator(".fullscreen-toggle").click();
+  await expect(page.locator(".canvas [role=status]")).toContainText(
+    "Fullscreen unavailable",
+  );
+  await expect(page.locator(".canvas canvas").first()).toBeVisible();
+});
+test("chapter names replace numeric controls and demo playback compares the change to its test", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  const menu = page.getByLabel("Chapters", { exact: true });
+  await expect(menu.locator("option").first()).toContainText("Problem");
+  await menu.selectOption("1");
+  await page.locator(".controls .play").click();
+  await expect(page.locator(".evidence-rows")).toContainText("Before");
+  await expect(page.locator(".evidence-rows")).toContainText(
+    "ConnectionClosed",
+  );
+  await expect(page.locator(".scene-art svg.story-art")).toHaveCount(0);
+});
+
+test("local file chapters pause for an explicit revision check and show the patch", async ({
+  page,
+}) => {
+  let calls = 0;
+  await page.route("**/data.json", async (r) => {
+    const resp = await r.fetch(),
+      d = await resp.json();
+    d.demo = false;
+    const row = d.items[0],
+      url = "https://github.com/relay/river/pull/101/files#diff-x";
+    row.url = "https://github.com/relay/river/pull/101";
+    row.evidence = [
+      {
+        type: "change",
+        url,
+        path: "stream.ts",
+        label: "Diff · stream.ts",
+        additions: 1,
+        deletions: 1,
+      },
+    ];
+    d.tours[0].steps[1].source = url;
+    await r.fulfill({
+      response: resp,
+      json: d,
+      headers: { ...resp.headers(), "x-contribtour-studio": "1" },
+    });
+  });
+  await page.route("**/source", async (r) => {
+    calls++;
+    await r.fulfill({
+      json: { base: "before", head: "after", patch: "-return\n+throw error" },
+    });
+  });
+  await page.goto("/preview/#lang=en");
+  await page.getByLabel("Chapters", { exact: true }).selectOption("1");
+  await page.locator(".controls .play").click();
+  expect(calls).toBe(0);
+  await page.getByText(/View code changes/).click();
+  await expect(page.locator(".patch-panel .plus")).toHaveText("+throw error");
+  await expect(page.locator(".controls .play")).toHaveAccessibleName("Play");
+  expect(calls).toBe(1);
 });

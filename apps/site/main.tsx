@@ -1,3 +1,5 @@
+import { PatchPanel } from "../../packages/player/patch-panel.tsx";
+import { useFullscreen } from "./fullscreen.ts";
 import { status, palette } from "./status.ts";
 import { engineeringCase } from "../../packages/player/case.ts";
 import { Claims } from "../../packages/player/inspector.tsx";
@@ -30,7 +32,8 @@ import {
   ChartPie,
   Route,
   Users,
-  Scan,
+  Presentation,
+  PanelTopClose,
   Rotate3D,
   GitPullRequest,
   GitMerge,
@@ -54,7 +57,7 @@ import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
 import { tool, context, type Turn } from "../../packages/core/tools.ts";
 import { History } from "./history.tsx";
-import { Stage, clock, cue } from "../../packages/player/stage.tsx";
+import { Stage, clock, cue, chapter } from "../../packages/player/stage.tsx";
 import { rank } from "../../packages/core/rank.ts";
 import { Network } from "./relations.tsx";
 import React, { useMemo, useState, useEffect, useRef } from "react";
@@ -75,6 +78,7 @@ import "./style.css";
 const viewIcons = [Graph, Orbit, ChartPie, Route, Users];
 const query = () => new URLSearchParams(location.hash.slice(1));
 function App({ data: d, local }: { data: Snapshot; local: boolean }) {
+  const screen = useFullscreen();
   const [device, useDevice] = useState(false);
   const native = (
     globalThis as { LanguageModel?: import("./device.ts").Device }
@@ -214,6 +218,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (screen.full || document.fullscreenElement) {
+          void screen.toggle();
+          return;
+        }
+
         if (panel) resume();
         else if (theater) focusMode(false);
         else if (position.current > 0) history.back();
@@ -239,7 +248,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [url, panel, running, complete]);
+  }, [url, panel, running, complete, screen.full]);
   useEffect(() => {
     const pause = () => {
       if (document.hidden) play(false);
@@ -247,16 +256,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     document.addEventListener("visibilitychange", pause);
     return () => document.removeEventListener("visibilitychange", pause);
   }, []);
-  useEffect(() => {
-    const active = document.querySelector<HTMLElement>(
-      '.steps [aria-pressed="true"]',
-    );
-    if (active?.parentElement)
-      active.parentElement.scrollLeft =
-        active.offsetLeft -
-        active.parentElement.offsetLeft -
-        active.parentElement.clientWidth / 2;
-  }, [step?.id]);
   const current = get(read("item")) || item!;
   // Store only a position in browser history. Questions and transient selections
   // stay in memory and never enter a shared URL or serialized history state.
@@ -424,11 +423,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     play(false);
     setPanel("proof");
     change({ item: id });
-    requestAnimationFrame(() =>
-      document
-        .querySelector("article aside")
-        ?.scrollIntoView({ block: "start" }),
-    );
+    if (!document.fullscreenElement)
+      requestAnimationFrame(() =>
+        document
+          .querySelector("article aside")
+          ?.scrollIntoView({ block: "start" }),
+      );
   }
   function pick(id: string) {
     if (get(id)) inspect(id);
@@ -449,11 +449,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     remember();
     change({});
     setPanel(name);
-    requestAnimationFrame(() =>
-      document
-        .querySelector("article aside")
-        ?.scrollIntoView({ block: "start" }),
-    );
+    if (!document.fullscreenElement)
+      requestAnimationFrame(() =>
+        document
+          .querySelector("article aside")
+          ?.scrollIntoView({ block: "start" }),
+      );
   }
   useEffect(() => {
     document.body.dataset.user = d.user;
@@ -819,7 +820,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           </small>
           <h1>{t("Follow the evidence.", "从贡献到证据。")}</h1>
           <p className="intro">
-            {t("Choose a case, then press Play.", "选一个案例，点播放看讲解。")}
+            {t(
+              "Play a case or jump straight to its evidence.",
+              "播放案例，或从章节目录直接查看证据。",
+            )}
           </p>
         </div>
         <button
@@ -938,7 +942,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 }
               }}
             >
-              {theater ? <Minimize2 /> : <Maximize2 />}
+              {theater ? <PanelTopClose /> : <Presentation />}
             </button>{" "}
             <button
               className="icon-btn"
@@ -956,14 +960,18 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             <small>
               <b className="phase">
                 {view === "path" ? (
-                  t("Step", "步骤")
+                  zh ? null : (
+                    "Chapter"
+                  )
                 ) : (
                   <>
                     <scene.Icon /> {scene.title}
                   </>
                 )}
               </b>{" "}
-              {idx + 1} / {doc.steps.length}
+              {zh
+                ? `第 ${idx + 1} 章，共 ${doc.steps.length} 章`
+                : `${idx + 1} of ${doc.steps.length}`}
             </small>
             <small>
               {clock(elapsed / 1000)} / {clock(step.seconds)}
@@ -1022,15 +1030,32 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 )
               : step.generated?.slot === "record" && view !== "path" && !running
                 ? t(
-                    "Play this case to follow the evidence across " +
-                      doc.steps.length +
-                      " steps.",
-                    "播放此案例，跟随 " +
-                      doc.steps.length +
-                      " 个步骤核对原始证据。",
+                    "Recorded on " +
+                      item.date +
+                      " · " +
+                      item.evidence.length +
+                      " evidence links",
+                    item.date + " · 已采集 " + item.evidence.length + " 条证据",
                   )
                 : captionAt(step, elapsed, zh).text}
           </p>
+          {!changed &&
+            local &&
+            !d.demo &&
+            item.kind === "pr" &&
+            step.source &&
+            item.evidence.some(
+              (e) => e.url === step.source && e.type === "change",
+            ) && (
+              <PatchPanel
+                key={step.id + step.source}
+                id={item.id}
+                version={d.version}
+                zh={zh}
+                source={step.source}
+                pause={() => play(false)}
+              />
+            )}
           <Claims step={step} item={item} zh={zh} stale={changed} />
           {!changed && <Excerpt step={step} elapsed={elapsed} zh={zh} />}
           {changed && (
@@ -1094,18 +1119,26 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               )}
             </div>
           )}
-          <div className="steps">
-            {doc.steps.map((s, i) => (
-              <button
-                key={s.id}
-                aria-label={t("Step ", "步骤 ") + (i + 1)}
-                aria-pressed={i === idx}
-                onClick={() => jump(doc, i)}
+          {view !== "path" && doc.steps.length > 1 && (
+            <label className="chapter-picker">
+              {t("Chapters", "章节目录")}
+              <select
+                aria-label={t("Chapters", "章节目录")}
+                value={idx}
+                onChange={(e) => jump(doc, Number(e.target.value))}
               >
-                {i + 1}
-              </button>
-            ))}
-          </div>
+                {doc.steps.map((s, i) => {
+                  const r = get(s.ref)!;
+                  return (
+                    <option key={s.id} value={i}>
+                      {chapter(s, r, zh)} · {r.repo.split("/").at(-1)} #
+                      {r.number}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          )}
           <div className="controls transport">
             <button
               className="icon-btn"
@@ -1514,7 +1547,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             </aside>
           )}
         </article>
-        <div className="canvas">
+        <div className="canvas" ref={screen.ref} data-full={screen.full}>
           <div className="row">
             <div>
               {[
@@ -1527,8 +1560,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 const Icon = viewIcons[i];
                 const label = (
                   zh
-                    ? ["关系图", "3D 星图", "旭日图", "路径", "协作"]
-                    : ["Network", "3D", "Sunburst", "Path", "People"]
+                    ? ["关系图", "3D 星图", "旭日图", "讲解", "协作"]
+                    : ["Network", "3D", "Sunburst", "Tour", "People"]
                 )[i];
                 return (
                   <button
@@ -1556,14 +1589,57 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             >
               <Rotate3D />
             </button>
+            {view !== "path" && (
+              <button
+                className="icon-btn"
+                {...hint(t("Reset graph", "重置图谱"))}
+                onClick={() => {
+                  pin([]);
+                  change(clear);
+                }}
+              >
+                <RotateCcw />
+              </button>
+            )}
             <button
-              className="icon-btn"
-              {...hint(t("Reset", "全景"))}
-              onClick={() => change(clear)}
+              className="with-icon fullscreen-toggle"
+              onClick={screen.toggle}
+              aria-label={
+                screen.full
+                  ? t("Exit fullscreen", "退出全屏")
+                  : t("Fullscreen", "全屏")
+              }
             >
-              <Scan />
+              {screen.full ? <Minimize2 /> : <Maximize2 />}
+              <span>
+                {screen.full
+                  ? t("Exit fullscreen", "退出全屏")
+                  : t("Fullscreen", "全屏")}
+              </span>
             </button>
           </div>
+          {screen.blocked && (
+            <p role="status">
+              {t(
+                "Fullscreen unavailable. Open the site in a browser tab and allow fullscreen.",
+                "浏览器未允许全屏，请在独立标签页打开并允许全屏。",
+              )}
+            </p>
+          )}
+          {screen.full && panel === "proof" && (
+            <div className="screen-info">
+              <b>{key(current)}</b> {current.title} {badge(current)}
+              <button
+                onClick={() => {
+                  void screen.toggle();
+                  togglePlay();
+                }}
+              >
+                {t("Play this case", "播放此案例")}
+              </button>
+              <button onClick={resume}>{t("Back", "返回")}</button>
+            </div>
+          )}
           {!!pins.length && (
             <button onClick={() => pin([])}>
               {t("Clear graph focus", "取消图谱聚焦")} ×
@@ -1660,6 +1736,20 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               </p>
             )}
           </div>
+          {screen.full && view === "path" && (
+            <div className="screen-info">
+              <button className="play" disabled={changed} onClick={togglePlay}>
+                {running
+                  ? t("Pause", "暂停")
+                  : complete
+                    ? t("Replay", "重播")
+                    : t("Play", "播放")}
+              </button>
+              {changed
+                ? t("Source changed. Review required.", "证据已变化，需复核。")
+                : captionAt(step, elapsed, zh).text}
+            </div>
+          )}
           <small>
             {view === "path"
               ? null
