@@ -77,3 +77,12 @@ test("device prompt is scoped, cancellable and destroyed", async () => {
   await assert.rejects(deviceAnswer(api, d, q, AbortSignal.abort(), () => {}));
   assert.equal(closed, 1);
 });
+import { voiceSpec } from "../apps/studio/voice.ts";
+test("offline voice cache partitions language, text and rate", () => {
+  const a = { language: "en", text: "Hello", rate: 165 };
+  const file = voiceSpec(a).file;
+  assert.match(file, /^voice-[a-f0-9]{64}\.wav$/);
+  for (const delta of [{ language: "zh" }, { text: "Hi" }, { rate: 135 }])
+    assert.notEqual(voiceSpec({ ...a, ...delta }).file, file);
+  assert.throws(() => voiceSpec({ ...a, language: "other" }));
+});

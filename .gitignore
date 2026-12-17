@@ -10,3 +10,7 @@ apps/site/public/data.json
 apps/studio/dist/
 test-results/
 playwright-report/
+
+# Local Studio synthesis (explicitly add reviewed files only)
+content/audio/voice-*.wav
+content/audio/.voice-*/

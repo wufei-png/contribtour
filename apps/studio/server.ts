@@ -1,3 +1,4 @@
+import { synthesize } from "./voice.ts";
 import { validAudio } from "../../packages/player/media.ts";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
@@ -38,16 +39,21 @@ createServer(async (req, res) => {
     const url = new URL(req.url!, "http://" + host).pathname;
     if (
       req.method === "POST" &&
-      url === "/ask" &&
+      (url === "/ask" ||
+        (url === "/voice" &&
+          req.headers["content-type"] === "application/json")) &&
       req.headers.origin === "http://" + host &&
       Number(req.headers["content-length"] ?? Infinity) < 16384
     ) {
       let body = "";
       for await (const c of req) body += c;
-      const result = await ask(
-        JSON.parse(await readFile(snapshot, "utf8")),
-        JSON.parse(body),
-      );
+      const result =
+        url === "/voice"
+          ? await synthesize(JSON.parse(body))
+          : await ask(
+              JSON.parse(await readFile(snapshot, "utf8")),
+              JSON.parse(body),
+            );
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(result));
       return;
@@ -121,6 +127,8 @@ createServer(async (req, res) => {
           /* Detached snapshot; no matching local journal. */
         }
       }
+      if (url === "/data.json")
+        data.offlineVoice = process.platform === "darwin";
       data.ask = enabled ? "/ask" : "";
       if (enabled)
         data.localModel = {

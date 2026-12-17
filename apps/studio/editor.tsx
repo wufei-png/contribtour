@@ -1,3 +1,4 @@
+import { VoicePanel } from "./voice-panel.tsx";
 import { Planner } from "./planner.tsx";
 import { Subtitles } from "./subtitles.tsx";
 import { Mixer } from "./mixer.tsx";
@@ -139,6 +140,18 @@ function Studio({ data: d }: { data: Snapshot }) {
       edit(changeOrder(tour, i, j), j);
   }
   function patch(fields: Partial<Step>) {
+    if (
+      fields.text !== undefined &&
+      fields.text !== active.text &&
+      /^voice-[a-f0-9]{64}\.wav$/.test(active.audioEn ?? "")
+    )
+      fields.audioEn = undefined;
+    if (
+      fields.zh !== undefined &&
+      fields.zh !== active.zh &&
+      /^voice-[a-f0-9]{64}\.wav$/.test(active.audioZh ?? "")
+    )
+      fields.audioZh = undefined;
     edit({
       ...tour,
       steps: tour.steps.map((s, i) => (i === index ? { ...s, ...fields } : s)),
@@ -789,6 +802,14 @@ function Studio({ data: d }: { data: Snapshot }) {
           </div>
           {active && target && (
             <div className="inspector">
+              {!__PORTABLE__ && d.offlineVoice && (
+                <VoicePanel
+                  key={JSON.stringify([active.id, active.text, active.zh])}
+                  step={active}
+                  zh={zh}
+                  patch={patch}
+                />
+              )}
               <Subtitles
                 step={active}
                 patch={patch}

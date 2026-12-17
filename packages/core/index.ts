@@ -68,6 +68,7 @@ export type Config = {
   releases?: Record<string, string>;
 };
 export type Snapshot = {
+  offlineVoice?: boolean;
   changes?: {
     id: string;
     oldState: string | null;
