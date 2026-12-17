@@ -11,6 +11,20 @@ The [design](contribtour-design.md) defines the target, and the [decision regist
 - An in-memory run of 50 keyword-filter and count queries over 10,000 synthetic items had 2.2 ms p95 on the development machine. This excludes networking and rendering and is not the controlled browser benchmark.
 - The upstream Pages site uses fictional data. Private drafts and personal snapshots stay outside the repository.
 
+## Reproducible checks
+
+At [62c416d](https://github.com/wufei-png/contribtour/commit/62c416db98f4b191c8c668b8f989089b431d1ae9), [Pages CI](https://github.com/wufei-png/contribtour/actions/runs/50027267057) installed dependencies from the lockfile, checked TypeScript, ran 14 Node tests and deployed the fictional snapshot. The public HTML and data version matched the local build. [Browser checks](https://github.com/wufei-png/contribtour/actions/runs/50027267056) passed nine Playwright cases across Chromium, Firefox and WebKit. The three scenarios cover interrupted tour navigation and deep links, account filtering and draft restoration. WebKit used a 390 × 844 viewport. Additional manual automation in Chrome checked the WebGL view.
+
+A separate local comparison with a frozen 293-record prototype snapshot and its previously labelled 46 issue links reproduced 20 direct closures, including 15 involving other authors. That is historical input, separate from the newer live collection. The local collection also distinguished the FastMCP direct closure from the still-open MemMachine issue, retained the unlinked NeMo change, attributed two Skills commits to different accounts, and classified a LeRobot review as COMMENTED. No test here establishes semantic correctness of generated explanations.
+
+To reproduce the browser suite on the fictional fixture, run the following after npm ci. Browser binaries are downloaded separately. On a machine with Chrome installed, set SYSTEM_CHROME=1 and run only the chromium project to skip that download.
+
+```sh
+ATLAS_USER=demo npm run build
+npx playwright install --with-deps
+npx playwright test
+```
+
 ## Remaining release gates
 
 | Area | Present in alpha | Still to verify or implement |
@@ -20,6 +34,6 @@ The [design](contribtour-design.md) defines the target, and the [decision regist
 | Exploration | Three visual engines, tour path, account view, filters, counts and comparisons | Larger graph benchmarks, deeper branch restoration, rich historical timeline |
 | Studio | Local browser draft, file transfer, ordering, bilingual fields, citations, approval and export | Full non-destructive media editor, voice tracks, standalone browser authoring |
 | AI | Optional compatible endpoint, source allow-list, scoped actions and Worker example | Real inference, hosted Worker integration, 60-question blind evaluation, multi-turn tool orchestration and semantic claim verification |
-| Usability | Repeatable checks and a fictional walkthrough | Physical devices, cross-browser matrix and real author/visitor study |
+| Usability | Repeatable checks and a fictional walkthrough | Physical devices, broader browser scenarios and real author/visitor study |
 
 No paid inference, public AI service, npm release or user recruitment is included in these results. A working site does not establish completion of all MVP acceptance criteria.
