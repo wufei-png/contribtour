@@ -63,6 +63,13 @@ function Studio({ data: d }: { data: Snapshot }) {
   const item = hits.find((x) => x.id === ref) || hits[0];
   const active = tour.steps[index];
   const target = active && lookup(active.ref);
+  // Timeline navigation switches the evidence scope. Editing the library
+  // selection alone still lets the author bring in a different case.
+  useEffect(() => {
+    if (!target) return;
+    choose(target.id);
+    search((old) => (matches(target, old) ? old : ""));
+  }, [target?.id, active?.id, tour.id]);
   const preview = active ? tour.steps : item ? facts(item) : [];
   const cursor = active ? index : 0;
   const current = preview[cursor];
@@ -353,6 +360,16 @@ function Studio({ data: d }: { data: Snapshot }) {
                 {item.kind.toUpperCase()} · {item.state} · {item.date}
               </small>
               <h4>{item.title}</h4>
+              {target && item.id !== target.id && (
+                <button
+                  onClick={() => {
+                    search("");
+                    choose(target.id);
+                  }}
+                >
+                  {t("Use step evidence", "使用当前步骤的证据")} · {key(target)}
+                </button>
+              )}
               <button
                 className="play"
                 onClick={() =>

@@ -126,3 +126,18 @@ test("assistant adds a cited draft for review without automatically publishing",
   );
   await expect(page.getByText("Export approved tours")).toBeDisabled();
 });
+test("Studio tracks the active tour source and respects a manual library pick", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".saved").nth(1).click();
+  const select = page.getByLabel("Evidence", { exact: true });
+  await expect(select).toHaveValue("pr111");
+  await select.selectOption("pr101");
+  await expect(select).toHaveValue("pr101");
+  await page.getByText(/Use step evidence/).click();
+  await expect(select).toHaveValue("pr111");
+  await page.locator("input[type=search]").fill("relay/river");
+  await page.locator(".saved").nth(2).click();
+  await expect(select).toHaveValue("pr121");
+});
