@@ -45,13 +45,15 @@ test("editing cancels prior approval and private draft can be restored", async (
 }) => {
   await page.goto("/");
   await page.getByText("Add case", { exact: false }).click();
-  const box = page.locator("input[type=checkbox]");
+  const box = page.getByRole("checkbox", { name: /I checked the text/ });
   await box.check();
-  await page.locator("textarea").first().fill("A changed claim");
+  await page.locator(".texts textarea").first().fill("A changed claim");
   await expect(box).not.toBeChecked();
   await page.reload();
   await page.getByText("Restore browser draft").click();
-  await expect(page.locator("textarea").first()).toHaveValue("A changed claim");
+  await expect(page.locator(".texts textarea").first()).toHaveValue(
+    "A changed claim",
+  );
   await expect(page.getByText("Export approved tours")).toBeDisabled();
 });
 
@@ -79,7 +81,7 @@ test("timeline reorder, undo, redo, preview and reviewed export", async ({
 }) => {
   await page.goto("/");
   await page.getByText("Add case", { exact: false }).click();
-  await page.locator("textarea").first().fill("First proof");
+  await page.locator(".texts textarea").first().fill("First proof");
   await page.getByRole("button", { name: "↓", exact: true }).click();
   await expect(page.locator(".clips button").nth(1)).toContainText(
     "First proof",
@@ -98,7 +100,7 @@ test("timeline reorder, undo, redo, preview and reviewed export", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBeTruthy();
-  await page.locator("input[type=checkbox]").check();
+  await page.getByRole("checkbox", { name: /I checked the text/ }).check();
   const download = page.waitForEvent("download");
   await page.getByText("Export approved tours").click();
   expect((await download).suggestedFilename()).toBe("tours.json");
@@ -121,7 +123,7 @@ test("assistant adds a cited draft for review without automatically publishing",
   await page.locator("form input").fill("Explain this");
   await page.locator("form button").click();
   await page.getByText(/Add AI draft/).click();
-  await expect(page.locator("textarea").first()).toHaveValue(
+  await expect(page.locator(".texts textarea").first()).toHaveValue(
     "A scoped example",
   );
   await expect(page.getByText("Export approved tours")).toBeDisabled();
@@ -199,7 +201,7 @@ test("portable Studio round trips a local draft without writing browser storage 
       }),
     ),
   });
-  await page.locator("textarea").first().fill("Portable edit");
+  await page.locator(".texts textarea").first().fill("Portable edit");
   await page.getByRole("button", { name: "↓", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByText("Save draft").click();
@@ -210,7 +212,9 @@ test("portable Studio round trips a local draft without writing browser storage 
   await page.goto("/");
   await page.locator("input[type=file]").setInputFiles(file);
   await page.locator(".clips button").nth(1).click();
-  await expect(page.locator("textarea").first()).toHaveValue("Portable edit");
+  await expect(page.locator(".texts textarea").first()).toHaveValue(
+    "Portable edit",
+  );
   const read = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("draft:alex")!),
   );
@@ -232,7 +236,7 @@ test("review queue jumps to changed step and disallows unsupported approval", as
     .first()
     .click();
   await expect(page.locator(".clips [aria-current=true]")).toContainText("02");
-  await page.locator("input[type=checkbox]").check();
+  await page.getByRole("checkbox", { name: /I checked the text/ }).check();
   await expect(page.getByText("Export approved tours")).toBeDisabled();
 });
 test("timeline seek and camera survive branch creation", async ({ page }) => {

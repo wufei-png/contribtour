@@ -298,3 +298,44 @@
   padding: 0;
   accent-color: var(--mint);
 }
+.studio details fieldset {
+  min-width: 0;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #345269;
+  border-radius: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.studio details fieldset label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+}
+.studio .mixer fieldset > div,
+.studio .mixer input[type="range"],
+.studio details textarea {
+  width: 100%;
+  min-width: 0;
+}
+.studio details textarea {
+  min-height: 9em;
+  padding: 10px;
+  background: #0b1620;
+  border: 1px solid #324958;
+  color: white;
+  font: 14px/1.5 monospace;
+}
+.studio details :is(select, input) {
+  max-width: 100%;
+}
+.studio details summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: var(--mint);
+}
+.studio [role="alert"] {
+  color: #ffb785;
+}

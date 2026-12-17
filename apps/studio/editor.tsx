@@ -24,6 +24,7 @@ import {
   changeOrder,
   facts,
   project,
+  validate,
   scenes,
 } from "../../packages/player/index.ts";
 import { Stage, clock, cue } from "../../packages/player/stage.tsx";
@@ -96,11 +97,27 @@ function Studio({ data: d }: { data: Snapshot }) {
   function apply(frame: Frame) {
     set(frame.tour);
     stop(frame.index);
+    const next = frame.tour.steps[frame.index];
+    if (next && active?.id === next.id && frame.tour.id === tour.id)
+      time(Math.max(0, Math.min(elapsed, next.seconds * 1000)));
     approve(false);
     notify("");
     try {
-      if (!__PORTABLE__ && frame.tour.steps.length)
+      if (!__PORTABLE__ && frame.tour.steps.length) {
+        try {
+          validate(frame.tour, d.items);
+        } catch {
+          cache(false);
+          notify(
+            t(
+              "Invalid edit · last restorable draft retained",
+              "当前编辑无效，保留上次可恢复草稿",
+            ),
+          );
+          return;
+        }
         localStorage.setItem(storage, JSON.stringify(frame.tour));
+      }
       cache(!__PORTABLE__ && frame.tour.steps.length > 0);
     } catch {
       cache(false);
@@ -281,13 +298,15 @@ function Studio({ data: d }: { data: Snapshot }) {
       if (pending.current === req) wait(false);
     }
   }
-  const invalid = tour.steps.some(
-    (s) =>
-      !s.text.trim() ||
-      s.seconds < 1 ||
-      s.seconds > 600 ||
-      (!!s.branch && !tour.steps.some((x) => x.id === s.branch)),
-  );
+  const invalid = useMemo(() => {
+    if (!tour.steps.length) return "";
+    try {
+      validate(tour, d.items);
+      return "";
+    } catch (error) {
+      return error instanceof Error ? error.message : "Invalid draft";
+    }
+  }, [tour, d.items]);
   const conflicts = tour.steps.filter((s) => conflict(s, lookup(s.ref)!));
   const stale = tour.steps.some((s) => outdated(s, lookup(s.ref)!));
   const queue = useMemo(
@@ -763,7 +782,7 @@ function Studio({ data: d }: { data: Snapshot }) {
             <div className="row">
               <button
                 className="play"
-                disabled={!active || invalid}
+                disabled={!active || !!invalid}
                 onClick={() => play(!running)}
               >
                 {running ? t("Ⅱ Pause", "Ⅱ 暂停") : t("▶ Preview", "▶ 预览")}
@@ -1175,11 +1194,8 @@ function Studio({ data: d }: { data: Snapshot }) {
               </p>
             )}
             {invalid && (
-              <p>
-                {t(
-                  "Check text, timing (1–600 s) and branch targets.",
-                  "检查正文、时长与分支目标。",
-                )}
+              <p role="alert">
+                {t("Fix draft before export", "请修正草稿后导出")} · {invalid}
               </p>
             )}
             <label>
@@ -1194,7 +1210,7 @@ function Studio({ data: d }: { data: Snapshot }) {
               )}
             </label>
             <button
-              disabled={!!conflicts.length || !approval || !active || invalid}
+              disabled={!!conflicts.length || !approval || !active || !!invalid}
               className="play"
               onClick={publish}
             >
