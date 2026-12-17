@@ -26,3 +26,16 @@ test("timed subtitles seek in both directions and reference existing lines", () 
   assert.throws(() => captions([row], 4, "a"));
   assert.throws(() => captions([row, row], 4, "a\nb"));
 });
+import { plan } from "../packages/player/plan.ts";
+import { demo } from "../apps/cli/demo.ts";
+import { project } from "../packages/player/index.ts";
+test("plans preserve whole cases, approved scope and duration", () => {
+  const rows = demo().items;
+  for (const mode of ["brief", "technical", "interview"] as const) {
+    const steps = plan(rows, mode, 90, new Set([rows[0].id]));
+    assert.ok(steps.length && steps.every((s) => s.ref !== rows[0].id));
+    assert.equal(steps.at(-1)!.scene, "result");
+    assert.ok(steps.reduce((n, s) => n + s.seconds, 0) <= 90);
+    project({ id: "draft", title: "Test", version: 1, steps }, rows);
+  }
+});

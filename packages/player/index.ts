@@ -48,14 +48,20 @@ export function facts(x: Activity): Step[] {
       text:
         state +
         (issue
-          ? issue.direct
+          ? issue.direct &&
+            issue.state === "CLOSED" &&
+            x.kind === "pr" &&
+            x.state === "MERGED"
             ? " · Closure confirmed"
             : " · Closure by this PR unconfirmed"
           : ""),
       zh:
         state +
         (issue
-          ? issue.direct
+          ? issue.direct &&
+            issue.state === "CLOSED" &&
+            x.kind === "pr" &&
+            x.state === "MERGED"
             ? " · 直接关闭已核实"
             : " · 未核实直接关闭"
           : ""),

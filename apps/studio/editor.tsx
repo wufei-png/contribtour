@@ -1,3 +1,4 @@
+import { Planner } from "./planner.tsx";
 import { Subtitles } from "./subtitles.tsx";
 import { Mixer } from "./mixer.tsx";
 import { captionAt } from "../../packages/player/captions.ts";
@@ -393,6 +394,17 @@ function Studio({ data: d }: { data: Snapshot }) {
       )}
       <div className="workspace">
         <div className="bin">
+          <Planner
+            rows={hits}
+            zh={zh}
+            steps={tour.steps}
+            append={(steps) =>
+              edit(
+                { ...tour, steps: [...tour.steps, ...steps] },
+                tour.steps.length,
+              )
+            }
+          />
           <h3>
             {t("Evidence", "证据库")}{" "}
             <small>
