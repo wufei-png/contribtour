@@ -575,14 +575,26 @@ function App({ data: d }: { data: Snapshot }) {
             </small>
           </div>
           {!changed && (
-            <AudioTrack
-              file={zh ? step.audioZh : step.audioEn}
-              root="./audio/"
-              running={running}
-              elapsed={elapsed}
-              speed={speed}
-              zh={zh}
-            />
+            <>
+              <AudioTrack
+                file={zh ? step.audioZh : step.audioEn}
+                root="./audio/"
+                gain={step.voiceGain}
+                running={running}
+                elapsed={elapsed}
+                speed={speed}
+                zh={zh}
+              />
+              <AudioTrack
+                file={step.music}
+                root="./audio/"
+                running={running && elapsed >= (step.musicStart ?? 0) * 1000}
+                elapsed={Math.max(0, elapsed - (step.musicStart ?? 0) * 1000)}
+                speed={speed}
+                gain={step.musicGain ?? 0.2}
+                zh={zh}
+              />
+            </>
           )}
           <progress value={elapsed} max={step.seconds * 1000} />
           <input

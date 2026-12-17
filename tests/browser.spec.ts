@@ -329,15 +329,25 @@ test("recorded narration follows seek, pause, speed and language", async ({
     Object.assign(d.tours[0].steps[0], {
       audioEn: "demo.wav",
       audioZh: "zh.wav",
+      music: "back.wav",
+      musicGain: 0.25,
+      musicStart: 1,
     });
     await r.fulfill({ json: d });
   });
   await page.goto("/preview/#lang=en");
-  const track = page.locator("audio");
+  const track = page.locator("audio").first();
+  const music = page.locator("audio").last();
   await page.getByLabel("Seek step").fill("3000");
   await expect
     .poll(() => track.evaluate((e: HTMLAudioElement) => e.currentTime))
     .toBeCloseTo(3, 1);
+  await expect
+    .poll(() => music.evaluate((el: HTMLAudioElement) => el.currentTime))
+    .toBeCloseTo(2, 1);
+  await expect
+    .poll(() => music.evaluate((el: HTMLAudioElement) => el.volume))
+    .toBeCloseTo(0.25, 2);
   await page.getByLabel("Speed").selectOption("1.5");
   await page.locator(".controls .play").click();
   await expect

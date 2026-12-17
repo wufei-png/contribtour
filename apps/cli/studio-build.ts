@@ -19,7 +19,7 @@ const snapshot: Snapshot = JSON.parse(
   readFileSync("apps/site/dist/data.json", "utf8"),
 );
 for (const step of snapshot.tours.flatMap((t) => t.steps)) {
-  for (const name of [step.audioZh, step.audioEn]) {
+  for (const name of [step.audioZh, step.audioEn, step.music]) {
     if (!name) continue;
     if (
       !validAudio(name) ||

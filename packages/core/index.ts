@@ -34,6 +34,10 @@ export type Step = {
   zh?: string;
   source?: string;
   branch?: string;
+  music?: string;
+  musicGain?: number;
+  musicStart?: number;
+  voiceGain?: number;
   audioEn?: string;
   audioZh?: string;
   zoom?: number;

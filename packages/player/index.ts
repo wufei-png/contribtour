@@ -132,7 +132,20 @@ export function validate(t: Tour, items: Activity[]) {
       (!Number.isFinite(s.zoom) || s.zoom < 0.8 || s.zoom > 1.6)
     )
       throw Error("Invalid zoom");
-    for (const name of [s.audioEn, s.audioZh])
+    for (const gain of [s.musicGain, s.voiceGain])
+      if (
+        gain !== undefined &&
+        (!Number.isFinite(gain) || gain < 0 || gain > 1)
+      )
+        throw Error("Invalid track gain");
+    if (
+      s.musicStart !== undefined &&
+      (!Number.isFinite(s.musicStart) ||
+        s.musicStart < 0 ||
+        s.musicStart >= s.seconds)
+    )
+      throw Error("Invalid music start");
+    for (const name of [s.audioEn, s.audioZh, s.music])
       if (name !== undefined && !validAudio(name))
         throw Error("Invalid audio filename");
     ids.add(s.id);
@@ -157,6 +170,10 @@ export function project(t: Tour, items: Activity[]): Tour {
         citations,
         provenance,
         branch,
+        music,
+        musicGain,
+        musicStart,
+        voiceGain,
         audioEn,
         audioZh,
         zoom,
@@ -166,6 +183,10 @@ export function project(t: Tour, items: Activity[]): Tour {
         citations,
         provenance,
         branch,
+        music,
+        musicGain,
+        musicStart,
+        voiceGain,
         audioEn,
         audioZh,
         zoom,
@@ -229,6 +250,9 @@ export function revision(s: Step, r: Activity) {
       s.zh,
       s.provenance,
       s.scene,
+      ...(s.music || s.voiceGain != null
+        ? [s.music, s.musicGain, s.musicStart, s.voiceGain]
+        : []),
       ...(s.audioEn || s.audioZh ? [s.audioEn, s.audioZh] : []),
       ...(s.expectation ? [s.expectation] : []),
       refs.map((url) =>

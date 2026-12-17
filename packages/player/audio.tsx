@@ -8,6 +8,7 @@ export function AudioTrack({
   running,
   elapsed,
   speed = 1,
+  gain = 1,
   zh,
 }: {
   file?: string;
@@ -15,6 +16,7 @@ export function AudioTrack({
   running: boolean;
   elapsed: number;
   speed?: number;
+  gain?: number;
   zh: boolean;
 }) {
   const ref = useRef<HTMLAudioElement>(null);
@@ -23,6 +25,9 @@ export function AudioTrack({
   useEffect(() => {
     setFailed(false);
   }, [src]);
+  useEffect(() => {
+    if (ref.current) ref.current.volume = Math.min(1, Math.max(0, gain));
+  }, [gain, src]);
   useEffect(() => {
     const audio = ref.current;
     if (!audio || !running || !src) return;

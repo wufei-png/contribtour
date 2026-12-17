@@ -682,13 +682,30 @@ function Studio({ data: d }: { data: Snapshot }) {
               </div>
             )}
             {active && (
-              <AudioTrack
-                file={zh ? active.audioZh : active.audioEn}
-                root={__PORTABLE__ ? "../audio/" : "/preview/audio/"}
-                running={running}
-                elapsed={elapsed}
-                zh={zh}
-              />
+              <>
+                <AudioTrack
+                  file={zh ? active.audioZh : active.audioEn}
+                  root={__PORTABLE__ ? "../audio/" : "/preview/audio/"}
+                  gain={active.voiceGain}
+                  running={running}
+                  elapsed={elapsed}
+                  zh={zh}
+                />
+                <AudioTrack
+                  file={active.music}
+                  root={__PORTABLE__ ? "../audio/" : "/preview/audio/"}
+                  running={
+                    running && elapsed >= (active.musicStart ?? 0) * 1000
+                  }
+                  elapsed={Math.max(
+                    0,
+                    elapsed - (active.musicStart ?? 0) * 1000,
+                  )}
+                  speed={1}
+                  gain={active.musicGain ?? 0.2}
+                  zh={zh}
+                />
+              </>
             )}
             <p className="subtitles">
               {current ? (zh && current.zh) || current.text : ""}
@@ -785,6 +802,56 @@ function Studio({ data: d }: { data: Snapshot }) {
               </div>
               <details>
                 <summary>{t("Audio tracks", "录音轨道")}</summary>
+                <div className="mix">
+                  <label>
+                    {t("Background music", "背景音轨")}{" "}
+                    <input
+                      value={active.music || ""}
+                      placeholder="music.mp3"
+                      onChange={(e) =>
+                        patch({
+                          music: e.target.value || undefined,
+                          musicStart: undefined,
+                        })
+                      }
+                    />
+                  </label>
+                  {(["voiceGain", "musicGain"] as const).map((k) => {
+                    const gain = active[k] ?? (k === "voiceGain" ? 1 : 0.2);
+                    return (
+                      <label key={k}>
+                        {k === "voiceGain"
+                          ? t("Voice", "旁白")
+                          : t("Music", "背景")}{" "}
+                        · {Math.round(gain * 100)}%
+                        <input
+                          type="range"
+                          aria-label={k}
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          value={gain}
+                          onChange={(e) =>
+                            patch({ [k]: Number(e.target.value) })
+                          }
+                        />
+                      </label>
+                    );
+                  })}
+                  {active.music && (
+                    <label>
+                      {t("Start at (s)", "开始秒数")}{" "}
+                      <input
+                        type="number"
+                        min={0}
+                        step={0.1}
+                        max={active.seconds - 0.1}
+                        value={active.musicStart ?? 0}
+                        onChange={(e) => patch({ musicStart: +e.target.value })}
+                      />
+                    </label>
+                  )}
+                </div>
                 {(["audioEn", "audioZh"] as const).map((k) => (
                   <label key={k}>
                     {k === "audioZh" ? "中文" : "English"}{" "}
