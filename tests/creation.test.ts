@@ -39,3 +39,41 @@ test("plans preserve whole cases, approved scope and duration", () => {
     project({ id: "draft", title: "Test", version: 1, steps }, rows);
   }
 });
+import { deviceAnswer, type Device } from "../apps/site/device.ts";
+test("device prompt is scoped, cancellable and destroyed", async () => {
+  const d = {
+    ...demo(),
+    at: "now",
+    version: "1",
+    demo: true,
+    ask: "",
+    network: false,
+    partial: [],
+  };
+  const q = { version: "1", question: "/verify merged?", ids: ["pr101"] };
+  let closed = 0;
+  const api: Device = {
+    create: async () => ({
+      prompt: async (text) => {
+        assert.deepEqual(
+          JSON.parse(text).sources.map((x: { id: string }) => x.id),
+          q.ids,
+        );
+        return '{"claim1":["yes","pr111"]}';
+      },
+      destroy: () => {
+        closed++;
+      },
+    }),
+  };
+  const result = await deviceAnswer(
+    api,
+    d,
+    q,
+    new AbortController().signal,
+    () => {},
+  );
+  assert.equal((await result.json()).fallback, true);
+  await assert.rejects(deviceAnswer(api, d, q, AbortSignal.abort(), () => {}));
+  assert.equal(closed, 1);
+});

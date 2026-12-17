@@ -25,6 +25,10 @@ import "./style.css";
 
 const query = () => new URLSearchParams(location.hash.slice(1));
 function App({ data: d }: { data: Snapshot }) {
+  const [device, useDevice] = useState(false);
+  const native = (
+    globalThis as { LanguageModel?: import("./device.ts").Device }
+  ).LanguageModel;
   const [url, setUrl] = useState(query),
     [limit, more] = useState(150);
   const [running, play] = useState(false),
@@ -400,7 +404,7 @@ function App({ data: d }: { data: Snapshot }) {
       return;
     }
     const local = rows.filter((i) => matches(i, question));
-    if (!d.ask) {
+    if (!d.ask && !device) {
       cite(local.slice(0, 5).map((x) => x.id));
       respond(
         local
@@ -416,25 +420,33 @@ function App({ data: d }: { data: Snapshot }) {
     }
     respond("…");
     try {
-      const res = await fetch(d.ask, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question,
-          history,
-          ids: [
-            ...new Set([
-              ...history.flatMap((h) => h.ids),
-              ...rank(rows, question).map((x) => x.id),
-            ]),
-          ].slice(0, 80),
-          version: d.version,
-        }),
-        signal: AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(50000),
-        ]),
-      });
+      const input = {
+        question,
+        history,
+        ids: [
+          ...new Set([
+            ...history.flatMap((h) => h.ids),
+            ...rank(rows, question).map((x) => x.id),
+          ]),
+        ].slice(0, 80),
+        version: d.version,
+      };
+      const signal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(device ? 300000 : 50000),
+      ]);
+      const res = device
+        ? await (
+            await import("./device.ts")
+          ).deviceAnswer(native!, d, input, signal, (n) =>
+            respond(t("Model download", "模型下载") + " " + n + "%"),
+          )
+        : await fetch(d.ask, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(input),
+            signal,
+          });
       const result = await res.json();
       if (
         !res.ok ||
@@ -471,7 +483,12 @@ function App({ data: d }: { data: Snapshot }) {
     } catch {
       if (!controller.signal.aborted)
         respond(
-          t("Offline · see evidence below", "服务不可用，请查看下方证据"),
+          device
+            ? t(
+                "On-device answer unavailable. Turn off on-device AI to return to the previous mode.",
+                "浏览器本地回答不可用，关闭本地 AI 可返回原模式。",
+              )
+            : t("Offline · see evidence below", "服务不可用，请查看下方证据"),
         );
     }
   }
@@ -749,7 +766,7 @@ function App({ data: d }: { data: Snapshot }) {
               {t("Evidence", "核验证据")}
             </button>
             <button onClick={() => show("ask")}>
-              {d.ask ? "Ask AI" : t("Search", "搜索")}
+              {device || d.ask ? "Ask AI" : t("Search", "搜索")}
             </button>
             <button onClick={() => show("compare")}>
               {t("Compare", "对比")}
@@ -763,11 +780,38 @@ function App({ data: d }: { data: Snapshot }) {
               {panel === "ask" && (
                 <>
                   <p>
-                    {d.ask
-                      ? t("Sent to a model service", "将发往模型服务")
-                      : t("Keyword search · AI off", "关键词检索 · AI 已关闭")}
+                    {device
+                      ? t(
+                          "On-device answer · no server fallback",
+                          "浏览器本地回答 · 不转发服务器",
+                        )
+                      : d.ask
+                        ? t("Sent to a model service", "将发往模型服务")
+                        : t(
+                            "Keyword search · AI off",
+                            "关键词检索 · AI 已关闭",
+                          )}
                   </p>
-                  {d.localModel && (
+                  {native?.create && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={device}
+                        onChange={() => {
+                          abort.current?.abort();
+                          cite([]);
+                          respond("");
+                          follow([]);
+                          useDevice(!device);
+                        }}
+                      />
+                      {t(
+                        "Use on-device AI · submitting may download a large model",
+                        "使用浏览器本地 AI · 提问时可能下载大型模型",
+                      )}
+                    </label>
+                  )}
+                  {!device && d.localModel && (
                     <small>
                       {d.localModel.model} · {d.localModel.effort}
                     </small>
@@ -801,8 +845,19 @@ function App({ data: d }: { data: Snapshot }) {
                     />
                     <button>↗</button>
                   </form>
+                  {(reply === "…" ||
+                    /^(Model download|模型下载) /.test(reply)) && (
+                    <button
+                      onClick={() => {
+                        abort.current?.abort();
+                        respond("");
+                      }}
+                    >
+                      {t("Cancel", "取消")}
+                    </button>
+                  )}
                   <small>/stats · /compare · /evidence #123 · /facts</small>
-                  {d.ask && (
+                  {(d.ask || device) && (
                     <button
                       type="button"
                       onClick={() =>
