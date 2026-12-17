@@ -153,3 +153,58 @@ test("facts bypass the model and distinguish an open issue from a direct closure
   assert.doesNotMatch(result.answer, /terra\/seed#120/);
   assert.match(result.answer, /@alex/);
 });
+
+import { parseClaims, readClaims } from "../apps/ask/claims.ts";
+test("named questions map by key, not position, and never invoke actions", async () => {
+  const result = await answer(
+    snapshot,
+    { ...input, question: "/verify merged=已合并？ | published=已发布？" },
+    cfg,
+    async () => true,
+    async (_, init) => {
+      const payload = JSON.parse(String(init?.body));
+      assert.equal(payload.response_format, undefined);
+      assert.deepEqual(JSON.parse(payload.messages[1].content).question, {
+        merged: "已合并？",
+        published: "已发布？",
+      });
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                ids: ["pr101"],
+                published: false,
+                merged: true,
+              }),
+            },
+          },
+        ],
+      });
+    },
+  );
+  assert.equal(result.action, "none");
+  assert.equal(result.answer, "已合并？ — 有证据支持\n已发布？ — 证据不足");
+});
+test("claim validation rejects missing, extraneous, mistyped and out-of-scope fields", () => {
+  const q = parseClaims("/verify merged? | released?")!;
+  const valid = { claim1: true, claim2: false, ids: ["pr101"] };
+  const sources = [{ id: "pr101" }];
+  for (const bad of [
+    { ...valid, action: "focus" },
+    { ...valid, claim2: "false" },
+    { ...valid, ids: ["private"] },
+    { ...valid, ids: [] },
+    { claim1: true, ids: ["pr101"] },
+  ]) {
+    assert.throws(() => readClaims(bad, q, sources));
+  }
+  for (const invalid of [
+    "/verify",
+    "/verify A||B",
+    "/verify ids=x",
+    "/verify a=x|a=y",
+    "/verify 1|2|3|4|5|6|7",
+  ])
+    assert.throws(() => parseClaims(invalid));
+});

@@ -35,3 +35,46 @@ it does not fix the model or establish its quality.
 Run `node tests/batch.live.ts` to inspect fixture generation offline.
 Only `CONFIRM_BATCH=10 node tests/batch.live.ts` opts into network inference.
 The script intentionally exits nonzero for wrong judgments or missing citations.
+
+## Follow-up on 2026-12-17 · same fixture, one run per variant
+
+All runs below used Magpie, codex/gpt-6-luna, medium. No model substitution
+was reported. Input and output tokens are gateway totals, not an invoice.
+The first row is the original measurement, not another request.
+
+| Format | Pairs | Strict judgments | Ignoring spaces | Input | Output |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original positional string | 10 | 36/60 | 52/60 | 5795 | 443 |
+| Shorter system message, positional string, first three only | 3 | 0/18 | 15/18 | 1644 | 75 |
+| Named booleans, strict JSON Schema | 10 | 60/60 | 60/60 | 38925 | 896 |
+| Named booleans, compact instructions + local validation | 10 | 60/60 | 60/60 | 5035 | 782 |
+
+The original first three pairs were 10/18 strict and 15/18 ignoring spaces.
+Shortening the prompt alone did not improve factual performance. The three
+new raw strings were `NNN NYN`, `YYN NNN` and `YNNYN N`. With named fields,
+both variants reproduced every expected row above and cited both source IDs.
+A server can validate keys and booleans without depending on character positions.
+
+The named runs used keyed English questions instead of a Chinese, numbered
+multi-part instruction. They retained the same evidence, adversarial title and
+expected values. The effect of structure cannot be isolated from phrasing,
+language or sampling. The two named formats differ in how the output shape is
+specified. The high schema input overhead is an observation on this gateway,
+not a general property of JSON Schema.
+
+Compact used 87.1% fewer input tokens than strict schema here. Against the
+original, total tokens fell from 6238 to 5817 (6.7%), but output increased.
+Estimated cost was $0.001227 versus the original $0.001134. Prefer deterministic
+/facts for known states, rather than spending inference on counting or lookup.
+
+Two additional Chinese application-level probes used new record numbers,
+different authors and reordered questions. The expected boolean vectors
+F/T/F/T and T/F/F/T both matched. These eight checks and the fixed fixture
+are regression evidence, not a blind evaluation of general explanations.
+The Terra contingency was not triggered. No model was promoted to a new default.
+
+To reproduce, select FACT_FORMAT=letters (short prompt), named (strict schema)
+or compact (default). CONFIRM_BATCH=3 sends the first three, CONFIRM_BATCH=10
+runs all ten, and BATCH_START=3 skips the first three of the latter. The default
+model is Luna; FACT_MODEL=terra explicitly selects codex/gpt-6.1-terra at medium.
+Each opt-in request consumes quota. CI performs no live inference.

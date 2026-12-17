@@ -258,3 +258,30 @@ test("narration falls back when there is no local voice", async ({ page }) => {
   await page.getByText("Read step").click();
   await expect(page.getByText("No matching local voice")).toBeVisible();
 });
+test("visitor can check multiple claims against a selected record", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ json: { ...(await r.json()), ask: "/ask" } });
+  });
+  await page.route("**/ask", async (r) => {
+    const req = r.request().postDataJSON();
+    expect(req.question).toBe("/verify Merged? | Released?");
+    expect(req.ids).toEqual(["pr101"]);
+    await r.fulfill({
+      json: {
+        answer: "Merged? — Supported\nReleased? — Not established",
+        ids: ["pr101"],
+        action: "none",
+      },
+    });
+  });
+  await page.goto("/preview/#lang=en");
+  await page.getByText("Ask AI").click();
+  await page.getByText("Check claims").click();
+  await page.locator("aside form button").click();
+  await expect(page.locator("aside [aria-live]")).toContainText(
+    "Not established",
+  );
+});

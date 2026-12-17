@@ -771,6 +771,21 @@ function App({ data: d }: { data: Snapshot }) {
                     <button>↗</button>
                   </form>
                   <small>/stats · /compare · /evidence #123 · /facts</small>
+                  {d.ask && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        ask(
+                          t(
+                            "/verify Merged? | Released?",
+                            "/verify 已合并？ | 已发布？",
+                          ),
+                        )
+                      }
+                    >
+                      {t("Check claims", "逐项核验")}
+                    </button>
+                  )}
                   {context(turns, scope ? [current] : filtered).map((x, i) => (
                     <p key={i}>
                       <small>{x.question}</small>

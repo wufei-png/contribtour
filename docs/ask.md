@@ -41,3 +41,19 @@ reranker. Only HTTP loopback bases are accepted. Each sends a question and up
 to 12 titles, not the entire index. A loopback proxy could use external providers;
 verify its route before enabling. Missing or invalid responses retain the prior
 ranking. Neither endpoint is configured by default.
+
+## Check multiple claims
+
+In an AI-enabled preview, choose **Check claims** or type
+`/verify Merged? | Released?` in the Ask field. Separate up to six short
+questions with a vertical bar. Optional descriptive field names use
+`/verify merged=PR #3070 merged? | deployed=Deployed in production?`.
+The application validates the exact keys, boolean values and cited IDs,
+then renders results in input order. “Not established” means the selected
+evidence is insufficient. It does not prove the opposite. IDs are shared
+across the response, not assigned per assertion. The check cannot trigger
+navigation or change a published record. Review the source before relying
+on an answer. Use /facts for zero-token lookups.
+
+See [the paired evaluation](batch-evaluation.md) for measured overhead,
+limitations and the historical failure.
