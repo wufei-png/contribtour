@@ -1,3 +1,4 @@
+import { validAudio } from "./media.ts";
 import type { Activity, Tour, Step } from "../core/index.ts";
 import { key } from "../core/index.ts";
 export function changeOrder(t: Tour, from: number, to: number) {
@@ -131,6 +132,9 @@ export function validate(t: Tour, items: Activity[]) {
       (!Number.isFinite(s.zoom) || s.zoom < 0.8 || s.zoom > 1.6)
     )
       throw Error("Invalid zoom");
+    for (const name of [s.audioEn, s.audioZh])
+      if (name !== undefined && !validAudio(name))
+        throw Error("Invalid audio filename");
     ids.add(s.id);
   }
 }
@@ -153,6 +157,8 @@ export function project(t: Tour, items: Activity[]): Tour {
         citations,
         provenance,
         branch,
+        audioEn,
+        audioZh,
         zoom,
         expectation,
         revision,
@@ -160,6 +166,8 @@ export function project(t: Tour, items: Activity[]): Tour {
         citations,
         provenance,
         branch,
+        audioEn,
+        audioZh,
         zoom,
         expectation,
         revision,
@@ -221,6 +229,7 @@ export function revision(s: Step, r: Activity) {
       s.zh,
       s.provenance,
       s.scene,
+      ...(s.audioEn || s.audioZh ? [s.audioEn, s.audioZh] : []),
       ...(s.expectation ? [s.expectation] : []),
       refs.map((url) =>
         url === r.url

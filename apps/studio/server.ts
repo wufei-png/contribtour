@@ -1,3 +1,4 @@
+import { validAudio } from "../../packages/player/media.ts";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -19,6 +20,10 @@ const ask = localAnswers({
   VERIFY_ROUTE: process.env.VERIFY_ROUTE,
 });
 const mime: Record<string, string> = {
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
   html: "text/html",
   js: "text/javascript",
   css: "text/css",
@@ -56,14 +61,38 @@ createServer(async (req, res) => {
     const preview = url.startsWith("/preview/") || url === "/data.json";
     const file = url.replace(/^\/preview\//, "/").replace(/\/$/, "/index.html");
     const bytes = await readFile(
-      file === "/data.json"
-        ? snapshot
-        : (preview ? root : "apps/studio/dist/") + file,
+      file.startsWith("/audio/") && validAudio(file.slice(7))
+        ? "content" + file
+        : file === "/data.json"
+          ? snapshot
+          : (preview ? root : "apps/studio/dist/") + file,
     );
     res.setHeader(
       "Content-Type",
       mime[file.split(".").pop()!] || "application/octet-stream",
     );
+    if (file.startsWith("/audio/")) {
+      res.setHeader("Accept-Ranges", "bytes");
+      const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+      if (range) {
+        const start = Number(range[1]),
+          end = Math.min(
+            Number(range[2] || bytes.length - 1),
+            bytes.length - 1,
+          );
+        if (start > end) {
+          res.writeHead(416);
+          res.end();
+          return;
+        }
+        res.writeHead(206, {
+          "Content-Range": "bytes " + start + "-" + end + "/" + bytes.length,
+          "Content-Length": end - start + 1,
+        });
+        res.end(bytes.subarray(start, end + 1));
+        return;
+      }
+    }
     if (file === "/data.json") {
       const data = JSON.parse(bytes.toString());
       if (url === "/data.json" && /^[a-z0-9-]+$/i.test(data.user)) {

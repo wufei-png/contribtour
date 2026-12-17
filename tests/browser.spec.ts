@@ -285,3 +285,68 @@ test("visitor can check multiple claims against a selected record", async ({
     "Not established",
   );
 });
+test("recorded narration follows seek, pause, speed and language", async ({
+  page,
+}) => {
+  const audio = Buffer.alloc(44 + 80000, 128);
+  audio.write("RIFF");
+  audio.writeUInt32LE(audio.length - 8, 4);
+  audio.write("WAVEfmt ", 8);
+  audio.writeUInt32LE(16, 16);
+  audio.writeUInt16LE(1, 20);
+  audio.writeUInt16LE(1, 22);
+  audio.writeUInt32LE(8000, 24);
+  audio.writeUInt32LE(8000, 28);
+  audio.writeUInt16LE(1, 32);
+  audio.writeUInt16LE(8, 34);
+  audio.write("data", 36);
+  audio.writeUInt32LE(80000, 40);
+  await page.route("**/audio/*.wav", (r) => {
+    const range = r
+      .request()
+      .headers()
+      .range?.match(/bytes=(\d+)-(\d*)/);
+    const start = Number(range?.[1] || 0),
+      end = Math.min(Number(range?.[2] || audio.length - 1), audio.length - 1);
+    return r.fulfill({
+      status: range ? 206 : 200,
+      headers: {
+        "Accept-Ranges": "bytes",
+        ...(range
+          ? {
+              "Content-Range":
+                "bytes " + start + "-" + end + "/" + audio.length,
+            }
+          : {}),
+      },
+      contentType: "audio/wav",
+      body: audio.subarray(start, end + 1),
+    });
+  });
+  await page.route("**/data.json", async (r) => {
+    const res = await r.fetch();
+    const d = await res.json();
+    Object.assign(d.tours[0].steps[0], {
+      audioEn: "demo.wav",
+      audioZh: "zh.wav",
+    });
+    await r.fulfill({ json: d });
+  });
+  await page.goto("/preview/#lang=en");
+  const track = page.locator("audio");
+  await page.getByLabel("Seek step").fill("3000");
+  await expect
+    .poll(() => track.evaluate((e: HTMLAudioElement) => e.currentTime))
+    .toBeCloseTo(3, 1);
+  await page.getByLabel("Speed").selectOption("1.5");
+  await page.locator(".controls .play").click();
+  await expect
+    .poll(() => track.evaluate((e: HTMLAudioElement) => e.playbackRate))
+    .toBe(1.5);
+  await page.locator(".controls .play").click();
+  await expect
+    .poll(() => track.evaluate((e: HTMLAudioElement) => e.paused))
+    .toBe(true);
+  await page.getByText("中文", { exact: true }).click();
+  await expect(track).toHaveAttribute("src", "./audio/zh.wav");
+});

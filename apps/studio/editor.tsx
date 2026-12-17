@@ -1,3 +1,4 @@
+import { AudioTrack } from "../../packages/player/audio.tsx";
 import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
 import React, { useState, useRef, useEffect, useMemo } from "react";
@@ -675,6 +676,15 @@ function Studio({ data: d }: { data: Snapshot }) {
                 />
               </div>
             )}
+            {active && (
+              <AudioTrack
+                file={zh ? active.audioZh : active.audioEn}
+                root={__PORTABLE__ ? "../audio/" : "/preview/audio/"}
+                running={running}
+                elapsed={elapsed}
+                zh={zh}
+              />
+            )}
             <p className="subtitles">
               {current ? (zh && current.zh) || current.text : ""}
             </p>
@@ -768,6 +778,21 @@ function Studio({ data: d }: { data: Snapshot }) {
                   </button>
                 )}
               </div>
+              <details>
+                <summary>{t("Audio tracks", "录音轨道")}</summary>
+                {(["audioEn", "audioZh"] as const).map((k) => (
+                  <label key={k}>
+                    {k === "audioZh" ? "中文" : "English"}{" "}
+                    <input
+                      value={active[k] || ""}
+                      placeholder="scene-1.mp3"
+                      onChange={(e) =>
+                        patch({ [k]: e.target.value || undefined })
+                      }
+                    />
+                  </label>
+                ))}
+              </details>
               <div className="texts">
                 {[false, true].map((c) => (
                   <label key={String(c)}>

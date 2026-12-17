@@ -206,3 +206,23 @@ test("release proof requires a published tag and a matching commit ancestor", ()
   );
   assert.ok(conflict({ ...claim, expectation: "checksPassed" }, item));
 });
+test("approved bilingual clips round-trip; paths and remote URLs are rejected", () => {
+  const step = {
+    id: "audio",
+    ref: item.id,
+    text: "Example",
+    seconds: 3,
+    audioEn: "first.wav",
+    audioZh: "first-zh.mp3",
+  };
+  const tour = { id: "clips", title: "Story", version: 1, steps: [step] };
+  assert.equal(project(tour, [item]).steps[0].audioZh, step.audioZh);
+  for (const audioEn of [
+    "../private.wav",
+    "https://remote.example/x.mp3",
+    "a.js",
+  ])
+    assert.throws(() =>
+      project({ ...tour, steps: [{ ...step, audioEn }] }, [item]),
+    );
+});

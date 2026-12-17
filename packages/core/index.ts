@@ -34,6 +34,8 @@ export type Step = {
   zh?: string;
   source?: string;
   branch?: string;
+  audioEn?: string;
+  audioZh?: string;
   zoom?: number;
   citations?: string[];
   provenance?: "record" | "author" | "analysis" | "unknown";

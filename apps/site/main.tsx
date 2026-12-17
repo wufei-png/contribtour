@@ -1,3 +1,4 @@
+import { AudioTrack } from "../../packages/player/audio.tsx";
 import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
 import { tool, context, type Turn } from "../../packages/core/tools.ts";
@@ -581,6 +582,16 @@ function App({ data: d }: { data: Snapshot }) {
               {clock(elapsed / 1000)} / {clock(step.seconds)}
             </small>
           </div>
+          {!changed && (
+            <AudioTrack
+              file={zh ? step.audioZh : step.audioEn}
+              root="./audio/"
+              running={running}
+              elapsed={elapsed}
+              speed={speed}
+              zh={zh}
+            />
+          )}
           <progress value={elapsed} max={step.seconds * 1000} />
           <input
             className="scrub"
