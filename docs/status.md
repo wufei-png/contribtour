@@ -63,3 +63,18 @@ force a detail refresh. A failed batch can be retried without publishing a
 partial snapshot. Additional review pagination can still require requests.
 A clean hosted runner has no persistent checkpoint by default. Keep these
 local caches out of published artifacts.
+
+## 0.1.0-alpha.2 · 2026-12-17
+
+| Decision area | Checked | Still open |
+| --- | --- | --- |
+| Q18–20, Q39–40 | Two GitHub collections revalidated 296 objects, fetching 247 and then zero primary PR detail sets. Same output version. Interruption and visibility simulated. | Ephemeral CI does not retain the local checkpoint. Identity migrations and full backup drills remain. |
+| Q21–23 | Slidev #2960 had verified merge ancestry in v53.5.1. Skills #3070 did not in v1.11.0. Unsupported structured claims block approval. | Arbitrary prose, reverts and user impact still need review. |
+| Q7–9, Q31–32 | Studio queue, duration ruler, seek, zoom, branches and return position. | Multi-track media editing and synchronized recorded narration. |
+| Q14–17 | Timeline, filtered reports and role counts using present-day status. | Historical event reconstruction, richer growth and career outputs. |
+| Q10–13, Q33–37 | Scoped question history, read-only commands, local voice fallback, mocked embedding and reranking. | No live voice quality, vector service, full autonomous tool loop or WebLLM validation. |
+| Q41 | Static container on loopback matched published input, editor and home returned 200, sensitive paths returned 404. Mock Worker with origin, version and budget limits. | Public inference remains off. No production Worker deployment. |
+| Q45–48 | TypeScript, build, 86 offline checks and 13 local Chrome scenarios. [Live evaluation](batch-evaluation.md) failed the strict criterion. | Independent 60-question evaluation, human adjudication, mobile devices and real author/visitor study. |
+
+Keep this a prerelease. The 60 synthetic preflight tests and the ten compact
+model calls do not establish the full acceptance criteria.

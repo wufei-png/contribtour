@@ -27,3 +27,17 @@ Run `node --test tests/evaluation.test.ts` for 60 deterministic synthetic cases 
 The serialized source array is limited to 4,096 UTF-8 bytes and five records. The source cap excludes instructions, the question and provider overhead. Output requests use max_tokens of 640 with an explicit effort setting or 400 otherwise. Commit details are selected for attribution questions. Inspect the original evidence for completeness.
 
 Local Studio keeps the last 16 successful or in-flight requests in process memory per provider instance. Keys include snapshot version, source ID list, question and previous question. Errors are evicted. Restart Studio after changing gateway routing or to discard cached replies. No shared response cache is added to the public Worker.
+
+## Alpha 2
+
+The visitor page retains at most three prior questions and cited IDs within the
+current scope. Commands /stats, /facts, /compare and /evidence run locally.
+The model cannot execute general commands. Check /facts before relying on
+an interpretation. See [the failed compact evaluation](batch-evaluation.md).
+
+Optional Studio retrieval settings: EMBED_URL and EMBED_MODEL for an
+OpenAI-style embeddings service, RERANK_URL and RERANK_MODEL for an index-based
+reranker. Only HTTP loopback bases are accepted. Each sends a question and up
+to 12 titles, not the entire index. A loopback proxy could use external providers;
+verify its route before enabling. Missing or invalid responses retain the prior
+ranking. Neither endpoint is configured by default.
