@@ -29,6 +29,9 @@ function Studio({ data: d }: { data: Snapshot }) {
     title: "My tour",
     steps: [],
   });
+  const [fragment, suggest] = useState<{ ref: string; text: string } | null>(
+    null,
+  );
   const [ref, choose] = useState(d.items[0]?.id);
   const [message, notify] = useState(""),
     [q, query] = useState(""),
@@ -37,6 +40,9 @@ function Studio({ data: d }: { data: Snapshot }) {
   const item = d.items.find((x) => x.id === ref);
   function edit(t: Tour) {
     set(t);
+    try {
+      localStorage.setItem("draft:" + d.user, JSON.stringify(t));
+    } catch {}
     approve(false);
     notify("");
     seek(0);
@@ -138,9 +144,9 @@ function Studio({ data: d }: { data: Snapshot }) {
                     version: d.version,
                   }),
                 });
-                notify(
-                  (await r.json()).answer || "Model disabled or unavailable",
-                );
+                const result = await r.json();
+                notify(result.answer || "Model disabled or unavailable");
+                suggest(result.answer ? { ref, text: result.answer } : null);
               } catch {
                 notify("Request failed");
               }
@@ -156,6 +162,27 @@ function Studio({ data: d }: { data: Snapshot }) {
             <button>Ask</button>
           </form>
           <p role="status">{message}</p>
+          {fragment && (
+            <button
+              onClick={() => {
+                edit({
+                  ...tour,
+                  steps: [
+                    ...tour.steps,
+                    {
+                      id: crypto.randomUUID(),
+                      text: fragment.text,
+                      ref: fragment.ref,
+                      seconds: 12,
+                    },
+                  ],
+                });
+                suggest(null);
+              }}
+            >
+              Add AI draft · review required
+            </button>
+          )}
           <h3>2 · Preview</h3>
           <p>{tour.steps[index]?.text}</p>
           {tour.steps.some(
@@ -174,6 +201,19 @@ function Studio({ data: d }: { data: Snapshot }) {
             →
           </button>
           <h3>3 · Export</h3>
+          <button
+            onClick={() => {
+              try {
+                restore(
+                  JSON.parse(localStorage.getItem("draft:" + d.user) || "null"),
+                );
+              } catch {
+                notify("No saved draft");
+              }
+            }}
+          >
+            Restore browser draft
+          </button>
           <button onClick={() => save("private-draft.json", tour)}>
             Save draft
           </button>

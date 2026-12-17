@@ -1,3 +1,4 @@
+import { rank } from "../../packages/core/rank.ts";
 import type { Snapshot } from "../../packages/core/index.ts";
 export type Provider = {
   MODEL_URL?: string;
@@ -29,23 +30,24 @@ export async function answer(
     if (!item) throw Error("invalid");
     return item;
   });
-  const tokens = input.question
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((s) => s.length > 2);
-  const score = (title: string) =>
-    tokens.filter((k) => title.toLowerCase().includes(k)).length;
-  const sources = rows
-    .sort((a, b) => score(b.title) - score(a.title))
+  const sources = rank(rows, input.question)
     .slice(0, 8)
-    .map(({ id, repo, number, state, title, issues, evidence }) => ({
+    .map(({ id, repo, number, kind, state, title, issues, evidence }) => ({
       id,
       repo,
       number,
-      title: title.slice(0, 200),
+      kind,
+      title: title.slice(0, 180),
       state,
-      issues: issues.slice(0, 2),
-      evidence: evidence.slice(0, 3),
+      issues: issues
+        .slice(0, 2)
+        .map((x) => ({
+          name: x.name,
+          title: x.title.slice(0, 120),
+          state: x.state,
+          direct: x.direct,
+        })),
+      evidence: evidence.slice(0, 4).map((x) => x.label.slice(0, 100)),
     }));
   if (!(await reserve())) throw Error("limit");
   const res = await send(

@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import { rank } from "../../packages/core/rank.ts";
+import { Network } from "./relations.tsx";
+import React, { useMemo, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   stats,
@@ -34,21 +36,26 @@ function App({ data: d }: { data: Snapshot }) {
     (!read("lang") && navigator.language.startsWith("zh"));
   const t = (en: string, cn: string) => (zh ? cn : en);
   const all = d.items;
-  const get = (id: string) => all.find((i) => i.id === id);
-  const assigned = new Set(d.tours.flatMap((x) => x.steps.map((s) => s.ref)));
-  const auto = all
-    .filter((x) => !assigned.has(x.id))
-    .map((x) => ({ id: x.id, version: 1, title: x.title, steps: facts(x) }));
-  const tours: Tour[] = [...d.tours, ...auto];
-  const primary = tours
-    .filter(
-      (tour, i) =>
-        i ===
-        tours.findIndex(
-          (x) => get(x.steps[0].ref)?.repo === get(tour.steps[0].ref)?.repo,
-        ),
-    )
-    .slice(0, 3);
+  const { get, tours, primary } = useMemo(() => {
+    const by = new Map(all.map((i) => [i.id, i]));
+    const get = (id: string) => by.get(id);
+    const assigned = new Set(d.tours.flatMap((x) => x.steps.map((s) => s.ref)));
+    const auto = all
+      .filter((i) => !assigned.has(i.id))
+      .map((x) => ({ id: x.id, version: 1, title: x.title, steps: facts(x) }));
+    const tours: Tour[] = [...d.tours, ...auto];
+    const seen = new Set<string>(),
+      primary: Tour[] = [];
+    for (const tour of tours) {
+      const repo = get(tour.steps[0].ref)?.repo;
+      if (repo && !seen.has(repo)) {
+        primary.push(tour);
+        seen.add(repo);
+      }
+      if (primary.length === 3) break;
+    }
+    return { get, tours, primary };
+  }, [d]);
   const overview: Tour = {
     id: "overview",
     version: 1,
@@ -75,18 +82,55 @@ function App({ data: d }: { data: Snapshot }) {
     item &&
     step.fingerprint !== basis(item)
   );
-  const view = Object.hasOwn(engines, read("view")) ? read("view") : "map";
+  const view =
+    Object.hasOwn(engines, read("view")) ||
+    read("view") === "path" ||
+    (d.network && read("view") === "people")
+      ? read("view")
+      : "map";
+  useEffect(() => {
+    const active = document.querySelector<HTMLElement>(
+      '.path [aria-current="true"]',
+    );
+    if (active?.parentElement)
+      active.parentElement.scrollTop = active.offsetTop - 80;
+  }, [step?.id, view]);
   const current = get(read("item")) || item!;
+  const saved = useRef<URLSearchParams | null>(null);
+  function remember() {
+    if (!saved.current) saved.current = new URLSearchParams(url);
+  }
+  function resume() {
+    abort.current?.abort();
+    respond("");
+    cite([]);
+    play(false);
+    setPanel("");
+    if (saved.current) {
+      const p = saved.current;
+      saved.current = null;
+      history.pushState(null, "", "#" + p.toString());
+      setUrl(p);
+    } else change({ item: "" });
+  }
   const repo = read("repo"),
     q = read("q"),
     kind = read("kind"),
     actor = d.network ? read("actor") : "";
-  const filtered = all.filter(
-    (x) =>
-      (!repo || x.repo === repo) &&
-      (!actor || x.actors.some((a) => a.name === actor)) &&
-      (!kind || x.kind === kind || x.state === kind) &&
-      matches(x, q),
+  const filtered = useMemo(
+    () =>
+      all.filter(
+        (x) =>
+          (!repo || x.repo === repo) &&
+          (!actor || x.actors.some((a) => a.name === actor)) &&
+          (!kind || x.kind === kind || x.state === kind) &&
+          (!read("fix") ||
+            (x.kind === "pr" &&
+              x.state === "MERGED" &&
+              x.issues.some((s) => s.direct && s.other))) &&
+          matches(x, q),
+      ),
+    [all, q, repo, actor, kind, url],
   );
   const groups = new Map<string, Activity[]>();
   for (const r of filtered) {
@@ -94,10 +138,20 @@ function App({ data: d }: { data: Snapshot }) {
     groups.get(r.repo)!.push(r);
   }
   const totals = stats(filtered);
+  const reviews = filtered.filter((i) => i.kind === "review");
+  const reviewPRs = new Set(reviews.map(key));
+  const externalReviews = new Set(
+    reviews
+      .filter((i) =>
+        i.actors.some((a) => a.role === "AUTHOR" && a.name !== d.user),
+      )
+      .map(key),
+  );
   const labels = zh
     ? ["仓库", "PR", "已合并", "Issue", "评审", "关闭他人问题"]
     : ["Repos", "PRs", "Merged", "Issues", "Reviews", "Community fixes"];
   function change(obj: Record<string, string>, replace = false) {
+    abort.current?.abort();
     const p = new URLSearchParams(url);
     for (const [k, v] of Object.entries(obj)) v ? p.set(k, v) : p.delete(k);
     history[replace ? "replaceState" : "pushState"](
@@ -107,8 +161,9 @@ function App({ data: d }: { data: Snapshot }) {
     );
     setUrl(p);
   }
-  const clear = { item: "", actor: "", repo: "", q: "", kind: "" };
+  const clear = { fix: "", item: "", actor: "", repo: "", q: "", kind: "" };
   function jump(tour: Tour, i = 0, start = false) {
+    saved.current = null;
     abort.current?.abort();
     respond("");
     setPanel("");
@@ -117,6 +172,7 @@ function App({ data: d }: { data: Snapshot }) {
     change(
       {
         ...clear,
+        ...(start && i === 0 ? { view: "path" } : {}),
         tour: tour.id,
         version: String(tour.version),
         step: tour.steps[i].id,
@@ -125,6 +181,7 @@ function App({ data: d }: { data: Snapshot }) {
     );
   }
   function inspect(id: string) {
+    remember();
     play(false);
     setPanel("proof");
     change({ item: id });
@@ -141,7 +198,12 @@ function App({ data: d }: { data: Snapshot }) {
     cite([]);
     respond("");
     play(false);
-    setPanel(panel === name ? "" : name);
+    if (panel === name) {
+      resume();
+      return;
+    }
+    remember();
+    setPanel(name);
   }
   useEffect(() => {
     document.body.dataset.user = d.user;
@@ -149,6 +211,8 @@ function App({ data: d }: { data: Snapshot }) {
   }, [zh]);
   useEffect(() => {
     function back() {
+      saved.current = null;
+      abort.current?.abort();
       play(false);
       seek(0);
       setPanel("");
@@ -186,7 +250,7 @@ function App({ data: d }: { data: Snapshot }) {
     target.replaceChildren();
     const spin = document.querySelector<HTMLButtonElement>("#spin")!;
     spin.hidden = true;
-    if (!groups.size) return;
+    if (!groups.size || view === "path" || view === "people") return;
     const focus = repo || (groups.size === 1 ? filtered[0].repo : "");
     const entries = [...groups].sort(
       (a, b) =>
@@ -273,6 +337,7 @@ function App({ data: d }: { data: Snapshot }) {
     const rows = scope ? [current] : filtered;
     const local = rows.filter((i) => matches(i, question));
     if (!d.ask) {
+      cite(local.slice(0, 5).map((x) => x.id));
       respond(
         local
           .map((x) => key(x) + " " + x.title)
@@ -292,7 +357,7 @@ function App({ data: d }: { data: Snapshot }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question,
-          ids: rows.slice(0, 80).map((x) => x.id),
+          ids: [...new Set(rank(rows, question).map((x) => x.id))].slice(0, 80),
           version: d.version,
         }),
         signal: AbortSignal.any([
@@ -301,7 +366,12 @@ function App({ data: d }: { data: Snapshot }) {
         ]),
       });
       const result = await res.json();
-      if (!res.ok) throw Error();
+      if (
+        !res.ok ||
+        !Array.isArray(result.ids) ||
+        !result.ids.every((id: string) => rows.some((r) => r.id === id))
+      )
+        throw Error();
       if (controller.signal.aborted) return;
       respond(
         result.answer +
@@ -410,7 +480,7 @@ function App({ data: d }: { data: Snapshot }) {
             <small>{Math.floor(elapsed / 1000)}s</small>
           </div>
           <progress value={elapsed} max={step.seconds * 1000} />
-          <p className="caption">
+          <p key={step.id} className="caption">
             {changed
               ? t(
                   "Historical text · evidence changed. Review before continuing.",
@@ -429,6 +499,18 @@ function App({ data: d }: { data: Snapshot }) {
               {t("Source", "依据")} ↗
             </a>
           )}
+          <div className="steps">
+            {doc.steps.map((s, i) => (
+              <button
+                key={s.id}
+                aria-label={t("Step ", "步骤 ") + (i + 1)}
+                aria-pressed={i === idx}
+                onClick={() => jump(doc, i)}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
           <div className="controls">
             <button disabled={!idx} onClick={() => jump(doc, idx - 1)}>
               ←
@@ -471,14 +553,7 @@ function App({ data: d }: { data: Snapshot }) {
           </div>
           {panel && (
             <aside>
-              <button
-                onClick={() => {
-                  abort.current?.abort();
-                  setPanel("");
-                  respond("");
-                  change(clear);
-                }}
-              >
+              <button onClick={resume}>
                 ↶ {t("Back to tour", "返回讲解")}
               </button>
               {panel === "ask" && (
@@ -527,14 +602,22 @@ function App({ data: d }: { data: Snapshot }) {
               {panel === "compare" && (
                 <>
                   <p>{reply}</p>
-                  {[
-                    current,
-                    ...all
-                      .filter(
-                        (x) => x.id !== current.id && x.topic === current.topic,
-                      )
-                      .slice(0, 4),
-                  ].map((x) => (
+                  <small>
+                    {t("Rule-based topic · ", "规则主题 · ")}
+                    {current.topic}
+                  </small>
+                  {(refs.length
+                    ? refs.map((id) => get(id)!)
+                    : [
+                        current,
+                        ...filtered
+                          .filter(
+                            (x) =>
+                              x.id !== current.id && x.topic === current.topic,
+                          )
+                          .slice(0, 4),
+                      ]
+                  ).map((x) => (
                     <button key={x.id} onClick={() => inspect(x.id)}>
                       {key(x)} · {x.state} · {x.title}
                     </button>
@@ -544,6 +627,9 @@ function App({ data: d }: { data: Snapshot }) {
               <h3>{key(current)}</h3>
               {badge(current)}
               <p>{current.title}</p>
+              <small>
+                {current.date} · {current.topic}
+              </small>
               {current.url && (
                 <a target="_blank" rel="noreferrer" href={current.url}>
                   GitHub ↗
@@ -597,7 +683,13 @@ function App({ data: d }: { data: Snapshot }) {
         <div className="canvas">
           <div className="row">
             <div>
-              {["map", "space", "sun"].map((v, i) => (
+              {[
+                "map",
+                "space",
+                "sun",
+                "path",
+                ...(d.network ? ["people"] : []),
+              ].map((v, i) => (
                 <button
                   aria-pressed={view === v}
                   key={v}
@@ -606,8 +698,8 @@ function App({ data: d }: { data: Snapshot }) {
                 >
                   {
                     (zh
-                      ? ["关系图", "3D 星图", "旭日图"]
-                      : ["Network", "3D", "Sunburst"])[i]
+                      ? ["关系图", "3D 星图", "旭日图", "路径", "协作"]
+                      : ["Network", "3D", "Sunburst", "Path", "People"])[i]
                   }
                 </button>
               ))}
@@ -619,8 +711,51 @@ function App({ data: d }: { data: Snapshot }) {
           </div>
           <div id="scene">
             <div ref={mount} id="stage" />
+            {view === "path" && (
+              <div className="path">
+                {doc.steps.map((s, i) => {
+                  const x = get(s.ref)!;
+                  const label =
+                    s.source === x.url
+                      ? t("Original record", "原始记录")
+                      : [
+                          ...x.issues.map((e) => ({
+                            label: e.name,
+                            url: e.url,
+                          })),
+                          ...x.evidence,
+                        ].find((e) => s.source && e.url === s.source)?.label;
+                  return (
+                    <button
+                      key={s.id}
+                      aria-current={idx === i}
+                      onClick={() => jump(doc, i)}
+                    >
+                      <b>{i + 1}</b>
+                      <span>
+                        <small>
+                          {key(x)} · {label || x.state}
+                        </small>
+                        {s.fingerprint && s.fingerprint !== basis(x)
+                          ? t("Evidence changed", "证据有变化")
+                          : (zh && s.zh) || s.text}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {view === "people" && (
+              <Network
+                rows={filtered}
+                user={d.user}
+                pick={inspect}
+                focus={(actor) => change({ actor })}
+                zh={zh}
+              />
+            )}
             <div id="tip" hidden />
-            {(error || !filtered.length) && (
+            {(error || (!filtered.length && view !== "people")) && (
               <p>
                 {error
                   ? t(
@@ -632,10 +767,17 @@ function App({ data: d }: { data: Snapshot }) {
             )}
           </div>
           <small>
-            {t(
-              "Select a node · Up to 80 activities / 24 repos",
-              "点选节点 · 最多显示 80 条活动 / 24 个仓库",
-            )}
+            {view === "path"
+              ? t("Select a step to jump", "选择步骤跳转")
+              : view === "people"
+                ? t(
+                    "Shared activity · 6 accounts / 8 records",
+                    "公开共同活动 · 最多 6 个账号和 8 条记录",
+                  )
+                : t(
+                    "Select a node · Up to 80 activities / 24 repos",
+                    "点选节点 · 最多显示 80 条活动 / 24 个仓库",
+                  )}
           </small>
         </div>
       </section>
@@ -655,6 +797,30 @@ function App({ data: d }: { data: Snapshot }) {
         ))}
       </div>
       <div className="filters">
+        {reviews.length > 0 && (
+          <small>
+            {t(
+              "Review events on " +
+                reviewPRs.size +
+                " PRs · " +
+                externalReviews.size +
+                " with other identified authors",
+              "评审事件涉及 " +
+                reviewPRs.size +
+                " 个 PR · 其中 " +
+                externalReviews.size +
+                " 个能确认由他人发起",
+            )}
+          </small>
+        )}
+        {(totals[5] > 0 || read("fix")) && (
+          <button
+            aria-pressed={!!read("fix")}
+            onClick={() => change({ fix: read("fix") ? "" : "1" })}
+          >
+            ◆ {t("Community fixes", "社区问题修复")} · {totals[5]}
+          </button>
+        )}
         {[...new Set(all.map((i) => i.topic))].map((topic) => (
           <button key={topic} onClick={() => change({ q: topic || "" })}>
             {topic}
@@ -707,6 +873,29 @@ function App({ data: d }: { data: Snapshot }) {
           {d.partial.join(" · ")}
         </details>
       )}
+      <details>
+        <summary>
+          {t(
+            "Volume by repository · current filters",
+            "按仓库查看贡献数 · 当前筛选",
+          )}
+        </summary>
+        {[...groups]
+          .sort((a, b) => b[1].length - a[1].length)
+          .map(([name, rows]) => (
+            <button
+              className="entry"
+              key={name}
+              onClick={() => change({ repo: name })}
+            >
+              <span>{name}</span>
+              <progress max={filtered.length} value={rows.length} />
+              <b>
+                {rows.length} / {filtered.length}
+              </b>
+            </button>
+          ))}
+      </details>
       <div className="list">
         {filtered.slice(0, limit).map((x) => (
           <button

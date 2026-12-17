@@ -1,8 +1,10 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { answer } from "../ask/service.ts";
-const host = "127.0.0.1:4218";
+const port = Number(process.env.STUDIO_PORT || 4218);
+const host = "127.0.0.1:" + port;
 const root = "apps/site/dist/";
+const snapshot = process.env.ATLAS_SNAPSHOT || root + "data.json";
 const mime: Record<string, string> = {
   html: "text/html",
   js: "text/javascript",
@@ -23,7 +25,7 @@ createServer(async (req, res) => {
       let body = "";
       for await (const c of req) body += c;
       const result = await answer(
-        JSON.parse(await readFile(root + "data.json", "utf8")),
+        JSON.parse(await readFile(snapshot, "utf8")),
         JSON.parse(body),
         {
           MODEL_URL: process.env.MODEL_URL,
@@ -44,7 +46,11 @@ createServer(async (req, res) => {
       throw Error();
     const preview = url.startsWith("/preview/") || url === "/data.json";
     const file = url.replace(/^\/preview\//, "/").replace(/\/$/, "/index.html");
-    const bytes = await readFile((preview ? root : "apps/studio/dist/") + file);
+    const bytes = await readFile(
+      file === "/data.json"
+        ? snapshot
+        : (preview ? root : "apps/studio/dist/") + file,
+    );
     res.setHeader(
       "Content-Type",
       mime[file.split(".").pop()!] || "application/octet-stream",
@@ -54,4 +60,4 @@ createServer(async (req, res) => {
     res.writeHead(404);
     res.end("{}");
   }
-}).listen(4218, "127.0.0.1", () => console.log("Studio http://" + host));
+}).listen(port, "127.0.0.1", () => console.log("Studio http://" + host));
