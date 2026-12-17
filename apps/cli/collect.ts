@@ -1,3 +1,4 @@
+import { reconcile } from "./index-store.ts";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -74,27 +75,19 @@ if (
 data.tours.sort((a, b) => b.version - a.version);
 const version = createHash("sha256").update(JSON.stringify(data)).digest("hex");
 mkdirSync(".atlas", { recursive: true });
-const db = new DatabaseSync(".atlas/index.sqlite");
-db.exec(
-  "BEGIN; DROP TABLE IF EXISTS activity;CREATE TABLE activity(id TEXT PRIMARY KEY, body TEXT);DROP TABLE IF EXISTS search;",
+const db = new DatabaseSync(
+  ".atlas/" +
+    (sample ? "fixture" : "github-" + result.user.toLowerCase()) +
+    ".sqlite",
 );
-const fts = db
-  .prepare("select sqlite_compileoption_used('ENABLE_FTS5') as enabled")
-  .get()?.enabled;
-if (fts)
-  db.exec("CREATE VIRTUAL TABLE search USING fts5(id UNINDEXED,title,repo)");
-for (const x of items) {
-  db.prepare("INSERT INTO activity VALUES(?,?)").run(x.id, JSON.stringify(x));
-  if (fts)
-    db.prepare("INSERT INTO search VALUES(?,?,?)").run(x.id, x.title, x.repo);
+const at = new Date().toISOString();
+try {
+  console.log("Index changes", reconcile(db, items, version, at));
+} finally {
+  db.close();
 }
-db.exec("COMMIT");
-db.close();
 const dest = process.env.ATLAS_OUTPUT || "apps/site/public/data.json";
-writeFileSync(
-  dest + ".tmp",
-  JSON.stringify({ ...data, version, at: new Date().toISOString() }),
-);
+writeFileSync(dest + ".tmp", JSON.stringify({ ...data, version, at }));
 renameSync(dest + ".tmp", dest);
 console.log(
   "Snapshot",

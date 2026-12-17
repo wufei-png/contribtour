@@ -1,0 +1,87 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { reconcile } from "../apps/cli/index-store.ts";
+import { demo } from "../apps/cli/demo.ts";
+import { answer } from "../apps/ask/service.ts";
+const item = demo().items[0];
+test("repeatable local sync, changed state, rollback and withdrawal", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    assert.equal(reconcile(db, [item], "one", "a").added, 1);
+    assert.deepEqual(reconcile(db, [item], "one", "b"), {
+      added: 0,
+      updated: 0,
+      removed: 0,
+    });
+    const next = { ...item, state: "OPEN", title: "Revised" };
+    assert.equal(reconcile(db, [next], "two", "c").updated, 1);
+    assert.throws(() => reconcile(db, [item, item], "bad", "d"));
+    assert.equal(
+      db.prepare("select version from watermark").get()?.version,
+      "two",
+    );
+    assert.equal(
+      db.prepare("select newState from events order by seq desc").get()
+        ?.newState,
+      "OPEN",
+    );
+    assert.equal(reconcile(db, [], "three", "e").removed, 1);
+    assert.equal(db.prepare("select count(*) as n from events").get()?.n, 0);
+    if (
+      db.prepare("select sqlite_compileoption_used('ENABLE_FTS5') as ok").get()
+        ?.ok
+    )
+      assert.equal(db.prepare("select count(*) as n from search").get()?.n, 0);
+  } finally {
+    db.close();
+  }
+});
+test("check model and effort on the wire, refuse route drift", async () => {
+  const data = {
+    ...demo(),
+    demo: true,
+    at: "now",
+    version: "abc",
+    network: true,
+    ask: "",
+  };
+  const cfg = {
+    MODEL_URL: "http://127.0.0.1:3425/v1",
+    MODEL: "codex/gpt-6-luna",
+    MODEL_EFFORT: "medium",
+    VERIFY_ROUTE: "1",
+  };
+  for (const route of ["codex/gpt-6-luna", "another", ""]) {
+    const work = answer(
+      data,
+      { ids: [item.id], question: "test", version: "abc" },
+      cfg,
+      async () => true,
+      async (_, init) => {
+        const body = JSON.parse(String(init?.body));
+        assert.equal(body.reasoning_effort, "medium");
+        assert.equal(body.model, cfg.MODEL);
+        return Response.json(
+          {
+            model: route,
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    answer: "Test",
+                    ids: [item.id],
+                    action: "none",
+                  }),
+                },
+              },
+            ],
+          },
+          { headers: { "x-magpie-model": route } },
+        );
+      },
+    );
+    if (route === cfg.MODEL) assert.equal((await work).answer, "Test");
+    else await assert.rejects(work, /route mismatch/);
+  }
+});
