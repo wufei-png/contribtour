@@ -61,3 +61,22 @@ Studio clears the old suggestion and offers no draft action for this result.
 No retry or model substitution occurs. Route, version and permission errors
 remain errors. The [paired evaluation](paired.md) scores raw verdicts before
 these safeguards. Keep [earlier binary results](batch-evaluation.md) separate.
+
+## Self-hosted Node gateway
+
+Set SITE to the HTTPS portfolio base URL including its trailing slash, MODEL_URL
+to an HTTPS API base, MODEL to a model ID and DAILY_LIMIT to a positive daily
+call count. Supply MODEL_KEY through server environment only. Run
+`npm run ask:serve` behind your HTTPS reverse proxy. The listener binds to
+127.0.0.1 on ASK_PORT (4288 by default) and serves only /ask. Configure the
+public URL separately in the portfolio. No listener is started by a static build.
+
+The site snapshot is fetched for each request. SQLite stores daily reservations
+in .atlas/quota.sqlite. A proxy shares the 10-call peer quota across its users.
+Forwarded visitor headers are ignored. Use an authenticated proxy and provider
+spend controls before exposing this service. Origin checks alone are insufficient.
+
+Set MODEL_PROTOCOL to chat (default) or responses explicitly. Responses sends
+store=false and accepts completed message text only. Check gateway retention
+independently. Studio Magpie presets explicitly use chat. No automatic retry
+or protocol substitution. An agent request uses up to two reservations.

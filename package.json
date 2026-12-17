@@ -17,6 +17,7 @@
     "collect": "node apps/cli/collect.ts",
     "build": "npm run collect && vite build apps/site --base ./ && node apps/cli/studio-build.ts",
     "dev": "vite apps/site",
+    "ask:serve": "node apps/ask/node.ts",
     "studio": "node apps/studio/server.ts",
     "preview": "vite preview apps/site",
     "studio:magpie": "node apps/studio/magpie.ts",

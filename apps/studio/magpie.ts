@@ -30,6 +30,7 @@ if (
 delete process.env.MODEL_KEY;
 Object.assign(process.env, {
   MODEL_URL: url,
+  MODEL_PROTOCOL: "chat",
   MODEL: model,
   MODEL_EFFORT: "medium",
   VERIFY_ROUTE: "1",

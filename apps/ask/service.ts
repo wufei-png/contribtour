@@ -12,6 +12,7 @@ import { rank } from "../../packages/core/rank.ts";
 import type { Activity, Snapshot } from "../../packages/core/index.ts";
 export type Provider = Retrieval & {
   MODEL_URL?: string;
+  MODEL_PROTOCOL?: string;
   MODEL?: string;
   MODEL_KEY?: string;
   MODEL_EFFORT?: string;
@@ -269,9 +270,16 @@ async function complete(
   messages: { role: string; content: string }[],
 ) {
   signal.throwIfAborted();
+  if (
+    provider.MODEL_PROTOCOL &&
+    !["chat", "responses"].includes(provider.MODEL_PROTOCOL)
+  )
+    throw Error("Unsupported model protocol");
+  const responses = provider.MODEL_PROTOCOL === "responses";
   if (!(await reserve())) throw Error("limit");
   const res = await send(
-    provider.MODEL_URL!.replace(/\/$/, "") + "/chat/completions",
+    provider.MODEL_URL!.replace(/\/$/, "") +
+      (responses ? "/responses" : "/chat/completions"),
     {
       method: "POST",
       redirect: "error",
@@ -283,19 +291,33 @@ async function complete(
           ? { authorization: "Bearer " + provider.MODEL_KEY }
           : {}),
       },
-      body: JSON.stringify({
-        model: provider.MODEL,
-        max_tokens: provider.MODEL_EFFORT ? 640 : 400,
-        ...(provider.MODEL_EFFORT
-          ? { reasoning_effort: provider.MODEL_EFFORT }
-          : {}),
-        messages,
-      }),
+      body: JSON.stringify(
+        responses
+          ? {
+              model: provider.MODEL,
+              store: false,
+              input: messages,
+              max_output_tokens: provider.MODEL_EFFORT ? 640 : 400,
+              ...(provider.MODEL_EFFORT
+                ? { reasoning: { effort: provider.MODEL_EFFORT } }
+                : {}),
+            }
+          : {
+              model: provider.MODEL,
+              max_tokens: provider.MODEL_EFFORT ? 640 : 400,
+              ...(provider.MODEL_EFFORT
+                ? { reasoning_effort: provider.MODEL_EFFORT }
+                : {}),
+              messages,
+            },
+      ),
     },
   );
   if (!res.ok) throw Error("unavailable");
   const body = (await res.json()) as {
     model?: string;
+    status?: string;
+    output?: { type: string; content?: { type: string; text?: string }[] }[];
     choices: { message: { content: string } }[];
   };
   const route = res.headers.get("x-magpie-model");
@@ -308,6 +330,19 @@ async function complete(
         )))
   )
     throw Error("route mismatch");
+  if (responses) {
+    if (body.status !== "completed" || !Array.isArray(body.output))
+      throw Error("Incomplete model output");
+    const parts = body.output
+      .filter((x) => x.type === "message")
+      .flatMap((x) => x.content || []);
+    if (
+      !parts.length ||
+      parts.some((p) => p.type !== "output_text" || typeof p.text !== "string")
+    )
+      throw Error("Invalid model output");
+    return parts.map((p) => p.text).join("");
+  }
   return body.choices[0].message.content;
 }
 

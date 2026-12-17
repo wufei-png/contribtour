@@ -16,6 +16,7 @@ const ask = localAnswers({
   RERANK_URL: process.env.RERANK_URL,
   RERANK_MODEL: process.env.RERANK_MODEL,
   MODEL_URL: process.env.MODEL_URL,
+  MODEL_PROTOCOL: process.env.MODEL_PROTOCOL,
   MODEL: process.env.MODEL,
   MODEL_KEY: process.env.MODEL_KEY,
   MODEL_EFFORT: process.env.MODEL_EFFORT,
