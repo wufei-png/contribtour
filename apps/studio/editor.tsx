@@ -1,3 +1,4 @@
+import { PatchPanel } from "./patch-panel.tsx";
 import { BatchVoice } from "./batch-voice.tsx";
 import { CameraEditor } from "./camera.tsx";
 import { engineeringCase, refreshCase } from "../../packages/player/case.ts";
@@ -231,6 +232,12 @@ function Studio({ data: d }: { data: Snapshot }) {
   }
   function patch(fields: Partial<Step>) {
     if (
+      active.provenance === "record" &&
+      (("text" in fields && fields.text !== active.text) ||
+        ("zh" in fields && fields.zh !== active.zh))
+    )
+      fields.provenance = "author";
+    if (
       active.anchors &&
       (fields.text !== undefined || fields.zh !== undefined)
     )
@@ -397,7 +404,7 @@ function Studio({ data: d }: { data: Snapshot }) {
     }
   }, [tour, d.items]);
   const conflicts = tour.steps.filter((s) => conflict(s, lookup(s.ref)!));
-  const stale = tour.steps.some((s) => outdated(s, lookup(s.ref)!));
+  const stale = !invalid && tour.steps.some((s) => outdated(s, lookup(s.ref)!));
   const queue = useMemo(
     () =>
       d.tours
@@ -1227,6 +1234,30 @@ function Studio({ data: d }: { data: Snapshot }) {
                   patch={patch}
                 />
               )}
+              {!__PORTABLE__ &&
+                !d.demo &&
+                target.kind === "pr" &&
+                active.source &&
+                target.evidence.some(
+                  (e) => e.type === "change" && e.url === active.source,
+                ) && (
+                  <PatchPanel
+                    key={active.id + active.source}
+                    id={target.id}
+                    source={active.source}
+                    version={d.version}
+                    zh={zh}
+                    insert={(excerpt) =>
+                      patch({
+                        excerpt,
+                        timedText: active.timedText?.map((c) => ({
+                          ...c,
+                          line: 0,
+                        })),
+                      })
+                    }
+                  />
+                )}
               <CameraEditor
                 tour={tour}
                 index={index}

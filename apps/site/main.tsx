@@ -99,36 +99,46 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     (!read("lang") && navigator.language.startsWith("zh"));
   const t = (en: string, cn: string) => (zh ? cn : en);
   const all = d.items;
-  const { get, tours, primary } = useMemo(() => {
+  const { get, tours, primary, cases } = useMemo(() => {
     const by = new Map(all.map((i) => [i.id, i]));
     const get = (id: string) => by.get(id);
     const assigned = new Set(d.tours.flatMap((x) => x.steps.map((s) => s.ref)));
+    const cases = new Map<string, Tour>();
+    for (const tour of d.tours)
+      for (const s of tour.steps) if (!cases.has(s.ref)) cases.set(s.ref, tour);
+    function generated(x: Activity, version: number): Tour {
+      let steps: Tour["steps"] | undefined;
+      return {
+        id: x.id,
+        version,
+        title: x.title,
+        get steps() {
+          return (steps ??= version === 2 ? engineeringCase(x) : facts(x));
+        },
+      };
+    }
     const auto = all
       .filter((i) => !assigned.has(i.id))
-      .map((x) => ({
-        id: x.id,
-        version: x.url ? 2 : 1,
-        title: x.title,
-        steps: engineeringCase(x),
-      }));
+      .map((x) => generated(x, x.url ? 2 : 1));
+    for (const t of auto) cases.set(t.id, t);
     const tours: Tour[] = [
       ...d.tours,
       ...auto,
       ...auto
-        .filter((t) => get(t.id)?.url)
-        .map((t) => ({ ...t, version: 1, steps: facts(get(t.id)!) })),
+        .filter((t) => t.version === 2)
+        .map((t) => generated(get(t.id)!, 1)),
     ];
     const seen = new Set<string>(),
       primary: Tour[] = [];
     for (const tour of tours) {
-      const repo = get(tour.steps[0].ref)?.repo;
+      const repo = (get(tour.id) || get(tour.steps[0].ref))?.repo;
       if (repo && !seen.has(repo)) {
         primary.push(tour);
         seen.add(repo);
       }
       if (primary.length === 3) break;
     }
-    return { get, tours, primary };
+    return { get, tours, primary, cases };
   }, [d]);
   const overview: Tour = {
     id: "overview",
@@ -494,6 +504,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   async function submit(research?: string[], agent = false) {
+    pin([]);
     abort.current?.abort();
     cite([]);
     const controller = new AbortController();
@@ -1036,6 +1047,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                           cite([]);
                           respond("");
                           follow([]);
+                          pin([]);
                           useDevice(!device);
                         }}
                       />
@@ -1059,6 +1071,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                         cite([]);
                         respond("");
                         follow([]);
+                        pin([]);
                         lock(!scope);
                       }}
                     />
@@ -1295,13 +1308,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 </p>
               ))}
               <button
-                onClick={() =>
+                onClick={() => {
+                  const tour = cases.get(current.id)!;
                   jump(
-                    tours.find((x) =>
-                      x.steps.some((s) => s.ref === current.id),
-                    )!,
-                  )
-                }
+                    tour,
+                    tour.steps.findIndex((s) => s.ref === current.id),
+                  );
+                }}
               >
                 {t("Open case", "进入案例")}
               </button>
@@ -1603,9 +1616,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             key={x.id}
             className="entry"
             onClick={() => {
-              const tour = tours.find((y) =>
-                y.steps.some((s) => s.ref === x.id),
-              )!;
+              const tour = cases.get(x.id)!;
               jump(
                 tour,
                 tour.steps.findIndex((s) => s.ref === x.id),

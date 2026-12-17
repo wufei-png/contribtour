@@ -357,7 +357,11 @@ export function conflict(s: Step, r: Activity) {
       );
     case "checksPassed":
       return !r.evidence.some(
-        (e) => e.url === s.source && e.check === "SUCCESS" && e.sha,
+        (e) =>
+          e.url === s.source &&
+          e.check === "SUCCESS" &&
+          e.sha &&
+          (!r.head || e.sha === r.head),
       );
     case "releaseAncestor":
       return !r.evidence.some(

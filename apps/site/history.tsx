@@ -27,6 +27,7 @@ export function History({
   at: string;
 }) {
   const t = (a: string, b: string) => (zh ? b : a);
+  const [expanded, expand] = useState(false);
   const [playing, play] = useState(false);
   const dates = [
     ...new Set(all.filter((x) => x.date.startsWith(year)).map((x) => x.date)),
@@ -85,6 +86,7 @@ export function History({
     <details
       className="history"
       onToggle={(e) => {
+        expand(e.currentTarget.open);
         if (!e.currentTarget.open) play(false);
       }}
     >
@@ -138,33 +140,36 @@ export function History({
         </button>
       </div>
       <Growth user={user} demo={demo} rows={rows} zh={zh} at={at} />
-      <Practice network={network} user={user} rows={rows} zh={zh} at={at} />
-      {Array.from(topics, ([tag, items]) => {
-        const [repos, prs, merged, issues, reviews, closed] = stats(items);
-        return (
-          <details key={tag}>
-            <summary>
-              {tag} · {repos} {t("repos", "仓库")} · {merged}/{prs}{" "}
-              {t("merged PRs", "已合并 PR")} · {issues} Issue · {reviews}{" "}
-              {t("reviews", "评审")} · <ShieldCheck /> {closed}{" "}
-              {t("community fixes", "社区问题修复")}
-            </summary>
-            {items.map((x) => (
-              <p key={x.id}>
-                {x.date} · {x.kind} ·{" "}
-                {x.url ? (
-                  <a href={x.url} target="_blank" rel="noreferrer">
-                    {key(x)}
-                  </a>
-                ) : (
-                  key(x)
-                )}{" "}
-                · {x.title}
-              </p>
-            ))}
-          </details>
-        );
-      })}
+      {expanded && (
+        <Practice network={network} user={user} rows={rows} zh={zh} at={at} />
+      )}
+      {expanded &&
+        Array.from(topics, ([tag, items]) => {
+          const [repos, prs, merged, issues, reviews, closed] = stats(items);
+          return (
+            <details key={tag}>
+              <summary>
+                {tag} · {repos} {t("repos", "仓库")} · {merged}/{prs}{" "}
+                {t("merged PRs", "已合并 PR")} · {issues} Issue · {reviews}{" "}
+                {t("reviews", "评审")} · <ShieldCheck /> {closed}{" "}
+                {t("community fixes", "社区问题修复")}
+              </summary>
+              {items.map((x) => (
+                <p key={x.id}>
+                  {x.date} · {x.kind} ·{" "}
+                  {x.url ? (
+                    <a href={x.url} target="_blank" rel="noreferrer">
+                      {key(x)}
+                    </a>
+                  ) : (
+                    key(x)
+                  )}{" "}
+                  · {x.title}
+                </p>
+              ))}
+            </details>
+          );
+        })}
     </details>
   );
 }

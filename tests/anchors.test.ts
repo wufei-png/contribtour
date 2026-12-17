@@ -54,4 +54,5 @@ test("sentence indices survive export and reject relabelled or withdrawn evidenc
   assert.ok(conflict(s, failed));
   assert.ok(outdated({ ...s, revision: revision(s, row) }, failed));
   assert.ok(!conflict(s, row));
+  assert.ok(conflict(s, { ...row, head: "newer" }));
 });

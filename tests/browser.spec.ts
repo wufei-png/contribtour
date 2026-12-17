@@ -743,3 +743,195 @@ test("a finished case holds its final evidence and replays from the first step",
     "problem",
   );
 });
+
+test("author edits a generated case, anchors a sentence, splits a shot and exports keyframes", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const d = await (await route.fetch()).json();
+    d.items[0].url = "https://github.com/relay/river/pull/101";
+    d.items[0].issues = [];
+    d.items[0].evidence = [
+      {
+        type: "commit",
+        label: "Commit abc",
+        authors: ["peer"],
+        url: "https://github.com/relay/river/commit/abc",
+      },
+    ];
+    await route.fulfill({ json: d });
+  });
+  await page.goto("/");
+  await page.getByText(/Add case/).click();
+  await page.locator(".texts textarea").first().fill("I revised this.");
+  await page.getByText(/Refresh generated steps/).click();
+  await expect(page.locator(".texts textarea").first()).toHaveValue(
+    "I revised this.",
+  );
+  await page.locator(".claims summary").click();
+  await page.getByLabel("Sentence source 1").selectOption({ index: 1 });
+  await page.getByText(/Camera keyframes/).click();
+  await page.getByText(/Keyframe at/).click();
+  await page.getByLabel(/Pan ·/).fill("9");
+  await page.getByLabel("Timeline position").fill("3000");
+  await page.getByText("Split silent shot").click();
+  await expect(page.locator(".clips button")).toHaveCount(4);
+  await page.getByRole("checkbox", { name: /I checked/ }).check();
+  const download = page.waitForEvent("download");
+  await page.getByText("Export approved tours").click();
+  const file = await (await download).path();
+  const data = JSON.parse((await import("node:fs")).readFileSync(file, "utf8"));
+  expect(data[0].steps[0].cameraKeys[0].x).toBe(9);
+  expect(
+    data[0].steps[0].anchors.find((a: { lang: string }) => a.lang === "text")
+      .text,
+  ).toBe("I revised this.");
+  expect(data[0].steps[0].generated).toBeUndefined();
+});
+test("research runs only on explicit request, focuses the map and restores the previous view", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const d = await (await route.fetch()).json();
+    d.ask = "/ask";
+    await route.fulfill({ json: d });
+  });
+  await page.route("**/ask", async (route) => {
+    const input = route.request().postDataJSON();
+    expect(input.agent).toBe(true);
+    expect(input.ids).toEqual(["pr101"]);
+    await route.fulfill({
+      json: {
+        ids: input.ids,
+        trace: ["roles", "checks"],
+        action: "none",
+        answer: "Selected only",
+      },
+    });
+  });
+  await page.goto("/preview/#lang=en&view=path");
+  await page.getByText("Ask AI", { exact: true }).click();
+  await page.locator("aside form input").fill("Who changed this?");
+  await page.getByText(/Guided research/).click();
+  await page.getByText("Find connections").click();
+  await page.getByText("Calculate & inspect").click();
+  await page.getByText(/Agent research/).click();
+  await expect(page.locator("aside [aria-live]")).toContainText(
+    "roles → checks",
+  );
+  await page.getByText(/Map cited records/).click();
+  await expect(page.locator("[data-view=map]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(
+    page.getByText("Clear graph focus", { exact: false }),
+  ).toBeVisible();
+  await page.getByText(/Back to tour/).click();
+  await expect(page.locator("[data-view=path]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+test("historical close and reopen are separate from current practice metrics", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const d = await (await route.fetch()).json();
+    d.items[0].transitions = [
+      { at: "2025-01-02T01:01:01Z", state: "CLOSED" },
+      { at: "2025-02-03T01:01:01Z", state: "OPEN" },
+    ];
+    d.items[0].date = "2025-01-01";
+    await route.fulfill({ json: d });
+  });
+  await page.goto("/preview/#lang=en");
+  await page.locator(".history>summary").click();
+  await page.getByText("Recorded state transitions").click();
+  await page.locator("input[type=date]").fill("2025-01-05");
+  await expect(page.locator(".history strong").first()).toContainText(
+    "CLOSED 1",
+  );
+  await page.locator("input[type=date]").fill("2025-02-04");
+  await expect(page.locator(".history strong").first()).toContainText("OPEN 1");
+  await page.getByText(/Practice evidence/).click();
+  await page.getByLabel(/Weighted evidence coverage/).check();
+  await expect(page.getByText(/Weighted average/)).toBeVisible();
+});
+
+test("36-second interruption restores main selection and paused time with or without Ask", async ({
+  page,
+}) => {
+  for (const enabled of [false, true]) {
+    await page.unrouteAll();
+    await page.route("**/data.json", async (route) => {
+      const d = await (await route.fetch()).json();
+      d.ask = enabled ? "/ask" : "";
+      d.tours[0].steps[0].seconds = 42;
+      d.tours[0].steps[0].branch = d.tours[0].steps[1].id;
+      await route.fulfill({ json: d });
+    });
+    await page.route("**/ask", (r) =>
+      r.fulfill({
+        json: { answer: "Example", ids: ["pr101"], action: "none" },
+      }),
+    );
+    await page.goto("/preview/?enabled=" + enabled + "#lang=en&view=path");
+    const slider = page.getByLabel("Seek step");
+    await slider.fill("36000");
+    await page.getByText(/Explore branch/).click();
+    await page.locator(".actions button").nth(1).click();
+    await page.locator("aside form input").fill(enabled ? "Who?" : "/facts");
+    await page.locator("aside form button").click();
+    await expect(page.locator("aside [aria-live]")).toContainText(
+      enabled ? "Example" : "Record author",
+    );
+    await page.locator("[data-view=sun]").click();
+    await page.getByText(/Back to tour/).click();
+    await page.getByText(/Return to step/).click();
+    await expect(slider).toHaveValue("36000");
+    await expect(page.locator(".controls .play")).toHaveAccessibleName("Play");
+    await expect(page.locator(".path button").first()).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+  }
+});
+
+test("batch voice applies measured timing and never overwrites manually timed text", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const d = await (await route.fetch()).json();
+    d.offlineVoice = true;
+    await route.fulfill({ json: d });
+  });
+  await page.route("**/voice", async (route) => {
+    const q = route.request().postDataJSON();
+    expect(q.sync).toBe(true);
+    await route.fulfill({
+      json: { file: "fixture.wav", duration: 12, starts: [0, 6] },
+    });
+  });
+  await page.route("**/audio/**", (r) => r.abort());
+  await page.goto("/");
+  await page.getByText(/One step/).click();
+  await page.locator(".texts textarea").first().fill("First. Second.");
+  await page.getByText(/Sync unvoiced scenes/).click();
+  await page.getByText(/Generate and align/).click();
+  await expect(page.getByLabel("seconds", { exact: true })).toHaveValue("12.3");
+  await page.getByLabel("Timeline position").fill("6500");
+  await expect(page.locator(".subtitles")).toHaveText("Second.");
+  await page
+    .getByText(/Timed subtitles/)
+    .first()
+    .click();
+  await page.getByText(/Insert at playhead/).click();
+  await page
+    .locator(".inspector fieldset")
+    .first()
+    .getByLabel("English")
+    .fill("Author caption");
+  await expect(page.locator(".subtitles")).toHaveText("Author caption");
+  await expect(page.getByText(/Generate and align/)).toBeDisabled();
+});

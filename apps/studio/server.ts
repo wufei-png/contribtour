@@ -1,3 +1,4 @@
+import { readPatch } from "./source.ts";
 import { synchronize } from "./sync-voice.ts";
 import { synthesize } from "./voice.ts";
 import { validAudio } from "../../packages/player/media.ts";
@@ -42,7 +43,7 @@ createServer(async (req, res) => {
     if (
       req.method === "POST" &&
       (url === "/ask" ||
-        (url === "/voice" &&
+        ((url === "/voice" || url === "/source") &&
           req.headers["content-type"] === "application/json")) &&
       req.headers.origin === "http://" + host &&
       Number(req.headers["content-length"] ?? Infinity) < 16384
@@ -53,15 +54,17 @@ createServer(async (req, res) => {
       res.once("close", () => requestAbort.abort());
       const input = JSON.parse(body);
       const result =
-        url === "/voice"
-          ? input.sync === true
-            ? await synchronize(input, requestAbort.signal)
-            : await synthesize(input)
-          : await ask(
-              JSON.parse(await readFile(snapshot, "utf8")),
-              input,
-              requestAbort.signal,
-            );
+        url === "/source"
+          ? await readPatch(JSON.parse(await readFile(snapshot, "utf8")), input)
+          : url === "/voice"
+            ? input.sync === true
+              ? await synchronize(input, requestAbort.signal)
+              : await synthesize(input)
+            : await ask(
+                JSON.parse(await readFile(snapshot, "utf8")),
+                input,
+                requestAbort.signal,
+              );
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(result));
       return;

@@ -122,3 +122,7 @@ historical state reconstruction and semantic adjudication remain open.
 Local Studio also offers a single-request director. Only validated record
 ordering affects the draft. The local planner reconstructs all scene content.
 Provider quality for this new operation has not been measured.
+
+## 0.1.0-alpha.6
+
+See the [three-batch acceptance report](acceptance-alpha6.md) and [decision audit](decision-audit.md). The scoped agent and timed script generator remain opt-in. No hosted inference is enabled by the static demo.

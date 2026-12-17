@@ -157,5 +157,13 @@ export function demo() {
         );
     },
   );
+  for (const row of items) {
+    if (row.kind === "review") continue;
+    row.transitions = [];
+    if (row.state === "MERGED" || row.state === "CLOSED") {
+      const at = new Date(Date.parse(row.date) + 86400000).toISOString();
+      row.transitions.push({ at, state: row.state });
+    }
+  }
   return { user: "alex", items, tours, partial: [] };
 }
