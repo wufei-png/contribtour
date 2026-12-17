@@ -81,6 +81,7 @@ export function Stage({
     elapsed,
     running,
     speed,
+    step?.cameraKeys,
   );
   if (!item) return null;
   const scene = cue(step, item, zh);

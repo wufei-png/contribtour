@@ -1,3 +1,4 @@
+import { storyboard } from "./storyboard.ts";
 import { research } from "./agent.ts";
 import { parseClaims, verdictMessages, verdicts } from "./claims.ts";
 import { refine, type Retrieval } from "./retrieval.ts";
@@ -18,6 +19,7 @@ export type Provider = Retrieval & {
 };
 export type Question = {
   agent?: boolean;
+  storyboard?: number;
   ids: string[];
   version: string;
   question: string;
@@ -56,7 +58,7 @@ export function pack(rows: Activity[], question: string, ordered = false) {
 export function localAnswers(provider: Provider, send: typeof fetch = fetch) {
   const cache = new Map<string, ReturnType<typeof checkedAnswer>>();
   return (data: Snapshot, input: Question, signal?: AbortSignal) => {
-    if (input.agent)
+    if (input.agent || input.storyboard)
       return checkedAnswer(
         data,
         input,
@@ -207,17 +209,19 @@ export async function answer(
 // Keep the raw model path available for the frozen benchmark only.
 export async function checkedAnswer(...args: Parameters<typeof answer>) {
   const [d, input, provider, reserve, send = fetch, abort] = args;
-  if (input.agent === true) {
+  if (input.agent === true || input.storyboard !== undefined) {
     const { rows } = validateRequest(d, input, provider);
     const signal = abort
       ? AbortSignal.any([abort, AbortSignal.timeout(30000)])
       : AbortSignal.timeout(30000);
-    return research(input.question, rows, d.network, (system, data) =>
+    const call = (system: string, data: unknown) =>
       complete(provider, reserve, send, signal, [
         { role: "system", content: system },
         { role: "user", content: JSON.stringify(data) },
-      ]),
-    );
+      ]);
+    if (input.storyboard !== undefined)
+      return storyboard(rows, input.question, input.storyboard, call);
+    return research(input.question, rows, d.network, call);
   }
 
   if (

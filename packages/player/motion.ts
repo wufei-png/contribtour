@@ -1,3 +1,4 @@
+import type { Frame } from "./editing.ts";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Scene } from "./story.ts";
 
@@ -29,6 +30,7 @@ export function useShot(
   elapsed: number,
   running: boolean,
   speed: number,
+  camera?: Frame[],
 ) {
   const frame = useRef<HTMLDivElement>(null);
   const tracks = useRef<Animation[]>([]);
@@ -57,7 +59,16 @@ export function useShot(
     };
     animate(
       ".lens",
-      lens[scene].map((transform) => ({ transform, easing: "ease-in-out" })),
+      camera?.length
+        ? camera.map((c) => ({
+            offset: Math.min(1, (c.at * 1000) / duration),
+            transform: `translate(${c.x}px,${c.y}px) scale(${c.scale})`,
+            easing: "ease-in-out",
+          }))
+        : lens[scene].map((transform) => ({
+            transform,
+            easing: "ease-in-out",
+          })),
     );
     animate(".travel", [
       { strokeDashoffset: 1.1, opacity: 0 },
@@ -89,7 +100,7 @@ export function useShot(
       for (const a of tracks.current) a.cancel();
       tracks.current = [];
     };
-  }, [scene, id, duration, reduced]);
+  }, [scene, id, duration, reduced, camera]);
   useLayoutEffect(() => {
     for (const a of tracks.current) {
       // Interpolate natively between player ticks. Re-anchor after a seek or pause.

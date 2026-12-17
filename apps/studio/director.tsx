@@ -32,7 +32,7 @@ export function Director({
   const chosen = [...new Set(proposal?.map((s) => s.ref))].map((id) =>
     candidates.find((x) => x.id === id)!,
   );
-  async function generate() {
+  async function generate(script = false) {
     const controller = new AbortController();
     pending.current = controller;
     set(undefined);
@@ -51,7 +51,10 @@ export function Director({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ids: candidates.map((x) => x.id),
-          question,
+          question: script
+            ? goal + " · " + mode + " · " + (zh ? "中文" : "English")
+            : question,
+          storyboard: script ? budget : undefined,
           version,
         }),
         signal: AbortSignal.any([
@@ -62,7 +65,15 @@ export function Director({
       const data = await res.json();
       if (!res.ok || data.action !== "none" || data.fallback || data.calculated)
         throw Error();
-      const steps = direct(candidates, data.ids, mode, budget);
+      const steps: Step[] = script
+        ? data.steps
+        : direct(candidates, data.ids, mode, budget);
+      if (
+        !Array.isArray(steps) ||
+        !steps.length ||
+        steps.some((s) => !candidates.some((x) => x.id === s.ref))
+      )
+        throw Error();
       if (!controller.signal.aborted) set(steps);
     } catch {
       if (!controller.signal.aborted) fail(true);
@@ -105,10 +116,33 @@ export function Director({
       ) : (
         <button
           disabled={!goal.trim() || !candidates.length}
-          onClick={generate}
+          onClick={() => generate()}
         >
           {t("Suggest order", "建议讲解顺序")}
         </button>
+      )}
+      {!busy && (
+        <button
+          disabled={!goal.trim() || !candidates.length}
+          onClick={() => generate(true)}
+        >
+          {t("Draft timed script", "生成分镜文案")}
+        </button>
+      )}
+      {proposal?.some((s) => s.provenance === "analysis") && (
+        <div>
+          <strong>
+            {t(
+              "AI draft · verify every sentence",
+              "AI 草稿 · 逐句复核后再发布",
+            )}
+          </strong>
+          {proposal.map((s) => (
+            <p key={s.id}>
+              {s.seconds}s · {s.text}
+            </p>
+          ))}
+        </div>
       )}
       {failed && (
         <p role="alert">

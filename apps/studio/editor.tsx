@@ -1,3 +1,4 @@
+import { CameraEditor } from "./camera.tsx";
 import { engineeringCase, refreshCase } from "../../packages/player/case.ts";
 import { Claims } from "../../packages/player/inspector.tsx";
 import { retained } from "../../packages/player/claims.ts";
@@ -1219,6 +1220,19 @@ function Studio({ data: d }: { data: Snapshot }) {
                   patch={patch}
                 />
               )}
+              <CameraEditor
+                tour={tour}
+                index={index}
+                elapsed={elapsed}
+                edit={edit}
+                patch={patch}
+                seek={(ms) => {
+                  play(false);
+                  time(ms);
+                }}
+                zh={zh}
+                notify={notify}
+              />
               <Claims step={active} item={target} zh={zh} patch={patch} />
               <Subtitles
                 step={active}

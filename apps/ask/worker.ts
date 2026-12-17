@@ -47,6 +47,7 @@ export default {
       )
         throw Error();
       const q = (await request.json()) as Question;
+      if (q.storyboard !== undefined) throw Error("Studio only");
       const data = await fetch(new URL("data.json", env.SITE), {
         redirect: "error",
         headers: { "Cache-Control": "no-cache" },
