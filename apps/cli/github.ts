@@ -71,7 +71,7 @@ export function search(
   return ids;
 }
 const common =
-  "id number updatedAt state title url createdAt author{login __typename} repository{visibility nameWithOwner}";
+  "id number updatedAt state title url createdAt author{login __typename} repository{visibility nameWithOwner} timelineItems(first:50,itemTypes:[CLOSED_EVENT,REOPENED_EVENT]){pageInfo{hasNextPage} nodes{__typename ...on ClosedEvent{createdAt} ...on ReopenedEvent{createdAt}}} comments(last:8){pageInfo{hasPreviousPage} nodes{url createdAt author{login __typename}}}";
 const details =
   "query($ids:[ID!]!){nodes(ids:$ids){... on Issue{" +
   common +
@@ -85,9 +85,10 @@ const details =
  id number state title url repository{visibility nameWithOwner} author{login}
  timelineItems(last:1,itemTypes:[CLOSED_EVENT]){nodes{...on ClosedEvent{closer{...on PullRequest{id}}}}}
  }}
- reviews(first:60){pageInfo{hasNextPage} nodes{id state submittedAt url author{login __typename}}}
- commits(first:15){pageInfo{hasNextPage} nodes{commit{oid url authors(first:5){nodes{user{login}} pageInfo{hasNextPage}}}}}
- files(first:10){pageInfo{hasNextPage} nodes{path changeType}}
+ reviews(first:60){pageInfo{hasNextPage} nodes{id state submittedAt url commit{oid} author{login __typename}}}
+ reviewThreads(first:15){pageInfo{hasNextPage} nodes{comments(first:1){nodes{url createdAt path line originalLine commit{oid} author{login __typename}}}}}
+ commits(first:40){pageInfo{hasNextPage} nodes{commit{oid url committedDate authors(first:5){nodes{user{login}} pageInfo{hasNextPage}}}}}
+ files(first:50){pageInfo{hasNextPage} nodes{path changeType additions deletions}}
 }}}`;
 // Recheck permissions, closure events and CI even on cache hits.
 const overview = details.slice(0, details.indexOf(" reviews(first:")) + "}}}";
@@ -100,7 +101,7 @@ export function refresh(ids: string[], db: DatabaseSync, run = api) {
   const live = new Map<string, any>(),
     miss: string[] = [];
   const stamp = (n: any) =>
-    JSON.stringify([n.repository.nameWithOwner, n.updatedAt, n.headRefOid]);
+    JSON.stringify([2, n.repository.nameWithOwner, n.updatedAt, n.headRefOid]);
   for (let i = 0; i < ids.length; i += 40) {
     const batch = ids.slice(i, i + 40);
     const { nodes } = run(overview, { ids: batch });
@@ -133,11 +134,11 @@ export function refresh(ids: string[], db: DatabaseSync, run = api) {
         stamp(n) !== stamp(live.get(id))
       )
         throw Error("Record changed during collection");
-      const { reviews, commits, files } = n;
+      const { reviews, commits, files, reviewThreads } = n;
       put.run(
         id,
         stamp(n),
-        JSON.stringify({ reviews, commits, files }),
+        JSON.stringify({ reviews, commits, files, reviewThreads }),
         Date.now(),
       );
       live.set(id, n);
@@ -197,7 +198,7 @@ export function collect(user: string) {
         rr = [];
         do {
           const page: any = api(
-            "query($id:ID!,$c:String){node(id:$id){...on PullRequest{reviews(first:100,after:$c){nodes{id state submittedAt url author{login __typename}}pageInfo{hasNextPage endCursor}}}}}",
+            "query($id:ID!,$c:String){node(id:$id){...on PullRequest{reviews(first:100,after:$c){nodes{id state submittedAt url commit{oid} author{login __typename}}pageInfo{hasNextPage endCursor}}}}}",
             { id: n.id, c: cursor },
           ).node.reviews;
           rr.push(...page.nodes);
@@ -220,6 +221,24 @@ export function collect(user: string) {
       add(n.author, "AUTHOR");
       add(n.mergedBy, "MERGED");
       for (const r of rr) if (r.submittedAt) add(r.author, r.state);
+      if (n.comments?.pageInfo.hasPreviousPage)
+        partial.push(label + " earlier comments");
+      const threads = bounded(n.reviewThreads, "review threads");
+      const events = bounded(n.timelineItems, "state events")
+        .filter((x: any) => x?.createdAt)
+        .map((x: any) => ({
+          at: x.createdAt,
+          state: x.__typename === "ClosedEvent" ? "CLOSED" : "OPEN",
+        }));
+      if (n.mergedAt) events.push({ at: n.mergedAt, state: "MERGED" });
+      const context = discussionEvidence(rr, n.comments?.nodes || [], threads);
+      for (const e of context)
+        for (const name of e.authors || [])
+          if (e.type !== "review")
+            add(
+              { login: name },
+              e.type === "line" ? "CODE_COMMENT" : "DISCUSSION",
+            );
       if (n.headRefOid) {
         const head = n.headRefOid;
         const checks = n.commitsHead?.nodes[0]?.commit.statusCheckRollup;
@@ -233,9 +252,15 @@ export function collect(user: string) {
             url: n.url + "/checks",
             sha: head,
             check: checks.state,
+            type: "check",
           });
         if (n.mergedAt)
-          evidence.push({ label: "Merged " + n.mergedAt, url: n.url });
+          evidence.push({
+            label: "Merged " + n.mergedAt,
+            url: n.url,
+            at: n.mergedAt,
+            type: "merge",
+          });
       }
       for (const { commit: c } of bounded(n.commits, "commits")) {
         const names = bounded(c.authors, "coauthors")
@@ -247,18 +272,30 @@ export function collect(user: string) {
           url: c.url,
           authors: names,
           sha: c.oid,
+          at: c.committedDate,
+          type: "commit",
         });
       }
       for (const f of bounded(n.files, "files"))
         evidence.push({
           label: "Diff · " + f.path,
+          type: "change",
+          path: f.path,
+          sha: n.headRefOid,
+          additions: f.additions,
+          deletions: f.deletions,
+          changeType: f.changeType,
           url:
             n.url +
             "/files#diff-" +
             createHash("sha256").update(f.path).digest("hex"),
         });
+      evidence.push(...context);
       const base: Activity = {
         repo,
+        createdAt: n.createdAt,
+        head: n.headRefOid,
+        transitions: events,
         id: n.id,
         number: n.number,
         title: n.title,
@@ -276,7 +313,10 @@ export function collect(user: string) {
             title: x.title,
             url: x.url,
             direct: isDirect(x, n),
-            other: !!x.author && x.author.login !== account,
+            other:
+              !!x.author &&
+              x.author.login.toLowerCase() !== account.toLowerCase(),
+            reporter: x.author?.login,
             state: x.state,
           })),
       };
@@ -289,6 +329,8 @@ export function collect(user: string) {
               ...base,
               kind: "review",
               id: r.id,
+              createdAt: r.submittedAt,
+              transitions: [],
               url: r.url,
               date: r.submittedAt.slice(0, 10),
               state: r.state,
@@ -303,4 +345,49 @@ export function collect(user: string) {
     ),
     partial: [...new Set(partial)],
   };
+}
+
+// Store public anchors and role metadata only. Never copy comment bodies into a site.
+export function discussionEvidence(
+  reviews: any[],
+  comments: any[],
+  threads: any[],
+): Activity["evidence"] {
+  const rows: Activity["evidence"] = [];
+  const names = (a: any) => (a?.login ? [a.login] : []);
+  for (const r of reviews)
+    if (r.submittedAt && r.url)
+      rows.push({
+        type: "review",
+        label: "Review · " + r.state,
+        url: r.url,
+        at: r.submittedAt,
+        authors: names(r.author),
+        sha: r.commit?.oid,
+      });
+  for (const r of comments)
+    if (r?.url)
+      rows.push({
+        type: "discussion",
+        label: "Discussion",
+        url: r.url,
+        at: r.createdAt,
+        authors: names(r.author),
+      });
+  for (const thread of threads) {
+    const r = thread?.comments?.nodes?.[0];
+    if (!r?.url) continue;
+    const line = r.line ?? r.originalLine;
+    rows.push({
+      type: "line",
+      label: "Review comment · " + r.path + (line ? ":" + line : ""),
+      url: r.url,
+      at: r.createdAt,
+      authors: names(r.author),
+      path: r.path,
+      line,
+      sha: r.commit?.oid,
+    });
+  }
+  return rows;
 }

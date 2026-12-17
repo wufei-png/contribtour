@@ -1,3 +1,4 @@
+import { contributions } from "../../packages/core/attribution.ts";
 import { hint, Hints } from "../../packages/player/controls.tsx";
 import {
   Share2,
@@ -1191,6 +1192,20 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     : t("Closure unconfirmed", "未确认直接关闭")}
                 </p>
               ))}
+              <details>
+                <summary>{t("Attribution by source", "逐项归属")}</summary>
+                {contributions(current).map((event, i) => (
+                  <p key={i}>
+                    <b>@{event.name}</b> · {event.role} {event.at?.slice(0, 10)}{" "}
+                    {event.sha?.slice(0, 8)}{" "}
+                    {event.url && (
+                      <a href={event.url} target="_blank" rel="noreferrer">
+                        {t("Source", "来源")} ↗
+                      </a>
+                    )}
+                  </p>
+                ))}
+              </details>
               {current.actors.map((a) => (
                 <span className="person" key={a.name + a.role}>
                   @{a.name} · {a.role}{" "}
@@ -1201,6 +1216,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   {e.url ? (
                     <a href={e.url} target="_blank" rel="noreferrer">
                       {e.label}{" "}
+                      {e.type === "change" && (
+                        <small>
+                          {e.changeType} +{e.additions} −{e.deletions} ·{" "}
+                          {e.sha?.slice(0, 8)}{" "}
+                        </small>
+                      )}
+                      {e.at?.slice(0, 10)}{" "}
                       {e.authors?.map((name) => "@" + name).join(" · ")}{" "}
                       <ExternalLink />
                     </a>

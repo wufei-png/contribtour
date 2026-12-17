@@ -6,6 +6,9 @@ export type Activity = {
   kind: "pr" | "issue" | "review";
   state: string;
   date: string;
+  createdAt?: string;
+  head?: string;
+  transitions?: { at: string; state: "OPEN" | "CLOSED" | "MERGED" }[];
   url: string;
   // The subject of a review or PR can have multiple participants.
   actors: { name: string; role: string; bot?: boolean }[];
@@ -15,6 +18,7 @@ export type Activity = {
     url: string;
     direct: boolean;
     other: boolean;
+    reporter?: string;
     state: string;
   }[];
   evidence: {
@@ -23,6 +27,20 @@ export type Activity = {
     authors?: string[];
     sha?: string;
     check?: string;
+    at?: string;
+    type?:
+      | "review"
+      | "discussion"
+      | "line"
+      | "change"
+      | "commit"
+      | "merge"
+      | "check";
+    path?: string;
+    line?: number;
+    additions?: number;
+    deletions?: number;
+    changeType?: string;
   }[];
   topic?: string;
 };
@@ -154,12 +172,20 @@ export function publish(rows: Activity[], cfg: Config) {
       actors: r.actors.filter(
         (a) => !banned.has(a.name.toLowerCase()) && !(cfg.excludeBots && a.bot),
       ),
-      issues: r.issues.filter(
-        (x) =>
-          !hidden.has(x.name) &&
-          !hidden.has(x.url) &&
-          (!cfg.repos || cfg.repos.includes(x.name.split("#")[0])),
-      ),
+      issues: r.issues
+        .filter(
+          (x) =>
+            !hidden.has(x.name) &&
+            !hidden.has(x.url) &&
+            (!cfg.repos || cfg.repos.includes(x.name.split("#")[0])),
+        )
+        .map((x) =>
+          x.reporter &&
+          (banned.has(x.reporter.toLowerCase()) ||
+            (cfg.excludeBots && x.reporter.endsWith("[bot]")))
+            ? { ...x, reporter: undefined }
+            : x,
+        ),
       evidence: r.evidence
         .filter((e) => !cfg.withdraw.includes(e.url))
         .map((e) =>
