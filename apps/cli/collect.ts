@@ -49,6 +49,7 @@ const data = {
       ? demo().tours.filter((t) => items.some((i) => i.id === t.id))
       : []),
     ...tours
+      .filter((t) => !t.previewOnly)
       .filter((t) =>
         t.steps.every((s) => {
           const it = items.find((i) => i.id === s.ref);

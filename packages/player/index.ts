@@ -18,6 +18,7 @@ export function facts(x: Activity): Step[] {
     x.evidence.find((e) => e.label.startsWith("GitHub check")) ??
     x.evidence.find((e) => e.label.includes("test"));
   const state = x.state + " · " + key(x);
+  const commits = x.evidence.filter((e) => e.authors?.length).slice(0, 4);
   return [
     {
       text: x.title,
@@ -33,9 +34,11 @@ export function facts(x: Activity): Step[] {
           },
         ]
       : []),
-    ...(commit
-      ? [{ text: commit.label, source: commit.url, scene: "change" }]
-      : []),
+    ...(commits.length ? commits : commit ? [commit] : []).map((e) => ({
+      text: [e.label, ...(e.authors || []).map((n) => "@" + n)].join(" · "),
+      source: e.url,
+      scene: "change",
+    })),
     ...(check && commit !== check
       ? [{ text: check.label, source: check.url, scene: "test" }]
       : []),

@@ -71,7 +71,13 @@ export async function answer(
           state: x.state,
           direct: x.direct,
         })),
-        evidence: evidence.slice(0, 8).map((x) => x.label.slice(0, 100)),
+        evidence: evidence
+          .slice(0, 8)
+          .map((x) => ({
+            label: x.label.slice(0, 100),
+            authors: x.authors,
+            sha: x.sha,
+          })),
       }),
     );
   if (!(await reserve())) throw Error("limit");
@@ -90,7 +96,7 @@ export async function answer(
       },
       body: JSON.stringify({
         model: provider.MODEL,
-        max_tokens: 1200,
+        max_tokens: provider.MODEL_EFFORT ? 1200 : 500,
         ...(provider.MODEL_EFFORT
           ? { reasoning_effort: provider.MODEL_EFFORT }
           : {}),

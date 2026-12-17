@@ -18,7 +18,8 @@
     "build": "npm run collect && vite build apps/site --base ./ && node apps/cli/studio-build.ts",
     "dev": "vite apps/site",
     "studio": "node apps/studio/server.ts",
-    "preview": "vite preview apps/site"
+    "preview": "vite preview apps/site",
+    "studio:magpie": "node apps/studio/magpie.ts"
   },
   "dependencies": {
     "@types/node": "^24.19.5",

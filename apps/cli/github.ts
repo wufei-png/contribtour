@@ -159,6 +159,8 @@ export function collect(user: string) {
               " · " +
               checks.state,
             url: n.url + "/checks",
+            sha: head,
+            check: checks.state,
           });
         if (n.mergedAt)
           evidence.push({ label: "Merged " + n.mergedAt, url: n.url });
@@ -171,6 +173,8 @@ export function collect(user: string) {
         evidence.push({
           label: "Commit " + c.oid.slice(0, 8),
           url: c.url,
+          authors: names,
+          sha: c.oid,
         });
       }
       for (const f of bounded(n.files, "files"))

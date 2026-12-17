@@ -17,7 +17,13 @@ export type Activity = {
     other: boolean;
     state: string;
   }[];
-  evidence: { label: string; url: string }[];
+  evidence: {
+    label: string;
+    url: string;
+    authors?: string[];
+    sha?: string;
+    check?: string;
+  }[];
   topic?: string;
 };
 export type Step = {
@@ -123,7 +129,20 @@ export function publish(rows: Activity[], cfg: Config) {
           !hidden.has(x.url) &&
           (!cfg.repos || cfg.repos.includes(x.name.split("#")[0])),
       ),
-      evidence: r.evidence.filter((e) => !cfg.withdraw.includes(e.url)),
+      evidence: r.evidence
+        .filter((e) => !cfg.withdraw.includes(e.url))
+        .map((e) =>
+          e.authors
+            ? {
+                ...e,
+                authors: e.authors.filter(
+                  (name) =>
+                    !banned.has(name.toLowerCase()) &&
+                    !(cfg.excludeBots && name.endsWith("[bot]")),
+                ),
+              }
+            : e,
+        ),
     }));
 }
 export function isDirect(issue: any, pr: any) {

@@ -14,6 +14,8 @@ const mime: Record<string, string> = {
 };
 createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   try {
     if (req.headers.host !== host) throw Error();
     const url = new URL(req.url!, "http://" + host).pathname;

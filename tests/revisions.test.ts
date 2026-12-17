@@ -85,3 +85,39 @@ test("check model and effort on the wire, refuse route drift", async () => {
     else await assert.rejects(work, /route mismatch/);
   }
 });
+
+import { publish } from "../packages/core/index.ts";
+import { facts, project } from "../packages/player/index.ts";
+test("per-commit roles follow account exclusions and survive source projection", () => {
+  const [visible] = publish(
+    [
+      {
+        ...item,
+        evidence: [
+          {
+            label: "Commit abc",
+            url: "https://github.com/example/project/commit/abc",
+            authors: ["dev", "hidden", "robot[bot]"],
+          },
+        ],
+      },
+    ],
+    {
+      user: "dev",
+      network: true,
+      excludeBots: true,
+      excludedAccounts: ["hidden"],
+      withdraw: [],
+      ask: "",
+    },
+  );
+  const doc = project(
+    { id: "review", title: "Test", steps: facts(visible), version: 1 },
+    [visible],
+  );
+  assert.deepEqual(visible.evidence[0].authors, ["dev"]);
+  const step = doc.steps.find((s) => s.scene === "change")!;
+  assert.match(step.text, /@dev/);
+  assert.doesNotMatch(step.text, /hidden|bot/);
+  assert.equal(step.source, visible.evidence[0].url);
+});

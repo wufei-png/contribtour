@@ -150,7 +150,9 @@ function Studio({ data: d }: { data: Snapshot }) {
         },
         d.items,
       );
-      const previous = d.tours.filter((x) => !d.demo || !by.has(x.id));
+      const previous = d.tours
+        .filter((x) => !x.previewOnly && (!d.demo || !by.has(x.id)))
+        .map((x) => project(x, d.items));
       if (previous.some((x) => x.id === doc.id && x.version >= doc.version))
         throw Error("Increase the version before export.");
       save("tours.json", [doc, ...previous]);
