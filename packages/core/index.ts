@@ -33,6 +33,8 @@ export type Step = {
   seconds: number;
   zh?: string;
   source?: string;
+  branch?: string;
+  zoom?: number;
   citations?: string[];
   provenance?: "record" | "author" | "analysis" | "unknown";
   revision?: string;

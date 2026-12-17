@@ -62,7 +62,11 @@ function App({ data: d }: { data: Snapshot }) {
     version: 1,
     title: t("Portfolio tour", "个人导览"),
     steps: primary.flatMap((t) =>
-      t.steps.map((s) => ({ ...s, id: t.id + "-" + s.id })),
+      t.steps.map((s) => ({
+        ...s,
+        id: t.id + "-" + s.id,
+        branch: s.branch ? t.id + "-" + s.branch : undefined,
+      })),
     ),
   };
   const find = (id: string) =>
@@ -204,7 +208,12 @@ function App({ data: d }: { data: Snapshot }) {
     setUrl(p);
   }
   const clear = { fix: "", item: "", actor: "", repo: "", q: "", kind: "" };
+  const [stack, trail] = useState<
+    { idx: number; elapsed: number; view: string }[]
+  >([]);
   function jump(tour: Tour, i = 0, start = false) {
+    if (tour.id !== doc?.id || tour.version !== doc?.version) trail([]);
+
     saved.current = null;
     follow(null);
     ask("");
@@ -256,6 +265,7 @@ function App({ data: d }: { data: Snapshot }) {
   }, [zh]);
   useEffect(() => {
     function back() {
+      trail([]);
       saved.current = null;
       abort.current?.abort();
       play(false);
@@ -595,6 +605,36 @@ function App({ data: d }: { data: Snapshot }) {
               [{i + 1}] ↗{" "}
             </a>
           ))}
+          {!panel && (
+            <div className="row">
+              {step.branch && stack.length < 8 && (
+                <button
+                  onClick={() => {
+                    const i = doc.steps.findIndex((x) => x.id === step.branch);
+                    if (i < 0) return;
+                    jump(doc, i);
+                    trail([...stack, { idx, elapsed, view }]);
+                  }}
+                >
+                  {t("Explore branch", "探索分支")} ↗
+                </button>
+              )}
+              {stack.length > 0 && (
+                <button
+                  onClick={() => {
+                    const point = stack.at(-1)!;
+                    play(false);
+                    seek(point.elapsed);
+                    resetClock((n) => n + 1);
+                    change({ step: doc.steps[point.idx].id, view: point.view });
+                    trail(stack.slice(0, -1));
+                  }}
+                >
+                  ↶ {t("Return to step", "返回步骤")}
+                </button>
+              )}
+            </div>
+          )}
           <div className="steps">
             {doc.steps.map((s, i) => (
               <button

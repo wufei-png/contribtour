@@ -272,3 +272,29 @@
 .studio input[type="checkbox"] {
   accent-color: var(--mint);
 }
+.ruler {
+  margin: 8px 0;
+}
+.ruler > div {
+  display: flex;
+  gap: 3px;
+  overflow: auto;
+}
+.ruler button {
+  flex-basis: 0;
+  min-width: 60px;
+  color: #b5cbdf;
+  font-size: 11px;
+  padding: 6px 0;
+}
+.ruler button[aria-current="true"] {
+  color: var(--mint);
+  border-color: var(--mint);
+}
+.ruler input,
+.inspector input[type="range"] {
+  display: block;
+  width: 100%;
+  padding: 0;
+  accent-color: var(--mint);
+}

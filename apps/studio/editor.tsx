@@ -250,7 +250,11 @@ function Studio({ data: d }: { data: Snapshot }) {
     }
   }
   const invalid = tour.steps.some(
-    (s) => !s.text.trim() || s.seconds < 1 || s.seconds > 600,
+    (s) =>
+      !s.text.trim() ||
+      s.seconds < 1 ||
+      s.seconds > 600 ||
+      (!!s.branch && !tour.steps.some((x) => x.id === s.branch)),
   );
   const conflicts = tour.steps.filter((s) => conflict(s, lookup(s.ref)!));
   const stale = tour.steps.some((s) => outdated(s, lookup(s.ref)!));
@@ -627,6 +631,44 @@ function Studio({ data: d }: { data: Snapshot }) {
                 elapsed={elapsed}
               />
             )}
+            {active && (
+              <div className="ruler">
+                <div>
+                  {tour.steps.map((clip, i) => (
+                    <button
+                      key={clip.id}
+                      style={{ flexGrow: clip.seconds }}
+                      aria-current={index === i}
+                      onClick={() => stop(i)}
+                    >
+                      {i + 1} · {clip.seconds}s
+                    </button>
+                  ))}
+                </div>
+                <input
+                  aria-label="Timeline position"
+                  type="range"
+                  min={0}
+                  max={duration * 1000}
+                  step={100}
+                  value={tour.steps
+                    .slice(0, index)
+                    .reduce((n, x) => n + x.seconds * 1000, elapsed)}
+                  onChange={(e) => {
+                    let v = +e.target.value;
+                    let i = 0;
+                    while (
+                      i + 1 < tour.steps.length &&
+                      v >= tour.steps[i].seconds * 1000
+                    ) {
+                      v -= tour.steps[i++].seconds * 1000;
+                    }
+                    stop(i);
+                    time(v);
+                  }}
+                />
+              </div>
+            )}
             <p className="subtitles">
               {current ? (zh && current.zh) || current.text : ""}
             </p>
@@ -668,6 +710,51 @@ function Studio({ data: d }: { data: Snapshot }) {
               <h3>
                 {t("Narration", "讲解文案")} <small>{key(target)}</small>
               </h3>
+              <div className="row">
+                <label>
+                  {t("Camera", "镜头")} {Math.round((active.zoom || 1) * 100)}%
+                  <input
+                    type="range"
+                    aria-label="Camera zoom"
+                    min={0.8}
+                    max={1.6}
+                    step={0.05}
+                    value={active.zoom || 1}
+                    onChange={(e) => patch({ zoom: +e.target.value })}
+                  />
+                </label>
+                <select
+                  aria-label="Branch"
+                  value={active.branch || ""}
+                  onChange={(e) =>
+                    patch({ branch: e.target.value || undefined })
+                  }
+                >
+                  <option value="">{t("No branch", "无分支")}</option>
+                  {tour.steps.map(
+                    (x, i) =>
+                      i !== index && (
+                        <option value={x.id} key={x.id}>
+                          {i + 1} · {x.text.slice(0, 28)}
+                        </option>
+                      ),
+                  )}
+                </select>
+                {active.branch && (
+                  <button
+                    onClick={() =>
+                      stop(
+                        Math.max(
+                          0,
+                          tour.steps.findIndex((x) => x.id === active.branch),
+                        ),
+                      )
+                    }
+                  >
+                    {t("Preview branch", "预览分支")}
+                  </button>
+                )}
+              </div>
               <div className="texts">
                 {[false, true].map((c) => (
                   <label key={String(c)}>
@@ -912,8 +999,8 @@ function Studio({ data: d }: { data: Snapshot }) {
             {invalid && (
               <p>
                 {t(
-                  "Provide text and 1–600 seconds per step.",
-                  "请填写正文，时长 1–600 秒。",
+                  "Check text, timing (1–600 s) and branch targets.",
+                  "检查正文、时长与分支目标。",
                 )}
               </p>
             )}

@@ -202,3 +202,35 @@ test("review queue jumps to changed step and disallows unsupported approval", as
   await page.locator("input[type=checkbox]").check();
   await expect(page.getByText("Export approved tours")).toBeDisabled();
 });
+test("timeline seek and camera survive branch creation", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText(/Add case/).click();
+  await page.getByLabel("Camera zoom").fill("1.2");
+  await page.getByLabel("Branch", { exact: true }).selectOption({ index: 1 });
+  await page.getByText("Preview branch").click();
+  await expect(page.locator(".clips button").nth(1)).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.getByLabel("Timeline position").fill("500");
+  await expect(page.getByLabel("Camera zoom")).toHaveValue("1.2");
+});
+test("visitor returns from an authored branch to the same time", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (r) => {
+    const resp = await r.fetch(),
+      d = await resp.json();
+    d.tours[0].steps[0].branch = d.tours[0].steps[2].id;
+    await r.fulfill({ json: d });
+  });
+  await page.goto("/preview/#lang=en");
+  await page.getByLabel("Seek step").fill("3300");
+  await page.getByText(/Explore branch/).click();
+  await expect(page.getByLabel("Step 3", { exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByText(/Return to step/).click();
+  await expect(page.getByLabel("Seek step")).toHaveValue("3300");
+});

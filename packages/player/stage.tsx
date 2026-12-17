@@ -132,6 +132,7 @@ export function Stage({
       </div>
       <div className="scene-art" key={step.id}>
         <svg
+          style={{ transform: "scale(" + (step.zoom || 1) + ")" }}
           viewBox="0 0 580 175"
           preserveAspectRatio="xMidYMid meet"
           aria-hidden="true"

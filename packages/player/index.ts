@@ -121,6 +121,16 @@ export function validate(t: Tour, items: Activity[]) {
       !expectations.some((x) => x === s.expectation)
     )
       throw Error("Invalid condition");
+    if (
+      s.branch !== undefined &&
+      (s.branch === s.id || !t.steps.some((x) => x.id === s.branch))
+    )
+      throw Error("Broken branch");
+    if (
+      s.zoom !== undefined &&
+      (!Number.isFinite(s.zoom) || s.zoom < 0.8 || s.zoom > 1.6)
+    )
+      throw Error("Invalid zoom");
     ids.add(s.id);
   }
 }
@@ -142,11 +152,15 @@ export function project(t: Tour, items: Activity[]): Tour {
         scene,
         citations,
         provenance,
+        branch,
+        zoom,
         expectation,
         revision,
       }) => ({
         citations,
         provenance,
+        branch,
+        zoom,
         expectation,
         revision,
         scene,
