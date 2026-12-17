@@ -196,7 +196,7 @@ export function Stage({
               className={"signal-labels " + (side ? "ends" : "starts")}
             >
               {labels.map((label, i) => (
-                <span key={i} title={label}>
+                <span key={i}>
                   {label}
                 </span>
               ))}
@@ -207,7 +207,7 @@ export function Stage({
           <scene.Icon />
           {scene.title}
         </div>
-        <span className="cue-name" title={scene.value}>
+        <span className="cue-name">
           {scene.value}
         </span>
       </div>
@@ -222,7 +222,6 @@ export function Stage({
               type="button"
               aria-current={idx === i}
               onClick={() => onJump(i)}
-              title={record.title}
             >
               <span>
                 <stage.Icon /> {stage.title}

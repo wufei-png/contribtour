@@ -1217,7 +1217,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 return (
                   <button
                     className="with-icon"
-                    {...hint(label)}
+                    aria-label={label}
                     aria-pressed={view === v}
                     key={v}
                     data-view={v}

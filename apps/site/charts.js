@@ -122,7 +122,7 @@ function network(groups, repo, selected, aspect, space) {
       size: 27,
       label: document.body.dataset.user,
       type: "author",
-      info: "@" + document.body.dataset.user,
+      info: "",
     });
   groups.forEach(([id, rows], index) => {
     const { x, y, z = 0 } = hubs[index];

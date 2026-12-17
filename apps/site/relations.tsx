@@ -87,13 +87,13 @@ export function Network({
       {items.map((r, k) => (
         <g
           key={r.id}
+          aria-label={key(r)+" · "+r.kind}
           tabIndex={0}
           role="button"
           transform={"translate(380 " + y(k, items.length) + ")"}
           onClick={() => pick(r.id)}
           onKeyDown={(e) => e.key === "Enter" && pick(r.id)}
         >
-          <title>{key(r)}</title>
           <rect width={225} height={34} y={-17} rx="9" fill="#283750" />
           <text x={10} y={5}>
             {r.repo.split("/")[1].slice(0, 14)} #{r.number} · {r.kind}

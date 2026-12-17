@@ -661,3 +661,20 @@ test("Studio icon toolbar supports keyboard undo and redo without intercepting t
     page.getByRole("button", { name: "Export approved tours" }),
   ).toBeDisabled();
 });
+
+test("view tabs and story labels do not repeat on hover", async ({ page }) => {
+  await page.goto("/preview/#lang=zh");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const tab of await page.locator("[data-view]").all()) {
+      await expect(tab).toHaveAccessibleName(/.+/);
+      await tab.hover();
+      await expect(page.locator(".key-hint")).toBeHidden();
+    }
+  }
+  await page.locator("[data-view=path]").click();
+  await expect(page.locator(".storyboard")).toBeVisible();
+  await expect(page.locator(".storyboard [title]")).toHaveCount(0);
+  await page.locator(".controls .play").hover();
+  await expect(page.locator(".key-hint")).toContainText("空格");
+});
