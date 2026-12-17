@@ -1,5 +1,5 @@
 import { report } from "../../packages/player/report.ts";
-import { AudioTrack } from "../../packages/player/audio.tsx";
+import { AudioTrack, Mix } from "../../packages/player/audio.tsx";
 import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
 import { tool, context, type Turn } from "../../packages/core/tools.ts";
@@ -580,6 +580,15 @@ function App({ data: d }: { data: Snapshot }) {
           </div>
           {!changed && (
             <>
+              <Mix
+                tour={doc}
+                index={idx}
+                running={running}
+                elapsed={elapsed}
+                speed={speed}
+                zh={zh}
+                root="./audio/"
+              />
               <AudioTrack
                 file={zh ? step.audioZh : step.audioEn}
                 root="./audio/"

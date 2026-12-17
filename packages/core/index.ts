@@ -48,6 +48,7 @@ export type Step = {
   [key: string]: unknown;
 };
 export type Tour = {
+  mixClips?: import("../player/media.ts").Clip[];
   id: string;
   version: number;
   title: string;

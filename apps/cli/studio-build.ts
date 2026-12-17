@@ -18,8 +18,11 @@ await build({
 const snapshot: Snapshot = JSON.parse(
   readFileSync("apps/site/dist/data.json", "utf8"),
 );
-for (const step of snapshot.tours.flatMap((t) => t.steps)) {
-  for (const name of [step.audioZh, step.audioEn, step.music]) {
+for (const tour of snapshot.tours) {
+  for (const name of [
+    ...(tour.mixClips || []).map((c) => c.file),
+    ...tour.steps.flatMap((step) => [step.audioZh, step.audioEn, step.music]),
+  ]) {
     if (!name) continue;
     if (
       !validAudio(name) ||

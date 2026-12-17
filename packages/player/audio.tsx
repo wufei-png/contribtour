@@ -72,3 +72,34 @@ export function AudioTrack({
     </div>
   );
 }
+
+import { sample } from "./media.ts";
+import type { Tour } from "../core/index.ts";
+export function Mix({
+  tour,
+  index,
+  elapsed,
+  ...props
+}: {
+  tour: Tour;
+  index: number;
+  elapsed: number;
+  running: boolean;
+  root: string;
+  zh: boolean;
+  speed?: number;
+}) {
+  const seconds = tour.steps
+    .slice(0, index)
+    .reduce((sum, s) => sum + s.seconds, elapsed / 1000);
+  return (
+    <>
+      {tour.mixClips?.map((clip, i) => {
+        const frame = sample(clip, seconds);
+        return frame ? (
+          <AudioTrack key={i} file={clip.file} {...props} {...frame} />
+        ) : null;
+      })}
+    </>
+  );
+}

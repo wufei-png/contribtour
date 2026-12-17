@@ -1,4 +1,4 @@
-import { validAudio } from "./media.ts";
+import { clips, validAudio } from "./media.ts";
 import type { Activity, Tour, Step } from "../core/index.ts";
 import { key } from "../core/index.ts";
 export function changeOrder(t: Tour, from: number, to: number) {
@@ -89,6 +89,10 @@ export function validate(t: Tour, items: Activity[]) {
     !t.steps.length
   )
     throw Error("Invalid tour");
+  clips(
+    t.mixClips,
+    t.steps.reduce((n, s) => n + s.seconds, 0),
+  );
   const ids = new Set<string>();
   for (const s of t.steps) {
     const item = items.find((x) => x.id === s.ref);
@@ -154,6 +158,14 @@ export function validate(t: Tour, items: Activity[]) {
 export function project(t: Tour, items: Activity[]): Tour {
   validate(t, items);
   return {
+    ...(t.mixClips?.length
+      ? {
+          mixClips: clips(
+            t.mixClips,
+            t.steps.reduce((n, s) => n + s.seconds, 0),
+          ),
+        }
+      : {}),
     id: t.id,
     title: t.title,
     version: t.version,

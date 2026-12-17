@@ -1,4 +1,5 @@
-import { AudioTrack } from "../../packages/player/audio.tsx";
+import { Mixer } from "./mixer.tsx";
+import { AudioTrack, Mix } from "../../packages/player/audio.tsx";
 import { evidenceLine } from "../../packages/core/tools.ts";
 import { Narrate } from "../../packages/player/speech.tsx";
 import React, { useState, useRef, useEffect, useMemo } from "react";
@@ -689,6 +690,20 @@ function Studio({ data: d }: { data: Snapshot }) {
             )}
             {active && (
               <>
+                <Mixer
+                  tracks={tour.mixClips}
+                  duration={duration}
+                  zh={zh}
+                  change={(tracks) => edit({ ...tour, mixClips: tracks })}
+                />
+                <Mix
+                  tour={tour}
+                  index={index}
+                  running={running}
+                  elapsed={elapsed}
+                  zh={zh}
+                  root={__PORTABLE__ ? "../audio/" : "/preview/audio/"}
+                />
                 <AudioTrack
                   file={zh ? active.audioZh : active.audioEn}
                   root={__PORTABLE__ ? "../audio/" : "/preview/audio/"}
