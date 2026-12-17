@@ -1,3 +1,4 @@
+import { context, type Turn } from "../../packages/core/tools.ts";
 import { rank } from "../../packages/core/rank.ts";
 import type { Activity, Snapshot } from "../../packages/core/index.ts";
 export type Provider = {
@@ -12,6 +13,7 @@ export type Question = {
   version: string;
   question: string;
   previous?: string;
+  history?: Turn[];
 };
 // Bound actual serialized evidence bytes independently of the model tokenizer.
 export function pack(rows: Activity[], question: string) {
@@ -87,7 +89,28 @@ export async function answer(
     if (!item) throw Error("invalid");
     return item;
   });
-  const sources = pack(rows, input.question);
+  const history = input.history ?? [];
+  if (
+    !Array.isArray(history) ||
+    history.length > 3 ||
+    history.some(
+      (t) =>
+        typeof t?.question !== "string" ||
+        t.question.length > 300 ||
+        !Array.isArray(t.ids) ||
+        t.ids.length > 5,
+    ) ||
+    context(history, rows).length !== history.length
+  )
+    throw Error("invalid scope");
+  const sources = pack(
+    rows,
+    input.question +
+      " " +
+      history
+        .flatMap((t) => t.ids.map((id) => "#" + allowed.get(id)!.number))
+        .join(" "),
+  );
   if (!sources.length) throw Error("no evidence");
   if (!(await reserve())) throw Error("limit");
   const res = await send(
@@ -120,6 +143,10 @@ export async function answer(
             content: JSON.stringify({
               question: input.question,
               previousQuestion: input.previous,
+              history: context(
+                history,
+                rows.filter((x) => sources.some((s) => s.id === x.id)),
+              ),
               sources,
             }),
           },

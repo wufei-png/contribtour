@@ -1,3 +1,4 @@
+import { tool, context, type Turn } from "../../packages/core/tools.ts";
 import { History } from "./history.tsx";
 import { Stage, clock } from "../../packages/player/stage.tsx";
 import { rank } from "../../packages/core/rank.ts";
@@ -92,11 +93,7 @@ function App({ data: d }: { data: Snapshot }) {
       : "map";
   const [scrubVersion, resetClock] = useState(0);
   const [theater, focusMode] = useState(false);
-  const [prior, follow] = useState<{
-    id: string;
-    question: string;
-    answer: string;
-  } | null>(null);
+  const [turns, follow] = useState<Turn[]>([]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -227,7 +224,7 @@ function App({ data: d }: { data: Snapshot }) {
     if (tour.id !== doc?.id || tour.version !== doc?.version) trail([]);
 
     saved.current = null;
-    follow(null);
+    follow([]);
     ask("");
     cite([]);
     abort.current?.abort();
@@ -402,6 +399,14 @@ function App({ data: d }: { data: Snapshot }) {
     const controller = new AbortController();
     abort.current = controller;
     const rows = scope ? [current] : filtered;
+    const history = context(turns, rows);
+    const resultLocal = tool(question, rows, zh);
+    if (resultLocal) {
+      respond(resultLocal.answer);
+      cite(resultLocal.ids);
+      if (resultLocal.action === "compare") setPanel("compare");
+      return;
+    }
     const local = rows.filter((i) => matches(i, question));
     if (!d.ask) {
       cite(local.slice(0, 5).map((x) => x.id));
@@ -424,8 +429,13 @@ function App({ data: d }: { data: Snapshot }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question,
-          previous: prior?.id === current.id ? prior.question : undefined,
-          ids: [...new Set(rank(rows, question).map((x) => x.id))].slice(0, 80),
+          history,
+          ids: [
+            ...new Set([
+              ...history.flatMap((h) => h.ids),
+              ...rank(rows, question).map((x) => x.id),
+            ]),
+          ].slice(0, 80),
           version: d.version,
         }),
         signal: AbortSignal.any([
@@ -446,7 +456,7 @@ function App({ data: d }: { data: Snapshot }) {
           "\n" +
           result.ids.map((id: string) => key(get(id)!)).join(" · "),
       );
-      follow({ id: current.id, question, answer: result.answer });
+      follow([...history, { ids: result.ids, question }].slice(-3));
       ask("");
       cite(result.ids);
       if (result.action === "focus" && result.ids[0])
@@ -724,7 +734,7 @@ function App({ data: d }: { data: Snapshot }) {
                         abort.current?.abort();
                         cite([]);
                         respond("");
-                        follow(null);
+                        follow([]);
                         lock(!scope);
                       }}
                     />
@@ -745,8 +755,22 @@ function App({ data: d }: { data: Snapshot }) {
                     />
                     <button>↗</button>
                   </form>
-                  {prior && prior.id === current.id && (
-                    <small>{prior.question}</small>
+                  <small>/stats · /compare · /evidence #123</small>
+                  {context(turns, scope ? [current] : filtered).map((x, i) => (
+                    <p key={i}>
+                      <small>{x.question}</small>
+                    </p>
+                  ))}
+                  {!!turns.length && (
+                    <button
+                      onClick={() => {
+                        follow([]);
+                        cite([]);
+                        respond("");
+                      }}
+                    >
+                      {t("Clear context", "清除上下文")}
+                    </button>
                   )}
                   <p aria-live="polite">{reply}</p>
                   {reply === "…" && (

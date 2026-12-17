@@ -89,3 +89,21 @@ test("serialized input stays bounded and keeps commit evidence", () => {
   assert.ok(Buffer.byteLength(JSON.stringify(rows)) <= 4096);
   assert.deepEqual(rows[0].evidence, [["Commit abc", "dev"]]);
 });
+
+import { tool, context } from "../packages/core/tools.ts";
+test("tools count and compare only scoped activities; history cannot smuggle another id", async () => {
+  const rows = snapshot.items.slice(0, 1);
+  assert.match(tool("/stats", rows, false)!.answer, /1 PRs/);
+  assert.equal(tool("/compare #111", rows, false)!.ids.length, 0);
+  const history = [{ ids: ["pr111"], question: "other repo" }];
+  assert.deepEqual(context(history, rows), []);
+  let calls = 0;
+  await assert.rejects(
+    answer(snapshot, { ...input, history }, cfg, async () => {
+      calls++;
+      return true;
+    }),
+    /invalid scope/,
+  );
+  assert.equal(calls, 0);
+});
