@@ -57,6 +57,12 @@ export type Config = {
   releases?: Record<string, string>;
 };
 export type Snapshot = {
+  changes?: {
+    id: string;
+    oldState: string | null;
+    newState: string;
+    at: string;
+  }[];
   localModel?: { model: string; effort?: string };
   user: string;
   demo: boolean;

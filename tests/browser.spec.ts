@@ -184,3 +184,21 @@ test("portable Studio round trips a local draft without writing browser storage 
   expect(read.steps[1].camera).toBe("pan");
   expect(read.tracks).toEqual(["PRIVATE"]);
 });
+test("review queue jumps to changed step and disallows unsupported approval", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (r) => {
+    const resp = await r.fetch(),
+      d = await resp.json();
+    Object.assign(d.tours[0].steps[1], { expectation: "checksPassed" });
+    await r.fulfill({ json: d });
+  });
+  await page.goto("/");
+  await page
+    .getByText(/Step 2$/)
+    .first()
+    .click();
+  await expect(page.locator(".clips [aria-current=true]")).toContainText("02");
+  await page.locator("input[type=checkbox]").check();
+  await expect(page.getByText("Export approved tours")).toBeDisabled();
+});

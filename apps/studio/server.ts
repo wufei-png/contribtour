@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { localAnswers } from "../ask/service.ts";
@@ -61,6 +62,32 @@ createServer(async (req, res) => {
     );
     if (file === "/data.json") {
       const data = JSON.parse(bytes.toString());
+      if (url === "/data.json" && /^[a-z0-9-]+$/i.test(data.user)) {
+        const name = data.demo
+          ? "fixture"
+          : "github-" + data.user.toLowerCase();
+        try {
+          const db = new DatabaseSync(".atlas/" + name + ".sqlite", {
+            readOnly: true,
+          });
+          try {
+            if (
+              db.prepare("select version from watermark").get()?.version ===
+              data.version
+            ) {
+              data.changes = db
+                .prepare(
+                  "select id,oldState,newState,at from events order by seq desc limit 100",
+                )
+                .all();
+            }
+          } finally {
+            db.close();
+          }
+        } catch {
+          /* Detached snapshot; no matching local journal. */
+        }
+      }
       data.ask = enabled ? "/ask" : "";
       if (enabled)
         data.localModel = {

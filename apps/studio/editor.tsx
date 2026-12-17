@@ -136,10 +136,10 @@ function Studio({ data: d }: { data: Snapshot }) {
       steps: tour.steps.map((s, i) => (i === index ? { ...s, ...fields } : s)),
     });
   }
-  function restore(doc: Tour) {
+  function restore(doc: Tour, at = 0) {
     try {
       project(doc, d.items);
-      edit(doc, 0);
+      edit(doc, at);
     } catch {
       notify(
         t(
@@ -254,6 +254,30 @@ function Studio({ data: d }: { data: Snapshot }) {
   );
   const conflicts = tour.steps.filter((s) => conflict(s, lookup(s.ref)!));
   const stale = tour.steps.some((s) => outdated(s, lookup(s.ref)!));
+  const queue = useMemo(
+    () =>
+      d.tours
+        .filter((x, i, list) => i === list.findIndex((y) => y.id === x.id))
+        .flatMap((x) =>
+          x.steps.flatMap((s, i) =>
+            outdated(s, lookup(s.ref)!) ? [{ doc: x, i }] : [],
+          ),
+        ),
+    [d],
+  );
+  function openRevision(x: Tour, i = 0) {
+    restore(
+      {
+        ...x,
+        id: d.demo && by.has(x.id) ? crypto.randomUUID() : x.id,
+        version:
+          Math.max(
+            ...d.tours.filter((t) => t.id === x.id).map((t) => t.version),
+          ) + 1,
+      },
+      i,
+    );
+  }
   if (!d.items.length) return <main>No records in this snapshot.</main>;
   return (
     <main className="studio">
@@ -512,18 +536,62 @@ function Studio({ data: d }: { data: Snapshot }) {
           ) : (
             <p>{t("No matches", "无匹配记录")}</p>
           )}
+          <details open={queue.length > 0}>
+            <summary>
+              {t("Review queue", "待复核")} · {queue.length}
+            </summary>
+            {queue.map(({ doc, i }) => (
+              <button
+                key={doc.id + ":" + i}
+                onClick={() => openRevision(doc, i)}
+              >
+                {doc.title} · {t("Step", "步骤")} {i + 1}
+              </button>
+            ))}
+            {!queue.length && (
+              <p>
+                {t(
+                  "No changed references in latest tours.",
+                  "最新导览没有待复核的引用。",
+                )}
+              </p>
+            )}
+          </details>
+          {d.changes && (
+            <details>
+              <summary>
+                {t("Recent changes", "变更记录")} · {d.changes.length}
+              </summary>
+              {d.changes.map((e, i) => {
+                const r = lookup(e.id);
+                return (
+                  r && (
+                    <button
+                      key={i}
+                      onClick={() => {
+                        search("");
+                        choose(e.id);
+                      }}
+                    >
+                      {key(r)} ·{" "}
+                      {e.oldState === e.newState
+                        ? t("Metadata updated", "资料更新")
+                        : (e.oldState || t("New", "新增")) +
+                          " → " +
+                          e.newState}{" "}
+                      <small>{e.at.slice(0, 10)}</small>
+                    </button>
+                  )
+                );
+              })}
+            </details>
+          )}
           <h3>{t("Saved tours", "已有导览")}</h3>
           {d.tours.map((x) => (
             <button
               className="saved"
               key={x.id + x.version}
-              onClick={() =>
-                restore({
-                  ...x,
-                  id: d.demo && by.has(x.id) ? crypto.randomUUID() : x.id,
-                  version: x.version + 1,
-                })
-              }
+              onClick={() => openRevision(x)}
             >
               <small>
                 {x.steps.length} {t("steps", "步")}　↗
