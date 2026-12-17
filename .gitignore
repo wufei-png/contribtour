@@ -7,3 +7,4 @@ dist/
 *.sqlite*
 .DS_Store
 apps/site/public/data.json
+apps/studio/dist/

@@ -1,0 +1,189 @@
+import { execFileSync } from "node:child_process";
+import { isDirect, topic, type Activity } from "../../packages/core/index.ts";
+function api(query: string, variables: Record<string, unknown>): any {
+  const result = JSON.parse(
+    execFileSync("gh", ["api", "graphql", "--input", "-"], {
+      input: JSON.stringify({ query, variables }),
+      encoding: "utf8",
+      timeout: 60000,
+      maxBuffer: 16000000,
+    }),
+  );
+  if (result.errors) throw Error("GitHub returned incomplete data");
+  return result.data;
+}
+export function search(
+  q: string,
+  lo = 0,
+  hi = Math.floor(Date.now() / 1000),
+  run = api,
+): string[] {
+  const iso = (v: number) =>
+    new Date(v * 1000).toISOString().replace(".000Z", "Z");
+  let next = null,
+    count = -1;
+  const ids: string[] = [];
+  do {
+    const page: any = run(
+      "query($q:String!,$cursor:String){search(type:ISSUE,query:$q,first:100,after:$cursor){issueCount pageInfo{hasNextPage endCursor} nodes{...on Issue{id} ...on PullRequest{id}}}}",
+      { q: q + " created:" + iso(lo) + ".." + iso(hi), cursor: next },
+    ).search;
+    if (page.issueCount > 990) {
+      if (lo >= hi) throw Error("Unsplittable search window");
+      const mid = Math.floor((lo + hi) / 2);
+      return [
+        ...new Set([
+          ...search(q, lo, mid, run),
+          ...search(q, mid + 1, hi, run),
+        ]),
+      ];
+    }
+    if (count >= 0 && page.issueCount !== count)
+      throw Error("Search changed during pagination");
+    count = page.issueCount;
+    ids.push(...page.nodes.map((n: any) => n.id));
+    next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (next);
+  if (
+    new Set(ids).size !== count ||
+    ids.length !== count ||
+    ids.some((i) => !i)
+  )
+    throw Error("Incomplete search");
+  return ids;
+}
+const common =
+  "id number state title url createdAt author{login __typename} repository{visibility nameWithOwner}";
+const details =
+  "query($ids:[ID!]!){nodes(ids:$ids){... on Issue{" +
+  common +
+  "} ... on PullRequest{" +
+  common +
+  `
+ mergedBy{login __typename}
+ closingIssuesReferences(first:25){pageInfo{hasNextPage} nodes{
+ id number state title url repository{visibility nameWithOwner} author{login}
+ timelineItems(last:1,itemTypes:[CLOSED_EVENT]){nodes{...on ClosedEvent{closer{...on PullRequest{id}}}}}
+ }}
+ reviews(first:60){pageInfo{hasNextPage} nodes{id state submittedAt url author{login __typename}}}
+ commits(first:15){pageInfo{hasNextPage} nodes{commit{oid url authors(first:5){nodes{user{login}} pageInfo{hasNextPage}}}}}
+ files(first:10){pageInfo{hasNextPage} nodes{path}}
+}}}`;
+export function collect(user: string) {
+  if (!/^[a-z0-9-]{1,39}$/i.test(user)) throw Error("Invalid GitHub login");
+  const account = api("query($u:String!){user(login:$u){login}}", { u: user })
+    .user.login;
+  const scope = " is:public -user:" + account;
+  const prs = search("is:pr author:" + account + scope),
+    issues = search("is:issue author:" + account + scope);
+  const reviews = new Set(search("is:pr reviewed-by:" + account + scope));
+  const ids = [...new Set([...prs, ...issues, ...reviews])],
+    rows: Activity[] = [],
+    partial: string[] = [];
+  for (let start = 0; start < ids.length; start += 10) {
+    const batch = ids.slice(start, start + 10),
+      nodes = api(details, { ids: batch }).nodes;
+    if (nodes.length !== batch.length) throw Error("Missing objects");
+    for (const [j, n] of nodes.entries()) {
+      if (
+        !n ||
+        n.id !== batch[j] ||
+        n.repository.visibility !== "PUBLIC" ||
+        n.repository.nameWithOwner.split("/")[0].toLowerCase() ===
+          account.toLowerCase()
+      )
+        throw Error("Visibility changed");
+      const repo = n.repository.nameWithOwner,
+        label = repo + "#" + n.number;
+      const bounded = (obj: any, kind: string) => {
+        if (obj?.pageInfo?.hasNextPage) partial.push(label + " " + kind);
+        return obj?.nodes || [];
+      };
+      let rr = bounded(n.reviews, "reviews");
+      if (reviews.has(n.id) && n.reviews.pageInfo.hasNextPage) {
+        let cursor = null;
+        rr = [];
+        do {
+          const page: any = api(
+            "query($id:ID!,$c:String){node(id:$id){...on PullRequest{reviews(first:100,after:$c){nodes{id state submittedAt url author{login __typename}}pageInfo{hasNextPage endCursor}}}}}",
+            { id: n.id, c: cursor },
+          ).node.reviews;
+          rr.push(...page.nodes);
+          cursor = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+        } while (cursor);
+      }
+      const actors: Activity["actors"] = [],
+        evidence: Activity["evidence"] = [];
+      const add = (x: any, role: string) => {
+        if (
+          x?.login &&
+          !actors.some((a) => a.name === x.login && a.role === role)
+        )
+          actors.push({
+            name: x.login,
+            role,
+            bot: x.__typename === "Bot" || x.login.endsWith("[bot]"),
+          });
+      };
+      add(n.author, "AUTHOR");
+      add(n.mergedBy, "MERGED");
+      for (const r of rr) if (r.submittedAt) add(r.author, r.state);
+      for (const { commit: c } of bounded(n.commits, "commits")) {
+        const names = bounded(c.authors, "coauthors")
+          .map((a: any) => a.user?.login)
+          .filter(Boolean);
+        names.forEach((login: string) => add({ login }, "COMMIT"));
+        evidence.push({
+          label: "Commit " + c.oid.slice(0, 8) + " · " + names.join(", "),
+          url: c.url,
+        });
+      }
+      for (const f of bounded(n.files, "files"))
+        evidence.push({ label: "Diff · " + f.path, url: n.url + "/files" });
+      const base: Activity = {
+        repo,
+        id: n.id,
+        number: n.number,
+        title: n.title,
+        topic: topic(n.title),
+        state: n.state,
+        date: n.createdAt.slice(0, 10),
+        url: n.url,
+        kind: n.commits ? "pr" : "issue",
+        actors,
+        evidence,
+        issues: bounded(n.closingIssuesReferences, "references")
+          .filter((x: any) => x?.repository.visibility === "PUBLIC")
+          .map((x: any) => ({
+            name: x.repository.nameWithOwner + "#" + x.number,
+            title: x.title,
+            url: x.url,
+            direct: isDirect(x, n),
+            other: !!x.author && x.author.login !== account,
+            state: x.state,
+          })),
+      };
+      if (n.author?.login === account) rows.push(base);
+      else if (!reviews.has(n.id)) throw Error("Author mismatch");
+      if (reviews.has(n.id))
+        for (const r of rr)
+          if (r.author?.login === account && r.submittedAt)
+            rows.push({
+              ...base,
+              kind: "review",
+              id: r.id,
+              url: r.url,
+              date: r.submittedAt.slice(0, 10),
+              state: r.state,
+              issues: [],
+            });
+    }
+  }
+  return {
+    user: account,
+    items: [...new Map(rows.map((x) => [x.id, x])).values()].sort((a, b) =>
+      b.date.localeCompare(a.date),
+    ),
+    partial: [...new Set(partial)],
+  };
+}

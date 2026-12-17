@@ -1,0 +1,129 @@
+export type Activity = {
+  id: string;
+  repo: string;
+  number: number;
+  title: string;
+  kind: "pr" | "issue" | "review";
+  state: string;
+  date: string;
+  url: string;
+  // The subject of a review or PR can have multiple participants.
+  actors: { name: string; role: string; bot?: boolean }[];
+  issues: {
+    name: string;
+    title: string;
+    url: string;
+    direct: boolean;
+    other: boolean;
+    state: string;
+  }[];
+  evidence: { label: string; url: string }[];
+  topic?: string;
+};
+export type Step = {
+  id: string;
+  ref: string;
+  text: string;
+  seconds: number;
+  zh?: string;
+  source?: string;
+  [key: string]: unknown;
+};
+export type Tour = {
+  id: string;
+  version: number;
+  title: string;
+  steps: Step[];
+  [key: string]: unknown;
+};
+export type Config = {
+  user: string;
+  network: boolean;
+  excludedAccounts: string[];
+  excludeBots: boolean;
+  withdraw: string[];
+  ask: string;
+  repos?: string[];
+};
+export type Snapshot = {
+  user: string;
+  demo: boolean;
+  version: string;
+  at: string;
+  items: Activity[];
+  network: boolean;
+  ask: string;
+  tours: Tour[];
+  partial: string[];
+};
+export const key = (x: Activity) => x.repo + "#" + x.number;
+export function stats(items: Activity[]) {
+  const prs = items.filter((i) => i.kind === "pr");
+  return [
+    new Set(items.map((i) => i.repo)).size,
+    prs.length,
+    prs.filter((i) => i.state === "MERGED").length,
+    items.filter((i) => i.kind === "issue").length,
+    items.filter((i) => i.kind === "review").length,
+    new Set(
+      prs
+        .filter((i) => i.state === "MERGED")
+        .flatMap((i) =>
+          i.issues
+            .filter((s) => s.other && s.direct)
+            .map((s) => s.url || s.name),
+        ),
+    ).size,
+  ];
+}
+export function matches(i: Activity, query: string) {
+  const text = [key(i), i.title, i.topic, ...i.issues.map((r) => r.title)]
+    .join(" ")
+    .toLowerCase();
+  return query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .every((q) => {
+      if (/^#\d+$/.test(q)) return i.number === Number(q.slice(1));
+      if (["流式", "stream", "断线", "断开"].includes(q))
+        return (
+          /\b(stream(s|ing|ed)?|sse|disconnect\w*)\b/.test(text) ||
+          text.includes("流式")
+        );
+      return text.includes(q);
+    });
+}
+export function publish(rows: Activity[], cfg: Config) {
+  const banned = new Set(cfg.excludedAccounts.map((n) => n.toLowerCase()));
+  const ok = (id: string, label: string, url: string) =>
+    ![id, label, url].some((v) => cfg.withdraw.includes(v));
+  return rows
+    .filter(
+      (r) =>
+        ok(r.id, key(r), r.url) && (!cfg.repos || cfg.repos.includes(r.repo)),
+    )
+    .map((r) => ({
+      ...r,
+      actors: r.actors.filter(
+        (a) => !banned.has(a.name.toLowerCase()) && !(cfg.excludeBots && a.bot),
+      ),
+      issues: r.issues.filter((x) => ok(x.name, x.name, x.url)),
+      evidence: r.evidence.filter((e) => !cfg.withdraw.includes(e.url)),
+    }));
+}
+export function isDirect(issue: any, pr: any) {
+  return (
+    pr.state === "MERGED" &&
+    issue.state === "CLOSED" &&
+    issue.timelineItems?.nodes.at(-1)?.closer?.id === pr.id
+  );
+}
+export function topic(title: string) {
+  if (/stream|http|replay|timeout|session|retry|connect/i.test(title))
+    return "Reliability";
+  if (/eval|loss|model|train|token/i.test(title)) return "ML systems";
+  if (/doc|guide|example/i.test(title)) return "Documentation";
+  if (/cli|install|tool|plugin/i.test(title)) return "Developer tools";
+  return "Engineering";
+}

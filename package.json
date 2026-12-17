@@ -1,1 +1,33 @@
-{"name":"contribtour","private":true,"version":"0.1.0-alpha.1","type":"module","license":"Apache-2.0","engines":{"node":">=24.15"},"workspaces":["apps/*","packages/*"],"scripts":{"test":"node --test tests/*.test.ts","check":"tsc --noEmit","collect":"node apps/cli/collect.ts","build":"npm run collect && vite build apps/site --base ./ && node apps/cli/studio-build.ts","dev":"vite apps/site","studio":"node apps/studio/server.ts","preview":"vite preview apps/site"},"dependencies":{"@types/node":"^24.19.5","@types/react":"^19.3.4","@types/react-dom":"^19.3.0","prettier":"^3.10.3","react":"^19.3.1","react-dom":"^19.3.1","typescript":"^5.9.3","vite":"^7.3.8"}}
+{
+  "name": "contribtour",
+  "private": true,
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "check": "tsc --noEmit",
+    "collect": "node apps/cli/collect.ts",
+    "build": "npm run collect && vite build apps/site --base ./ && node apps/cli/studio-build.ts",
+    "dev": "vite apps/site",
+    "studio": "node apps/studio/server.ts",
+    "preview": "vite preview apps/site"
+  },
+  "dependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}
