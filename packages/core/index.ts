@@ -46,6 +46,7 @@ export type Config = {
   repos?: string[];
 };
 export type Snapshot = {
+  localModel?: { model: string; effort?: string };
   user: string;
   demo: boolean;
   version: string;

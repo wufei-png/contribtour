@@ -5,6 +5,7 @@ const port = Number(process.env.STUDIO_PORT || 4218);
 const host = "127.0.0.1:" + port;
 const root = "apps/site/dist/";
 const snapshot = process.env.ATLAS_SNAPSHOT || root + "data.json";
+const enabled = Boolean(process.env.MODEL_URL && process.env.MODEL);
 const mime: Record<string, string> = {
   html: "text/html",
   js: "text/javascript",
@@ -31,6 +32,8 @@ createServer(async (req, res) => {
           MODEL_URL: process.env.MODEL_URL,
           MODEL: process.env.MODEL,
           MODEL_KEY: process.env.MODEL_KEY,
+          MODEL_EFFORT: process.env.MODEL_EFFORT,
+          VERIFY_ROUTE: process.env.VERIFY_ROUTE,
         },
         async () => true,
       );
@@ -55,9 +58,18 @@ createServer(async (req, res) => {
       "Content-Type",
       mime[file.split(".").pop()!] || "application/octet-stream",
     );
-    res.end(bytes);
-  } catch {
-    res.writeHead(404);
+    if (file === "/data.json") {
+      const data = JSON.parse(bytes.toString());
+      data.ask = enabled ? "/ask" : "";
+      if (enabled)
+        data.localModel = {
+          model: process.env.MODEL,
+          effort: process.env.MODEL_EFFORT,
+        };
+      res.end(JSON.stringify(data));
+    } else res.end(bytes);
+  } catch (error) {
+    res.writeHead(req.method === "POST" ? 503 : 404);
     res.end("{}");
   }
 }).listen(port, "127.0.0.1", () => console.log("Studio http://" + host));
