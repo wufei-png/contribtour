@@ -92,8 +92,12 @@ export function Stage({
   }, [idx, step?.id]);
   if (!item) return null;
   const scene = cue(step, item, zh);
-  const issue = item.issues[0];
-  const check = item.evidence.find((e) => e.check)?.check;
+  const issue =
+    item.issues.find((x) => step.source && x.url === step.source) ??
+    item.issues[0];
+  const check =
+    item.evidence.find((e) => step.source && e.url === step.source && e.check)
+      ?.check ?? item.evidence.find((e) => e.check)?.check;
   const left = [
     item.kind.toUpperCase() + " #" + item.number,
     item.date,
@@ -132,61 +136,65 @@ export function Stage({
         </span>
       </div>
       <div className="scene-art" key={step.id}>
-        <svg
-          style={{ transform: "scale(" + (step.zoom || 1) + ")" }}
-          viewBox="0 0 580 175"
-          preserveAspectRatio="xMidYMid meet"
-          aria-hidden="true"
-        >
-          <path
-            className="wire"
-            d="M0 89 H90 C180 89 188 88 230 88 H350 C413 88 410 89 491 89 H580"
-          />
-          <path
-            className="wire"
-            d="M5 139 H100 C180 139 167 88 245 88 H329 C412 88 406 39 491 39 H580 M5 39 H100 C180 39 167 88 245 88 H329 C412 88 406 139 491 139 H580"
-          />
-          <path
-            className="signal"
-            d="M0 139 H100 C180 139 167 88 245 88 H329 C412 88 406 39 491 39 H580"
-          />
-          {[39, 89, 139].map((y, i) => (
-            <g key={y}>
-              <text
-                className="signal-label"
-                x="98"
-                y={y - 11}
-                textAnchor="middle"
-              >
-                {left[i]}
+        <div className="signal-stage">
+          <svg
+            viewBox="0 0 580 175"
+            preserveAspectRatio="xMidYMid meet"
+            aria-hidden="true"
+          >
+            <path
+              className="wire"
+              d="M0 89 H90 C180 89 188 88 230 88 H350 C413 88 410 89 491 89 H580"
+            />
+            <path
+              className="wire"
+              d="M5 139 H100 C180 139 167 88 245 88 H329 C412 88 406 39 491 39 H580 M5 39 H100 C180 39 167 88 245 88 H329 C412 88 406 139 491 139 H580"
+            />
+            <path
+              className="signal"
+              d="M0 139 H100 C180 139 167 88 245 88 H329 C412 88 406 39 491 39 H580"
+            />
+            {[39, 89, 139].map((y) => (
+              <g key={y}>
+                <circle cx="98" cy={y} r="4" />
+                <circle cx="490" cy={y} r="4" />
+              </g>
+            ))}
+            <g
+              style={{
+                transformOrigin: "290px 88px",
+                transform: "scale(" + (step.zoom || 1) + ")",
+              }}
+            >
+              <circle className="orbit" cx="290" cy="88" r="75" />
+              <circle
+                className="halo"
+                cx="290"
+                cy="88"
+                r="61"
+                pathLength="100"
+                strokeDasharray={pct + " 100"}
+                transform="rotate(-90 290 88)"
+              />
+              <circle className="core" cx="290" cy="88" r="51" />
+              <text x="290" y="100" textAnchor="middle">
+                {String(idx + 1).padStart(2, "0")}
               </text>
-              <text
-                className="signal-label"
-                x="490"
-                y={y - 11}
-                textAnchor="middle"
-              >
-                {right[i]}
-              </text>
-              <circle cx="98" cy={y} r="4" />
-              <circle cx="490" cy={y} r="4" />
             </g>
+          </svg>
+          {[left, right].map((labels, side) => (
+            <div
+              key={side}
+              className={"signal-labels " + (side ? "ends" : "starts")}
+            >
+              {labels.map((label, i) => (
+                <span key={i} title={label}>
+                  {label}
+                </span>
+              ))}
+            </div>
           ))}
-          <circle className="orbit" cx="290" cy="88" r="75" />
-          <circle
-            className="halo"
-            cx="290"
-            cy="88"
-            r="61"
-            pathLength="100"
-            strokeDasharray={pct + " 100"}
-            transform="rotate(-90 290 88)"
-          />
-          <circle className="core" cx="290" cy="88" r="51" />
-          <text x="290" y="100" textAnchor="middle">
-            {String(idx + 1).padStart(2, "0")}
-          </text>
-        </svg>
+        </div>
         <div className="cue-heading">
           {scene.icon}　{scene.title}
         </div>

@@ -1,5 +1,5 @@
-import React from "react";
-import type { Clip } from "../../packages/player/media.ts";
+import React, { useState } from "react";
+import { validAudio, type Clip } from "../../packages/player/media.ts";
 export function Mixer({
   tracks = [],
   duration,
@@ -12,6 +12,7 @@ export function Mixer({
   zh: boolean;
 }) {
   const t = (a: string, b: string) => (zh ? b : a);
+  const [name, type] = useState("");
   return (
     <details className="mixer">
       <summary>
@@ -95,13 +96,21 @@ export function Mixer({
           </fieldset>
         );
       })}
+      <label>
+        {t("New track filename", "新音轨文件名")}{" "}
+        <input
+          value={name}
+          placeholder="music.mp3"
+          onChange={(e) => type(e.target.value)}
+        />
+      </label>
       <button
-        disabled={tracks.length >= 16}
-        onClick={() =>
+        disabled={tracks.length >= 16 || !validAudio(name)}
+        onClick={() => {
           change([
             ...tracks,
             {
-              file: "music.mp3",
+              file: name,
               start: 0,
               length: duration,
               offset: 0,
@@ -109,11 +118,20 @@ export function Mixer({
               gain: 0.25,
               muted: false,
             },
-          ])
-        }
+          ]);
+          type("");
+        }}
       >
         {t("Add track", "添加音轨")}
       </button>
+      {name && !validAudio(name) && (
+        <p role="alert">
+          {t(
+            "Use letters, digits, - or _ and an mp3, wav, ogg or m4a extension.",
+            "请使用英文字母、数字、短横线或下划线，以及 mp3、wav、ogg 或 m4a 扩展名。",
+          )}
+        </p>
+      )}
     </details>
   );
 }

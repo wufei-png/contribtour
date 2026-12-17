@@ -213,6 +213,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     : ["Repos", "PRs", "Merged", "Issues", "Reviews", "Community fixes"];
   function change(obj: Record<string, string>, replace = false) {
     abort.current?.abort();
+    if (reply === "…" || /^(Model download|模型下载) /.test(reply)) respond("");
     if (
       panel === "ask" &&
       Object.keys(obj).some((k) =>

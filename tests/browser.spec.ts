@@ -485,3 +485,124 @@ test("mobile planner, timed code, undo and draft recovery stay usable at 360px",
     ),
   ).toBe(true);
 });
+
+test("mixer requires a real filename before inserting a track", async ({
+  page,
+}) => {
+  const files: string[] = [];
+  await page.route("**/audio/**", async (r) => {
+    files.push(r.request().url());
+    await r.abort();
+  });
+  await page.goto("/");
+  await page.getByText(/Add case/).click();
+  await page.locator(".mixer summary").click();
+  const add = page.getByRole("button", { name: "Add track" });
+  await expect(add).toBeDisabled();
+  await page.getByLabel("New track filename").fill("../private.wav");
+  await expect(add).toBeDisabled();
+  expect(files).toEqual([]);
+  await page.getByLabel("New track filename").fill("intro.wav");
+  await add.click();
+  await expect(page.getByText(/Audio unavailable/)).toBeVisible();
+  await page.getByRole("button", { name: "Remove track" }).click();
+  await expect(page.locator(".mixer fieldset")).toHaveCount(0);
+});
+test("guided research respects selected evidence and can return to the tour", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  await page.locator(".actions button").nth(1).click();
+  await page.getByLabel("Selected item only").uncheck();
+  await page.getByText(/Guided research/).click();
+  await page.getByText("Find connections").click();
+  await page.locator("aside details input[type=checkbox]").first().check();
+  await page.getByText("Calculate & inspect").click();
+  await page.getByText("Open comparison").click();
+  await expect(page.locator(".compareRow")).toHaveCount(2);
+  await page.getByText(/Back to tour/).click();
+  await expect(page.locator("aside")).toHaveCount(0);
+});
+test("AI director never imports model prose and only appends on approval", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({
+      json: { ...(await res.json()), localModel: { model: "fixture" } },
+    });
+  });
+  await page.route("**/ask", async (route) => {
+    const input = route.request().postDataJSON();
+    expect(input.ids.length).toBeLessThanOrEqual(5);
+    await route.fulfill({
+      json: {
+        action: "none",
+        answer: "UNTRUSTED_MODEL_TEXT",
+        ids: [input.ids[0]],
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByText("Plan a tour", { exact: true }).click();
+  await page.getByText(/AI director/).click();
+  await page.getByLabel("Tour goal").fill("Reliability");
+  await page.getByText("Suggest order").click();
+  const append = page.getByText(/Append proposed order/);
+  await expect(append).toBeVisible();
+  await expect(page.locator(".clips button")).toHaveCount(0);
+  await append.click();
+  await expect(page.locator(".clips button").first()).toBeVisible();
+  await expect(page.locator(".clips")).not.toContainText(
+    "UNTRUSTED_MODEL_TEXT",
+  );
+  await expect(page.getByText("Export approved tours")).toBeDisabled();
+});
+test("browser AI remains opt-in and never sends the question to the configured server on failure", async ({
+  page,
+}) => {
+  let sent = 0;
+  await page.addInitScript(() =>
+    Object.defineProperty(globalThis, "LanguageModel", {
+      configurable: true,
+      value: {
+        create: async () => {
+          throw Error("offline");
+        },
+      },
+    }),
+  );
+  await page.route("**/data.json", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ json: { ...(await res.json()), ask: "/ask" } });
+  });
+  await page.route("**/ask", async (r) => {
+    sent++;
+    await r.abort();
+  });
+  await page.goto("/preview/#lang=en");
+  await page.getByText("Ask AI", { exact: true }).click();
+  const opt = page.getByLabel(/Use on-device AI/);
+  await expect(opt).not.toBeChecked();
+  await opt.check();
+  await page.locator("aside form input").fill("Explain");
+  await page.locator("aside form button").click();
+  await expect(page.locator("aside [aria-live]")).toContainText(
+    "On-device answer unavailable",
+  );
+  expect(sent).toBe(0);
+});
+test("filtered milestone card downloads a nonempty PNG", async ({ page }) => {
+  await page.goto("/preview/#lang=en");
+  await page.locator(".history>summary").click();
+  await page.locator(".history details").first().locator("summary").click();
+  const file = page.waitForEvent("download");
+  await page.getByText(/Download card/).click();
+  const download = await file;
+  expect(download.suggestedFilename()).toBe("contribtour.png");
+  const bytes = await (
+    await import("node:fs/promises")
+  ).readFile(await download.path());
+  expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+  expect(bytes.readUInt32BE(16)).toBe(1200);
+});

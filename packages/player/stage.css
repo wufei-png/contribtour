@@ -164,3 +164,71 @@
     monospace;
   fill: #dbe7f2;
 }
+.signal-stage {
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+}
+.signal-stage svg {
+  display: block;
+  overflow: visible;
+}
+.signal-labels {
+  position: absolute;
+  top: 50%;
+  width: 33%;
+  height: min(26cqw, 85%);
+  transform: translateY(-57%);
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+}
+.signal-labels.starts {
+  left: 0;
+}
+.signal-labels.ends {
+  right: 0;
+}
+.signal-labels span {
+  margin: auto;
+  color: #e2eef8;
+  background: #0e1d2bdf;
+  max-width: 100%;
+  border-radius: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font:
+    500 clamp(10px, 2cqw, 14px)/1.5 ui-monospace,
+    monospace;
+  padding: 1px 5px;
+}
+.signal-labels span:empty {
+  visibility: hidden;
+}
+.scene-art .core {
+  stroke-width: 1.5;
+}
+.storyboard .path button {
+  min-width: 0;
+}
+.storyboard .path small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+@media (max-width: 550px) {
+  .scene-art .cue-heading {
+    font-size: 16px;
+  }
+  .scene-art .cue-name {
+    font-size: 12px;
+  }
+  .storyboard .path button {
+    flex-basis: 132px;
+    padding: 8px;
+  }
+}

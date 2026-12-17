@@ -317,23 +317,15 @@ function sunChart(mount, groups, pick, selected) {
   ];
   chart.setOption({
     animation: !reduce,
-    title: {
-      text: String(count),
-      subtext: groups.length + (chinese() ? " 个仓库" : " repos"),
-      left: "center",
-      top: "center",
-      textStyle: { color: "#fff", fontSize: 32 },
-      subtextStyle: { color: "#acbdd9", fontSize: 13 },
-    },
     series: [
       {
         type: "sunburst",
-        radius: ["24%", "92%"],
+        radius: ["31%", "92%"],
         sort: null,
         nodeClick: false,
         emphasis: { focus: "ancestor" },
         itemStyle: { borderColor: "#0d1423", borderWidth: 1 },
-        levels: [{}, { radius: ["24%", "69%"] }, { radius: ["69%", "92%"] }],
+        levels: [{}, { radius: ["31%", "69%"] }, { radius: ["69%", "92%"] }],
         data: groups.map(([repo, rows], i) => ({
           id: repo,
           name: repo.split("/")[1],
@@ -345,8 +337,8 @@ function sunChart(mount, groups, pick, selected) {
             color: "#fff",
             width: Math.min(
               132,
-              mount.clientWidth * 0.18,
-              mount.clientHeight * 0.18,
+              mount.clientWidth * 0.15,
+              mount.clientHeight * 0.15,
             ),
             overflow: "truncate",
           },
@@ -371,6 +363,12 @@ function sunChart(mount, groups, pick, selected) {
       },
     ],
   });
+  const center = document.createElement("div");
+  center.className = "sun-count";
+  const value = document.createElement("b");
+  value.textContent = String(count);
+  center.append(value, groups.length + (chinese() ? " 个仓库" : " repos"));
+  mount.append(center);
   chart.on("click", (e) => {
     if (e.data?.id) pick(e.data.id);
   });

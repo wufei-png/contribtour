@@ -918,3 +918,33 @@ summary::marker {
     gap: 5px;
   }
 }
+#stage {
+  container-type: size;
+}
+.sun-count {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  white-space: nowrap;
+  color: #b3c8df;
+  pointer-events: none;
+  font-size: clamp(10px, 3.3cqmin, 14px);
+}
+.sun-count b {
+  display: block;
+  color: white;
+  font-size: clamp(18px, 7cqmin, 34px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 530px) {
+  .canvas > .row:has(#spin:not([hidden])) > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .canvas > .row:has(#spin:not([hidden])) #spin {
+    margin-left: auto;
+  }
+}
