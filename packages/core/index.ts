@@ -8,6 +8,7 @@ export type Activity = {
   date: string;
   createdAt?: string;
   head?: string;
+  incompleteHistory?: boolean;
   transitions?: { at: string; state: "OPEN" | "CLOSED" | "MERGED" }[];
   url: string;
   // The subject of a review or PR can have multiple participants.

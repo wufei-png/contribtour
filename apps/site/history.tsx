@@ -1,8 +1,10 @@
+import { Practice } from "./practice.tsx";
 import { History as HistoryIcon, Download, ShieldCheck } from "lucide-react";
 import { Growth } from "./growth.tsx";
 import React, { useState, useEffect } from "react";
 import { stats, key, type Activity } from "../../packages/core/index.ts";
 export function History({
+  network,
   user,
   demo,
   all,
@@ -13,6 +15,7 @@ export function History({
   zh,
   at,
 }: {
+  network: boolean;
   user: string;
   demo: boolean;
   all: Activity[];
@@ -135,6 +138,7 @@ export function History({
         </button>
       </div>
       <Growth user={user} demo={demo} rows={rows} zh={zh} at={at} />
+      <Practice network={network} user={user} rows={rows} zh={zh} at={at} />
       {Array.from(topics, ([tag, items]) => {
         const [repos, prs, merged, issues, reviews, closed] = stats(items);
         return (

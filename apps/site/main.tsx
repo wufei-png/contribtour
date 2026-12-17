@@ -1450,6 +1450,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         </small>
       </div>
       <History
+        network={d.network}
         user={d.user}
         demo={d.demo}
         all={all}

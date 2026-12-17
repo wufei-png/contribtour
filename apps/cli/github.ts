@@ -296,6 +296,7 @@ export function collect(user: string) {
         createdAt: n.createdAt,
         head: n.headRefOid,
         transitions: events,
+        incompleteHistory: n.timelineItems?.pageInfo.hasNextPage || undefined,
         id: n.id,
         number: n.number,
         title: n.title,
