@@ -106,3 +106,19 @@ test("reopened issues do not count toward current milestones", () => {
     0,
   );
 });
+import { paths } from "../packages/core/research.ts";
+test("research stays in scope and never joins empty fixture URLs", () => {
+  const rows = demo().items;
+  assert.deepEqual(paths(rows.slice(1), rows[0].id), []);
+  assert.deepEqual(paths([rows[0]], rows[0].id), []);
+  assert.ok(paths(rows, rows[0].id).every((x) => !x.reasons.includes("issue")));
+  const shared = rows
+    .slice(0, 2)
+    .map((r) => ({
+      ...r,
+      issues: [
+        { ...rows[0].issues[0], url: "https://github.com/a/b/issues/2" },
+      ],
+    }));
+  assert.equal(paths(shared, shared[0].id)[0].reasons[0], "issue");
+});

@@ -1,3 +1,4 @@
+import { Research } from "./research.tsx";
 import { report } from "../../packages/player/report.ts";
 import { captionAt } from "../../packages/player/captions.ts";
 import { Excerpt } from "../../packages/player/excerpt.tsx";
@@ -390,13 +391,21 @@ function App({ data: d }: { data: Snapshot }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  async function submit() {
+  async function submit(research?: string[]) {
     abort.current?.abort();
     cite([]);
     const controller = new AbortController();
     abort.current = controller;
-    const rows = scope ? [current] : filtered;
-    const history = context(turns, rows);
+    const allowed = scope ? [current] : filtered;
+    const rows = research
+      ? allowed.filter((r) => research.includes(r.id))
+      : allowed;
+    if (
+      research &&
+      (!rows.length || rows.length !== research.length || rows.length > 5)
+    )
+      return;
+    const history = research ? [] : context(turns, rows);
     const resultLocal = tool(question, rows, zh);
     if (resultLocal) {
       respond(resultLocal.answer);
@@ -434,7 +443,7 @@ function App({ data: d }: { data: Snapshot }) {
       };
       const signal = AbortSignal.any([
         controller.signal,
-        AbortSignal.timeout(device ? 300000 : 50000),
+        AbortSignal.timeout(research ? 30000 : device ? 300000 : 50000),
       ]);
       const res = device
         ? await (
@@ -846,17 +855,29 @@ function App({ data: d }: { data: Snapshot }) {
                     />
                     <button>↗</button>
                   </form>
-                  {(reply === "…" ||
-                    /^(Model download|模型下载) /.test(reply)) && (
-                    <button
-                      onClick={() => {
-                        abort.current?.abort();
-                        respond("");
-                      }}
-                    >
-                      {t("Cancel", "取消")}
-                    </button>
-                  )}
+                  <Research
+                    key={JSON.stringify([
+                      scope,
+                      current.id,
+                      url.toString(),
+                      d.version,
+                    ])}
+                    rows={scope ? [current] : filtered}
+                    seedId={
+                      scope || filtered.includes(current)
+                        ? current.id
+                        : filtered[0]?.id || ""
+                    }
+                    zh={zh}
+                    question={question}
+                    ask={device || d.ask ? (ids) => submit(ids) : undefined}
+                    compare={(ids) => {
+                      abort.current?.abort();
+                      respond("");
+                      cite(ids);
+                      setPanel("compare");
+                    }}
+                  />
                   <small>/stats · /compare · /evidence #123 · /facts</small>
                   {(d.ask || device) && (
                     <button
@@ -890,7 +911,8 @@ function App({ data: d }: { data: Snapshot }) {
                     </button>
                   )}
                   <p aria-live="polite">{reply}</p>
-                  {reply === "…" && (
+                  {(reply === "…" ||
+                    /^(Model download|模型下载) /.test(reply)) && (
                     <button
                       onClick={() => {
                         abort.current?.abort();
