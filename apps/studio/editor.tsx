@@ -10,6 +10,8 @@ import {
 import {
   revision,
   outdated,
+  conflict,
+  expectations,
   changeOrder,
   facts,
   project,
@@ -250,6 +252,7 @@ function Studio({ data: d }: { data: Snapshot }) {
   const invalid = tour.steps.some(
     (s) => !s.text.trim() || s.seconds < 1 || s.seconds > 600,
   );
+  const conflicts = tour.steps.filter((s) => conflict(s, lookup(s.ref)!));
   const stale = tour.steps.some((s) => outdated(s, lookup(s.ref)!));
   if (!d.items.length) return <main>No records in this snapshot.</main>;
   return (
@@ -626,6 +629,30 @@ function Studio({ data: d }: { data: Snapshot }) {
                   />
                 </label>
                 <select
+                  aria-label="Required evidence"
+                  value={active.expectation || ""}
+                  onChange={(e) =>
+                    patch({
+                      expectation: (e.target.value ||
+                        undefined) as Step["expectation"],
+                    })
+                  }
+                >
+                  <option value="">{t("No status claim", "无状态断言")}</option>
+                  {expectations.map((v, i) => (
+                    <option key={v} value={v}>
+                      {zh
+                        ? [
+                            "已合并",
+                            "直接关闭所选问题",
+                            "所选检查成功",
+                            "发布版本含此提交",
+                          ][i]
+                        : v}
+                    </option>
+                  ))}
+                </select>
+                <select
                   aria-label="Provenance"
                   value={active.provenance || "author"}
                   onChange={(e) =>
@@ -797,6 +824,15 @@ function Studio({ data: d }: { data: Snapshot }) {
             </div>
           )}
           <div className="approve">
+            {conflicts.length > 0 && (
+              <p role="alert">
+                {t(
+                  "Unsupported claims — check step sources",
+                  "证据不支持以下步骤，请检查来源",
+                )}{" "}
+                {conflicts.map((s) => tour.steps.indexOf(s) + 1).join(", ")}
+              </p>
+            )}
             {stale && (
               <p>
                 {t(
@@ -825,7 +861,7 @@ function Studio({ data: d }: { data: Snapshot }) {
               )}
             </label>
             <button
-              disabled={!approval || !active || invalid}
+              disabled={!!conflicts.length || !approval || !active || invalid}
               className="play"
               onClick={publish}
             >

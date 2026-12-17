@@ -36,6 +36,7 @@ export type Step = {
   citations?: string[];
   provenance?: "record" | "author" | "analysis" | "unknown";
   revision?: string;
+  expectation?: "merged" | "closedByPR" | "checksPassed" | "releaseAncestor";
   [key: string]: unknown;
 };
 export type Tour = {
@@ -53,6 +54,7 @@ export type Config = {
   withdraw: string[];
   ask: string;
   repos?: string[];
+  releases?: Record<string, string>;
 };
 export type Snapshot = {
   localModel?: { model: string; effort?: string };

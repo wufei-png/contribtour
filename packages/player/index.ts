@@ -116,6 +116,11 @@ export function validate(t: Tour, items: Activity[]) {
       (typeof s.revision !== "string" || !/^[a-f0-9]{1,8}$/.test(s.revision))
     )
       throw Error("Invalid revision");
+    if (
+      s.expectation !== undefined &&
+      !expectations.some((x) => x === s.expectation)
+    )
+      throw Error("Invalid condition");
     ids.add(s.id);
   }
 }
@@ -137,10 +142,12 @@ export function project(t: Tour, items: Activity[]): Tour {
         scene,
         citations,
         provenance,
+        expectation,
         revision,
       }) => ({
         citations,
         provenance,
+        expectation,
         revision,
         scene,
         fingerprint:
@@ -200,6 +207,7 @@ export function revision(s: Step, r: Activity) {
       s.zh,
       s.provenance,
       s.scene,
+      ...(s.expectation ? [s.expectation] : []),
       refs.map((url) =>
         url === r.url
           ? basis(r)
@@ -215,8 +223,43 @@ export function revision(s: Step, r: Activity) {
 export function outdated(s: Step, r: Activity) {
   return (
     !available(s, r) ||
+    conflict(s, r) ||
     (s.revision
       ? s.revision !== revision(s, r)
       : Boolean(s.fingerprint && s.fingerprint !== basis(r)))
   );
+}
+
+export const expectations = [
+  "merged",
+  "closedByPR",
+  "checksPassed",
+  "releaseAncestor",
+] as const;
+export function conflict(s: Step, r: Activity) {
+  switch (s.expectation) {
+    case "merged":
+      return r.kind !== "pr" || r.state !== "MERGED";
+    case "closedByPR":
+      return (
+        r.kind !== "pr" ||
+        r.state !== "MERGED" ||
+        !r.issues.some(
+          (i) => i.url === s.source && i.direct && i.state === "CLOSED",
+        )
+      );
+    case "checksPassed":
+      return !r.evidence.some(
+        (e) => e.url === s.source && e.check === "SUCCESS" && e.sha,
+      );
+    case "releaseAncestor":
+      return !r.evidence.some(
+        (e) =>
+          e.url === s.source &&
+          e.label.startsWith("Release ancestry · ") &&
+          e.sha,
+      );
+    default:
+      return false;
+  }
 }

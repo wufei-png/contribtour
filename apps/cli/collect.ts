@@ -1,3 +1,4 @@
+import { addReleases } from "./releases.ts";
 import { reconcile } from "./index-store.ts";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
@@ -34,7 +35,9 @@ const user =
 const sample = user === "demo";
 if (!user) throw Error("Missing user");
 const result = sample ? demo() : collect(user);
-const items = publish(result.items, cfg);
+const selected = publish(result.items, cfg);
+if (!sample && cfg.releases) addReleases(selected, cfg.releases, result.partial);
+const items = publish(selected, cfg);
 const tours: Tour[] = JSON.parse(readFileSync("content/tours.json", "utf8"));
 const data = {
   demo: sample,
@@ -42,7 +45,14 @@ const data = {
   network: cfg.network === true,
   ask: cfg.ask,
   partial:
-    cfg.withdraw.length || cfg.repos ? ["Filtered coverage"] : result.partial,
+    cfg.withdraw.length || cfg.repos
+      ? [
+          "Filtered coverage",
+          ...result.partial.filter((n) =>
+            items.some((i) => n.startsWith(i.repo + "#" + i.number + " ")),
+          ),
+        ]
+      : result.partial,
   items,
   tours: [
     ...(sample

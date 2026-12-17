@@ -163,3 +163,46 @@ test("one step can cite multiple anchors; only relevant changes invalidate it", 
     ),
   );
 });
+import { verifyRelease } from "../apps/cli/releases.ts";
+import { conflict } from "../packages/player/index.ts";
+test("release proof requires a published tag and a matching commit ancestor", () => {
+  const sha = "a".repeat(40),
+    url = "https://github.com/example/repo/releases/tag/v1";
+  const api = (path: string) =>
+    path.includes("/pulls/")
+      ? {
+          merged: true,
+          node_id: item.id,
+          base: { repo: { visibility: "public" } },
+          merge_commit_sha: "b".repeat(40),
+        }
+      : path.includes("/releases/")
+        ? { tag_name: "v1", published_at: "today", html_url: url }
+        : path.includes("/compare/")
+          ? { status: "ahead" }
+          : { sha };
+  const evidence = verifyRelease(item, "v1", api)!;
+  const claim = {
+    id: "step",
+    ref: item.id,
+    seconds: 5,
+    text: "Included",
+    source: url,
+    expectation: "releaseAncestor" as const,
+  };
+  assert.equal(conflict(claim, item), true);
+  assert.equal(conflict(claim, { ...item, evidence: [evidence] }), false);
+  assert.equal(
+    verifyRelease(item, "v1", (p) =>
+      p.includes("/compare/") ? { status: "diverged" } : api(p),
+    ),
+    undefined,
+  );
+  assert.equal(
+    verifyRelease(item, "v1", (p) =>
+      p.includes("/releases/") ? { ...api(p), draft: true } : api(p),
+    ),
+    undefined,
+  );
+  assert.ok(conflict({ ...claim, expectation: "checksPassed" }, item));
+});
