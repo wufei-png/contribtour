@@ -34,9 +34,13 @@ ATLAS_SNAPSHOT=.atlas/profile.json npm run studio
 
 This last example uses a POSIX shell. On Windows, set the same environment variables in PowerShell. Build the site at least once before starting Studio.
 
+## Present a tour
+
+Use **Present** to hide portfolio navigation and bring the current evidence into focus. The stage shows the current source, record state, step clock and elapsed time across the tour. Use the seek bar, speed control or numbered clips. With focus outside form controls, Space toggles playback, left/right move between steps and Escape leaves a branch or presentation. Switching browser tabs pauses playback. Reduced motion keeps the static cues and timing controls.
+
 ## Write and share a tour
 
-Choose records in Studio, add cases, edit the text and time per step, select source links, and reorder the timeline. The browser saves the latest working draft for the selected user. **Save draft** exports a separate backup that can preserve extension fields. Keep private drafts out of Git.
+Search by repository, title or #number. Add a case or a single step, adjust bilingual narration, duration, scene and source in the inspector, and preview the same stage visitors see. Drag a clip or use the arrows to reorder. Undo and redo keep up to 60 edits in memory. All edits clear approval. The browser saves the latest working draft for the selected user. **Save draft** exports a separate backup that can preserve extension fields. Keep private drafts out of Git.
 
 Review the text and links, then export the approved tours. Inspect the downloaded JSON, replace `content/tours.json` with it and rebuild. Keep the same account configuration when editing and publishing. Increase the version when editing a prior tour. A change to the associated record flags reviewed steps for another look. Share a particular version and step with **Share**. Markdown export is available from **↓ MD**.
 
@@ -45,6 +49,8 @@ The default automated cards are derived from source metadata. They aren't indepe
 ## Optional AI
 
 Studio can call an explicitly configured OpenAI-compatible Chat Completions endpoint using server-side `MODEL_URL` (including the API prefix), `MODEL` and optional `MODEL_KEY`. This can include an existing Magpie, Ollama or LM Studio endpoint. A loopback gateway may still route requests to cloud providers. Verify routing and cost first. No inference occurs until you ask.
+
+For the opt-in local GPT-6 Luna preset, run `npm run studio:magpie` instead of `npm run studio`. It requires a running loopback Magpie gateway and checks that `codex/gpt-6-luna` advertises medium reasoning. Both Studio and its local site preview can ask questions. The public demo remains disconnected. [Configuration and live verification](docs/ask.md).
 
 For a public read-only endpoint see [Ask setup](docs/ask.md). Keep personal gateways private.
 

@@ -1,4 +1,14 @@
-# Optional read-only Ask
+# Ask in Studio and the public portfolio
+
+## Local gateway
+
+After building the site, run `npm run studio:magpie`. This opt-in preset uses Magpie's local status to locate a loopback endpoint. It checks the model catalog before starting. It sends Chat Completions with model `codex/gpt-6-luna` and `reasoning_effort=medium`. The service rejects a conflicting or missing Magpie route header after a request. This validation cannot undo upstream charges. Verify gateway routing before sending anything sensitive.
+
+Regular Studio accepts MODEL_URL, MODEL and an optional MODEL_KEY and MODEL_EFFORT. Only enable VERIFY_ROUTE=1 with a gateway returning a matching X-Magpie-Model header. Without MODEL_URL and MODEL local preview uses keyword search. The model sees the question, optional previous question and selected activity metadata including author roles, linked issues, commit attribution and check summaries. It does not receive private draft narration. Context is limited to the previous question, not a full chat transcript. Check the original references before adding a suggestion to a draft.
+
+For an explicit two-request live smoke test using only fictional records, run `CONFIRM_LIVE=yes node tests/magpie.live.ts` on a POSIX shell. The default URL is http://127.0.0.1:3425/v1. Set MAGPIE_URL if your loopback gateway uses another port. This sends real inference requests and may consume quota. It is not part of CI or npm test. Verify the served model, effort and any switches in Magpie usage.
+
+## Optional read-only public endpoint
 
 The default is off. Public callers can consume your quota. A CORS origin check is not authentication. Use an independent service identity with a provider-side spend limit and platform rate controls. Never expose your personal Magpie gateway or sign-ins.
 

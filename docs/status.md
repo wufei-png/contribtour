@@ -25,15 +25,22 @@ npx playwright install --with-deps
 npx playwright test
 ```
 
+## Presentation and Studio iteration · 2026-12-17
+
+- Site and Studio now share an animated, reduced-motion-aware stage. The inspector edits one clip at a time. Tests cover seek and return, undo/redo, restoring a browser draft and inserting a mock answer under review.
+- Local SQLite now reconciles added, changed and withdrawn records atomically. It stores old and new status, observation time and snapshot digest. Removed records lose local index and history entries. Repeating the same 25-row synthetic import yielded zero changes. GitHub acquisition still rechecks the full selection. Temporary CI stores are not durable history.
+- Six manually initiated gateway calls were recorded as GPT-6 Luna at medium effort with no model substitution. These included the open-issue counterexample, interruption of the FastMCP tour, a Studio draft from the Skills case, synthetic comparison and scoped follow-up, and matching the two Skills commits to their respective authors. HTTP success and valid returned IDs were checked separately from reading the answer. The real smoke script uses two synthetic questions. It is not a blind benchmark.
+- New captures attach filtered author names to individual commits. Identity attribution is bounded by the fetched GitHub records; missing names are not inferred. The public comparison view distinguishes issue closures and check rollups.
+
 ## Remaining release gates
 
 | Area | Present in alpha | Still to verify or implement |
 | --- | --- | --- |
-| Ingestion | Full public collection, search splitting, bounded evidence, local SQLite and optional FTS index | Durable incremental replay, identity migration, large-corpus synchronization and finer disclosure controls |
+| Ingestion | Full public collection, search splitting, bounded evidence, local SQLite and optional FTS index | Incremental upstream fetching, identity migration, large-corpus synchronization and finer disclosure controls |
 | Evidence | Source links, head checks, roles, direct closure, approved versions and record-change warnings | Per-claim provenance and conflicts, independent release proof, backup and withdrawal drills |
 | Exploration | Three visual engines, tour path, account view, filters, counts and comparisons | Larger graph benchmarks, deeper branch restoration, rich historical timeline |
 | Studio | Local browser draft, file transfer, ordering, bilingual fields, citations, approval and export | Full non-destructive media editor, voice tracks, standalone browser authoring |
-| AI | Optional compatible endpoint, source allow-list, scoped actions and Worker example | Real inference, hosted Worker integration, 60-question blind evaluation, multi-turn tool orchestration and semantic claim verification |
+| AI | Optional compatible endpoint, source allow-list, scoped actions and Worker example | Hosted Worker integration, 60-question blind evaluation, multi-turn tool orchestration and semantic claim verification |
 | Usability | Repeatable checks and a fictional walkthrough | Physical devices, broader browser scenarios and real author/visitor study |
 
-No paid inference, public AI service, npm release or user recruitment is included in these results. A working site does not establish completion of all MVP acceptance criteria.
+Real inference was limited to the opt-in local gateway. No public AI service, npm release or user recruitment is included in these results. A working site does not establish completion of all MVP acceptance criteria.
