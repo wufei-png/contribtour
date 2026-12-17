@@ -45,6 +45,7 @@ export type Activity = {
   topic?: string;
 };
 export type Step = {
+  anchors?: import("../player/claims.ts").Anchor[];
   excerpt?: string;
   timedText?: import("../player/captions.ts").Caption[];
   id: string;

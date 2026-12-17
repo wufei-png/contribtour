@@ -1,3 +1,5 @@
+import { Claims } from "../../packages/player/inspector.tsx";
+import { retained } from "../../packages/player/claims.ts";
 import { hint, Hints } from "../../packages/player/controls.tsx";
 import {
   Undo2,
@@ -223,6 +225,11 @@ function Studio({ data: d }: { data: Snapshot }) {
       edit(changeOrder(tour, i, j), j);
   }
   function patch(fields: Partial<Step>) {
+    if (
+      active.anchors &&
+      (fields.text !== undefined || fields.zh !== undefined)
+    )
+      fields.anchors = retained(active, fields);
     if (
       fields.text !== undefined &&
       fields.text !== active.text &&
@@ -1172,6 +1179,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                   patch={patch}
                 />
               )}
+              <Claims step={active} item={target} zh={zh} patch={patch} />
               <Subtitles
                 step={active}
                 patch={patch}

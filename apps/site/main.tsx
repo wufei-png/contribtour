@@ -1,3 +1,4 @@
+import { Claims } from "../../packages/player/inspector.tsx";
 import { contributions } from "../../packages/core/attribution.ts";
 import { hint, Hints } from "../../packages/player/controls.tsx";
 import {
@@ -818,6 +819,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 )
               : captionAt(step, elapsed, zh).text}
           </p>
+          <Claims step={step} item={item} zh={zh} stale={changed} />
           {!changed && <Excerpt step={step} elapsed={elapsed} zh={zh} />}
           {changed && (
             <details>

@@ -1,3 +1,4 @@
+import { anchors } from "./claims.ts";
 import { captions } from "./captions.ts";
 import { clips, validAudio } from "./media.ts";
 import type { Activity, Tour, Step } from "../core/index.ts";
@@ -111,6 +112,7 @@ export function validate(t: Tour, items: Activity[]) {
       s.seconds > 600
     )
       throw Error("Invalid step or missing evidence");
+    anchors(s);
     if (!available(s, item)) throw Error("Unknown citation");
     if (
       s.provenance !== undefined &&
@@ -171,8 +173,8 @@ export function project(t: Tour, items: Activity[]): Tour {
     id: t.id,
     title: t.title,
     version: t.version,
-    steps: t.steps.map(
-      ({
+    steps: t.steps.map((step) => {
+      const {
         id,
         text,
         zh,
@@ -195,7 +197,9 @@ export function project(t: Tour, items: Activity[]): Tour {
         zoom,
         expectation,
         revision,
-      }) => ({
+      } = step;
+      return {
+        anchors: anchors(step),
         timedText: captions(timedText, seconds, excerpt),
         excerpt,
         citations,
@@ -221,8 +225,8 @@ export function project(t: Tour, items: Activity[]): Tour {
         seconds,
         ref,
         source,
-      }),
-    ),
+      };
+    }),
   };
 }
 
@@ -252,6 +256,9 @@ export function available(s: Step, r: Activity) {
     ...r.evidence.map((x) => x.url),
   ]);
   return (
+    (!s.anchors ||
+      (Array.isArray(s.anchors) &&
+        s.anchors.every((a) => !a.url || allowed.has(a.url)))) &&
     (s.source === undefined || s.source === "" || allowed.has(s.source)) &&
     (s.citations === undefined ||
       (Array.isArray(s.citations) &&
@@ -259,7 +266,13 @@ export function available(s: Step, r: Activity) {
   );
 }
 export function revision(s: Step, r: Activity) {
-  const refs = [...new Set([s.source || r.url, ...(s.citations || [])])];
+  const refs = [
+    ...new Set([
+      s.source || r.url,
+      ...(s.citations || []),
+      ...(s.anchors || []).map((a) => a.url).filter(Boolean),
+    ]),
+  ];
   // A primary record can support any part of a narrative. Narrower anchors
   // invalidate independently, even when other checks on the PR change.
   return hash(
@@ -267,6 +280,7 @@ export function revision(s: Step, r: Activity) {
       s.text,
       s.zh,
       s.provenance,
+      ...(s.anchors?.length ? [anchors(s)] : []),
       s.scene,
       ...(s.excerpt || s.timedText?.length
         ? [s.excerpt, captions(s.timedText, s.seconds, s.excerpt)]
@@ -305,6 +319,23 @@ export const expectations = [
   "releaseAncestor",
 ] as const;
 export function conflict(s: Step, r: Activity) {
+  if (
+    s.anchors?.some(
+      (a) =>
+        a.expectation &&
+        ((a.expectation === "merged" && a.url !== r.url) ||
+          conflict(
+            {
+              ...s,
+              anchors: undefined,
+              expectation: a.expectation,
+              source: a.url,
+            },
+            r,
+          )),
+    )
+  )
+    return true;
   switch (s.expectation) {
     case "merged":
       return r.kind !== "pr" || r.state !== "MERGED";

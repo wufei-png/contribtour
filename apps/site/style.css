@@ -1209,3 +1209,18 @@ main:not(.studio) summary {
     width: 62px;
   }
 }
+.claims {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.claims > div {
+  border-top: 1px solid var(--rule);
+  padding: 10px 0;
+}
+.claims select {
+  margin: 4px 4px 4px 0;
+  max-width: 100%;
+}
+.claims p {
+  font-size: 14px;
+}
