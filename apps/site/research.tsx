@@ -17,7 +17,7 @@ export function Research({
   seedId: string;
   zh: boolean;
   compare: (ids: string[]) => void;
-  ask?: (ids: string[]) => void;
+  ask?: (ids: string[], agent?: boolean) => void;
   question: string;
 }) {
   const t = (en: string, cn: string) => (zh ? cn : en);
@@ -123,6 +123,14 @@ export function Research({
           <button onClick={() => compare(ids)}>
             {t("Open comparison", "打开对照表")}
           </button>
+          {ask && (
+            <button disabled={!question.trim()} onClick={() => ask(ids, true)}>
+              {t(
+                "Agent research · up to 2 model calls, 4 tools, 30 s",
+                "智能研究 · 最多 2 次推理、4 个只读工具、30 秒",
+              )}
+            </button>
+          )}
           {ask && (
             <button disabled={!question.trim()} onClick={() => ask(ids)}>
               {t(

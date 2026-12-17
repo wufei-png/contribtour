@@ -47,12 +47,15 @@ createServer(async (req, res) => {
     ) {
       let body = "";
       for await (const c of req) body += c;
+      const requestAbort = new AbortController();
+      res.once("close", () => requestAbort.abort());
       const result =
         url === "/voice"
           ? await synthesize(JSON.parse(body))
           : await ask(
               JSON.parse(await readFile(snapshot, "utf8")),
               JSON.parse(body),
+              requestAbort.signal,
             );
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(result));

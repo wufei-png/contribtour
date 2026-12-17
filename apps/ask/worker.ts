@@ -68,6 +68,8 @@ export default {
             "visitor-" + request.headers.get("CF-Connecting-IP"),
             "10",
           )) && (await reserve("all", env.DAILY_LIMIT)),
+        fetch,
+        request.signal,
       );
       return Response.json(result, { headers });
     } catch {

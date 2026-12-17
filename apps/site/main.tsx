@@ -87,6 +87,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     [question, ask] = useState(""),
     [reply, respond] = useState(""),
     [scope, lock] = useState(true);
+  const [pins, pin] = useState<string[]>([]);
   const [refs, cite] = useState<string[]>([]);
   const [copied, copy] = useState(false),
     [error, fail] = useState(false);
@@ -222,6 +223,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     if (!saved.current) saved.current = new URLSearchParams(url);
   }
   function resume() {
+    pin([]);
     abort.current?.abort();
     respond("");
     cite([]);
@@ -283,6 +285,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         ["q", "kind", "actor", "year", "day", "repo", "fix"].includes(k),
       )
     ) {
+      pin([]);
       cite([]);
       respond("");
       follow([]);
@@ -310,6 +313,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     { idx: number; elapsed: number; view: string }[]
   >([]);
   function jump(tour: Tour, i = 0, start = false) {
+    pin([]);
     if (tour.id !== doc?.id || tour.version !== doc?.version) trail([]);
 
     saved.current = null;
@@ -373,6 +377,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   }, [zh]);
   useEffect(() => {
     function back() {
+      pin([]);
       trail([]);
       saved.current = null;
       abort.current?.abort();
@@ -413,9 +418,19 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     target.replaceChildren();
     const spin = document.querySelector<HTMLButtonElement>("#spin")!;
     spin.hidden = true;
-    if (!groups.size || view === "path" || view === "people") return;
-    const focus = repo || (groups.size === 1 ? filtered[0].repo : "");
-    const entries = [...groups].sort(
+    const visible = pins.length
+      ? new Map(
+          [...groups]
+            .map(
+              ([name, rows]) =>
+                [name, rows.filter((r) => pins.includes(r.id))] as const,
+            )
+            .filter(([, rows]) => rows.length),
+        )
+      : groups;
+    if (!visible.size || view === "path" || view === "people") return;
+    const focus = repo || (visible.size === 1 ? [...visible.keys()][0] : "");
+    const entries = [...visible].sort(
       (a, b) =>
         Number(b[0] === current?.repo) - Number(a[0] === current?.repo) ||
         b[1].length - a[1].length,
@@ -468,7 +483,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       cleanup?.();
       target.replaceChildren();
     };
-  }, [url]);
+  }, [url, pins]);
   function download() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
@@ -478,7 +493,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  async function submit(research?: string[]) {
+  async function submit(research?: string[], agent = false) {
     abort.current?.abort();
     cite([]);
     const controller = new AbortController();
@@ -518,6 +533,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     respond("…");
     try {
       const input = {
+        agent,
         question,
         history,
         ids: [
@@ -560,6 +576,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               "模型解读 · 请对照以下原始记录",
             )) +
           "\n" +
+          (Array.isArray(result.trace) && result.trace.length
+            ? result.trace.join(" → ") + "\n"
+            : "") +
           result.answer +
           (result.fallback || result.calculated
             ? ""
@@ -1081,7 +1100,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     }
                     zh={zh}
                     question={question}
-                    ask={device || d.ask ? (ids) => submit(ids) : undefined}
+                    ask={
+                      device || d.ask
+                        ? (ids, agent) => submit(ids, agent)
+                        : undefined
+                    }
                     compare={(ids) => {
                       abort.current?.abort();
                       respond("");
@@ -1133,6 +1156,21 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                       {t("Cancel", "取消")}
                     </button>
                   )}
+                  {!!refs.length && (
+                    <button
+                      onClick={() => {
+                        pin(refs);
+                        change({ view: "map", item: refs[0] });
+                        requestAnimationFrame(() =>
+                          document
+                            .querySelector(".canvas")
+                            ?.scrollIntoView({ block: "nearest" }),
+                        );
+                      }}
+                    >
+                      {t("Map cited records", "图谱聚焦引用")} · {refs.length}
+                    </button>
+                  )}
                   {refs.map((id) => (
                     <button key={id} onClick={() => inspect(id)}>
                       {key(get(id)!)}
@@ -1179,6 +1217,17 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     </button>
                   ))}
                 </>
+              )}
+              {panel === "proof" && (
+                <button
+                  onClick={() => {
+                    lock(true);
+                    follow([]);
+                    show("ask");
+                  }}
+                >
+                  {t("Research this node", "研究当前节点")}
+                </button>
               )}
               <h3>{key(current)}</h3>
               {badge(current)}
@@ -1306,6 +1355,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               <Scan />
             </button>
           </div>
+          {!!pins.length && (
+            <button onClick={() => pin([])}>
+              {t("Clear graph focus", "取消图谱聚焦")} ×
+            </button>
+          )}
           <div id="scene">
             <div ref={mount} id="stage" />
             {view === "path" && (
