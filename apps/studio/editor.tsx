@@ -19,6 +19,7 @@ import { Stage, clock, cue } from "../../packages/player/stage.tsx";
 import "../site/style.css";
 import "./studio.css";
 
+declare const __PORTABLE__: boolean;
 function save(name: string, obj: unknown) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
@@ -87,9 +88,9 @@ function Studio({ data: d }: { data: Snapshot }) {
     approve(false);
     notify("");
     try {
-      if (frame.tour.steps.length)
+      if (!__PORTABLE__ && frame.tour.steps.length)
         localStorage.setItem(storage, JSON.stringify(frame.tour));
-      cache(frame.tour.steps.length > 0);
+      cache(!__PORTABLE__ && frame.tour.steps.length > 0);
     } catch {
       cache(false);
       notify(
@@ -211,6 +212,7 @@ function Studio({ data: d }: { data: Snapshot }) {
   async function ask(e: React.FormEvent) {
     e.preventDefault();
     if (!item || busy) return;
+    if (__PORTABLE__) return;
     const req = new AbortController();
     pending.current = req;
     wait(true);
@@ -257,7 +259,10 @@ function Studio({ data: d }: { data: Snapshot }) {
           <em>◈</em> ContribTour <small>STUDIO</small>
         </b>
         <span>
-          @{d.user} · {t("Local workspace", "本地工作台")}
+          @{d.user} ·{" "}
+          {__PORTABLE__
+            ? t("Browser only · download to save", "浏览器编辑 · 下载保存")
+            : t("Local workspace", "本地工作台")}
         </span>
         <button disabled={!undo.current.length} onClick={() => travel(true)}>
           ↶ {t("Undo", "撤销")}
@@ -266,7 +271,11 @@ function Studio({ data: d }: { data: Snapshot }) {
           ↷ {t("Redo", "重做")}
         </button>
         <button onClick={() => language(!zh)}>{zh ? "EN" : "中文"}</button>
-        <a href="/preview/" target="_blank" rel="noreferrer">
+        <a
+          href={__PORTABLE__ ? "../" : "/preview/"}
+          target="_blank"
+          rel="noreferrer"
+        >
           {t("Site preview", "站点预览")} ↗
         </a>
       </header>
@@ -287,22 +296,26 @@ function Studio({ data: d }: { data: Snapshot }) {
         <span>
           {saved
             ? t("Saved locally", "本地已保存")
-            : t("Local draft", "本机草稿")}
+            : __PORTABLE__
+              ? t("In memory", "尚未下载")
+              : t("Local draft", "本机草稿")}
         </span>
         <button onClick={() => edit(blank(), 0)}>
           {t("New tour", "新建导览")}
         </button>
-        <button
-          onClick={() => {
-            try {
-              restore(JSON.parse(localStorage.getItem(storage) || "null"));
-            } catch {
-              notify("No draft");
-            }
-          }}
-        >
-          {t("Restore browser draft", "恢复浏览器草稿")}
-        </button>
+        {!__PORTABLE__ && (
+          <button
+            onClick={() => {
+              try {
+                restore(JSON.parse(localStorage.getItem(storage) || "null"));
+              } catch {
+                notify("No draft");
+              }
+            }}
+          >
+            {t("Restore browser draft", "恢复浏览器草稿")}
+          </button>
+        )}
         <button onClick={() => save("private-draft.json", tour)}>
           {t("Save draft", "下载草稿")}
         </button>
@@ -411,85 +424,87 @@ function Studio({ data: d }: { data: Snapshot }) {
               >
                 ＋ {t("One step", "单步")}
               </button>
-              <details open={!!d.localModel}>
-                <summary>{t("Evidence assistant", "证据问答")}</summary>
-                {d.localModel ? (
-                  <>
-                    <small>
-                      {d.localModel.model} · {d.localModel.effort}
-                    </small>
+              {!__PORTABLE__ && (
+                <details open={!!d.localModel}>
+                  <summary>{t("Evidence assistant", "证据问答")}</summary>
+                  {d.localModel ? (
+                    <>
+                      <small>
+                        {d.localModel.model} · {d.localModel.effort}
+                      </small>
+                      <p>
+                        {t(
+                          "Sends this record and question to your gateway.",
+                          "仅发送所选公开记录和问题。",
+                        )}
+                      </p>
+                      <form onSubmit={ask}>
+                        <input
+                          required
+                          maxLength={300}
+                          placeholder={t(
+                            "Ask about this record",
+                            "就这条证据提问",
+                          )}
+                          value={q}
+                          onChange={(e) => query(e.target.value)}
+                        />
+                        {busy ? (
+                          <button key="cancel" type="button" onClick={cancel}>
+                            {t("Cancel", "取消")}
+                          </button>
+                        ) : (
+                          <button key="send">{t("Ask", "提问")}</button>
+                        )}
+                      </form>
+                      {fragment && fragment.ref === item.id && (
+                        <div className="result">
+                          <small>{fragment.question}</small>
+                          <p>{fragment.text}</p>
+                          {item.url && (
+                            <a href={item.url} rel="noreferrer" target="_blank">
+                              {key(item)} ↗
+                            </a>
+                          )}
+                          <button
+                            onClick={() =>
+                              edit(
+                                {
+                                  ...tour,
+                                  steps: [
+                                    ...tour.steps,
+                                    {
+                                      id: crypto.randomUUID(),
+                                      text: fragment.text,
+                                      provenance: "analysis",
+                                      ref: item.id,
+                                      source: item.url,
+                                      seconds: 12,
+                                    },
+                                  ],
+                                },
+                                tour.steps.length,
+                              )
+                            }
+                          >
+                            {t(
+                              "Add AI draft · review required",
+                              "加入 AI 草稿 · 需复核",
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  ) : (
                     <p>
                       {t(
-                        "Sends this record and question to your gateway.",
-                        "仅发送所选公开记录和问题。",
+                        "Off · set MODEL_URL and MODEL in Studio.",
+                        "未开启 · 配置 MODEL_URL 和 MODEL 后重启。",
                       )}
                     </p>
-                    <form onSubmit={ask}>
-                      <input
-                        required
-                        maxLength={300}
-                        placeholder={t(
-                          "Ask about this record",
-                          "就这条证据提问",
-                        )}
-                        value={q}
-                        onChange={(e) => query(e.target.value)}
-                      />
-                      {busy ? (
-                        <button key="cancel" type="button" onClick={cancel}>
-                          {t("Cancel", "取消")}
-                        </button>
-                      ) : (
-                        <button key="send">{t("Ask", "提问")}</button>
-                      )}
-                    </form>
-                    {fragment && fragment.ref === item.id && (
-                      <div className="result">
-                        <small>{fragment.question}</small>
-                        <p>{fragment.text}</p>
-                        {item.url && (
-                          <a href={item.url} rel="noreferrer" target="_blank">
-                            {key(item)} ↗
-                          </a>
-                        )}
-                        <button
-                          onClick={() =>
-                            edit(
-                              {
-                                ...tour,
-                                steps: [
-                                  ...tour.steps,
-                                  {
-                                    id: crypto.randomUUID(),
-                                    text: fragment.text,
-                                    provenance: "analysis",
-                                    ref: item.id,
-                                    source: item.url,
-                                    seconds: 12,
-                                  },
-                                ],
-                              },
-                              tour.steps.length,
-                            )
-                          }
-                        >
-                          {t(
-                            "Add AI draft · review required",
-                            "加入 AI 草稿 · 需复核",
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <p>
-                    {t(
-                      "Off · set MODEL_URL and MODEL in Studio.",
-                      "未开启 · 配置 MODEL_URL 和 MODEL 后重启。",
-                    )}
-                  </p>
-                )}
-              </details>
+                  )}
+                </details>
+              )}
             </>
           ) : (
             <p>{t("No matches", "无匹配记录")}</p>
@@ -822,8 +837,19 @@ function Studio({ data: d }: { data: Snapshot }) {
     </main>
   );
 }
-fetch("/data.json")
-  .then((r) => r.json())
+fetch(__PORTABLE__ ? "../data.json" : "/data.json", { cache: "no-cache" })
+  .then((r) => {
+    if (!r.ok) throw Error();
+    return r.json();
+  })
   .then((data) =>
-    createRoot(document.querySelector("#root")!).render(<Studio data={data} />),
-  );
+    createRoot(document.querySelector("#root")!).render(
+      <Studio
+        data={__PORTABLE__ ? { ...data, localModel: undefined, ask: "" } : data}
+      />,
+    ),
+  )
+  .catch(() => {
+    document.querySelector("#root")!.textContent =
+      "Snapshot unavailable. Reload the site.";
+  });

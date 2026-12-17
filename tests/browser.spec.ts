@@ -141,3 +141,46 @@ test("Studio tracks the active tour source and respects a manual library pick", 
   await page.locator(".saved").nth(2).click();
   await expect(select).toHaveValue("pr121");
 });
+test("portable Studio round trips a local draft without writing browser storage or sending prompts", async ({
+  page,
+}) => {
+  const posts: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") posts.push(r.url());
+  });
+  await page.goto("/preview/studio/");
+  await expect(page.getByText(/Browser only/)).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "draft.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        id: "example",
+        title: "Portable",
+        version: 1,
+        tracks: ["PRIVATE"],
+        steps: [
+          { ref: "pr101", id: "a", seconds: 7, text: "First", camera: "pan" },
+          { ref: "pr111", id: "b", seconds: 5, text: "Second" },
+        ],
+      }),
+    ),
+  });
+  await page.locator("textarea").first().fill("Portable edit");
+  await page.getByRole("button", { name: "↓", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByText("Save draft").click();
+  const file = await (await download).path();
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await expect(page.locator("form")).toHaveCount(0);
+  expect(posts).toEqual([]);
+  await page.goto("/");
+  await page.locator("input[type=file]").setInputFiles(file);
+  await page.locator(".clips button").nth(1).click();
+  await expect(page.locator("textarea").first()).toHaveValue("Portable edit");
+  const read = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("draft:alex")!),
+  );
+  expect(read.steps[1].camera).toBe("pan");
+  expect(read.tracks).toEqual(["PRIVATE"]);
+});

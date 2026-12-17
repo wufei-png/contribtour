@@ -491,6 +491,7 @@ function App({ data: d }: { data: Snapshot }) {
         <button onClick={() => change({ lang: zh ? "en" : "zh" })}>
           {zh ? "EN" : "中文"}
         </button>
+        <a href="./studio/">{t("Studio", "创作")}</a>
         <a href="https://github.com/wufei-png/contribtour">GitHub ↗</a>
       </header>
       <div className="hero">
