@@ -1,3 +1,4 @@
+import { Narrate } from "../../packages/player/speech.tsx";
 import { tool, context, type Turn } from "../../packages/core/tools.ts";
 import { History } from "./history.tsx";
 import { Stage, clock } from "../../packages/player/stage.tsx";
@@ -686,6 +687,14 @@ function App({ data: d }: { data: Snapshot }) {
             >
               →
             </button>
+            {!changed && (
+              <Narrate
+                zh={zh}
+                rate={speed}
+                pause={() => play(false)}
+                text={(zh && step.zh) || step.text}
+              />
+            )}
             <select
               aria-label="Speed"
               value={speed}

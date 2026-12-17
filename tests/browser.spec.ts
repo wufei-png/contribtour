@@ -248,3 +248,13 @@ test("historical slice keeps current status and exports scoped rows", async ({
   await page.getByText(/Download report/).click();
   expect((await file).suggestedFilename()).toBe("activity-all.md");
 });
+test("narration falls back when there is no local voice", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "speechSynthesis", {
+      value: { getVoices: () => [], cancel: () => {} },
+    }),
+  );
+  await page.goto("/preview/#lang=en");
+  await page.getByText("Read step").click();
+  await expect(page.getByText("No matching local voice")).toBeVisible();
+});

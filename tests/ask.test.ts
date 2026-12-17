@@ -107,3 +107,38 @@ test("tools count and compare only scoped activities; history cannot smuggle ano
   );
   assert.equal(calls, 0);
 });
+import { refine } from "../apps/ask/retrieval.ts";
+test("optional retrieval validates returned indices and never sends to external URLs", async () => {
+  const rows = snapshot.items.slice(0, 2);
+  const cfg = {
+    EMBED_MODEL: "fixture",
+    EMBED_URL: "http://127.0.0.1/v1",
+    RERANK_URL: "http://127.0.0.1/v1",
+    RERANK_MODEL: "fixture",
+  };
+  const mock: typeof fetch = async (url) =>
+    String(url).endsWith("rerank")
+      ? Response.json({ results: [{ index: 99 }] })
+      : Response.json({
+          data: [
+            [1, 0],
+            [0, 1],
+            [1, 0],
+          ].map((embedding, index) => ({ embedding, index })),
+        });
+  assert.equal((await refine(rows, "test", cfg, mock))[0], rows[1]);
+  let sent = false;
+  assert.deepEqual(
+    await refine(
+      rows,
+      "test",
+      { EMBED_MODEL: "test", EMBED_URL: "https://invalid.example" },
+      async () => {
+        sent = true;
+        return new Response();
+      },
+    ),
+    rows,
+  );
+  assert.equal(sent, false);
+});

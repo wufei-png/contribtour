@@ -1,7 +1,8 @@
+import { refine, type Retrieval } from "./retrieval.ts";
 import { context, type Turn } from "../../packages/core/tools.ts";
 import { rank } from "../../packages/core/rank.ts";
 import type { Activity, Snapshot } from "../../packages/core/index.ts";
-export type Provider = {
+export type Provider = Retrieval & {
   MODEL_URL?: string;
   MODEL?: string;
   MODEL_KEY?: string;
@@ -16,11 +17,11 @@ export type Question = {
   history?: Turn[];
 };
 // Bound actual serialized evidence bytes independently of the model tokenizer.
-export function pack(rows: Activity[], question: string) {
+export function pack(rows: Activity[], question: string, ordered = false) {
   const sources = [];
   const bytes = new TextEncoder();
   const attribution = /author|commit|sha|署名|作者|提交/i.test(question);
-  for (const r of rank(rows, question).slice(0, 5)) {
+  for (const r of (ordered ? rows : rank(rows, question)).slice(0, 5)) {
     const source = {
       id: r.id,
       repo: r.repo,
@@ -103,14 +104,14 @@ export async function answer(
     context(history, rows).length !== history.length
   )
     throw Error("invalid scope");
-  const sources = pack(
-    rows,
+  const query =
     input.question +
-      " " +
-      history
-        .flatMap((t) => t.ids.map((id) => "#" + allowed.get(id)!.number))
-        .join(" "),
-  );
+    " " +
+    history
+      .flatMap((t) => t.ids.map((id) => "#" + allowed.get(id)!.number))
+      .join(" ");
+  const ordered = await refine(rank(rows, query), query, provider, send);
+  const sources = pack(ordered, query, true);
   if (!sources.length) throw Error("no evidence");
   if (!(await reserve())) throw Error("limit");
   const res = await send(

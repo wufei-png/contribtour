@@ -8,6 +8,10 @@ const root = "apps/site/dist/";
 const snapshot = process.env.ATLAS_SNAPSHOT || root + "data.json";
 const enabled = Boolean(process.env.MODEL_URL && process.env.MODEL);
 const ask = localAnswers({
+  EMBED_URL: process.env.EMBED_URL,
+  EMBED_MODEL: process.env.EMBED_MODEL,
+  RERANK_URL: process.env.RERANK_URL,
+  RERANK_MODEL: process.env.RERANK_MODEL,
   MODEL_URL: process.env.MODEL_URL,
   MODEL: process.env.MODEL,
   MODEL_KEY: process.env.MODEL_KEY,

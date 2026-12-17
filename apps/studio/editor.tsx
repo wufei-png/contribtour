@@ -1,3 +1,4 @@
+import { Narrate } from "../../packages/player/speech.tsx";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -680,6 +681,13 @@ function Studio({ data: d }: { data: Snapshot }) {
               >
                 {running ? t("Ⅱ Pause", "Ⅱ 暂停") : t("▶ Preview", "▶ 预览")}
               </button>
+              {active && (
+                <Narrate
+                  zh={zh}
+                  text={(zh && active.zh) || active.text}
+                  pause={() => play(false)}
+                />
+              )}
               {active ? (
                 <>
                   <button disabled={!index} onClick={() => stop(index - 1)}>
