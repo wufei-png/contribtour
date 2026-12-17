@@ -427,6 +427,8 @@ function Studio({ data: d }: { data: Snapshot }) {
       <div className="workspace">
         <div className="bin">
           <Planner
+            model={__PORTABLE__ ? undefined : d.localModel?.model}
+            version={d.version}
             rows={hits}
             zh={zh}
             steps={tour.steps}

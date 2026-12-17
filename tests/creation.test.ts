@@ -141,3 +141,13 @@ test("overview trims tracks at case boundaries and excludes muted assets on expo
   );
   assert.deepEqual(output.mixClips, []);
 });
+import { direct } from "../packages/player/plan.ts";
+test("director accepts only ordered in-scope unique IDs and constructs local facts", () => {
+  const rows = demo().items.slice(0, 3);
+  const order = rows.map((x) => x.id).reverse();
+  const draft = direct(rows, order, "brief", 60);
+  assert.deepEqual([...new Set(draft.map((s) => s.ref))], order);
+  assert.ok(draft.every((s) => s.provenance === "record"));
+  for (const ids of [[], ["outside"], [order[0], order[0]]])
+    assert.throws(() => direct(rows, ids, "brief", 60));
+});

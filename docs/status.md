@@ -118,3 +118,7 @@ This milestone covers implementation. No live on-device model, audio quality,
 physical device, user study or new blind benchmark results are claimed.
 Research follows a bounded user-directed sequence. Autonomous tool planning,
 historical state reconstruction and semantic adjudication remain open.
+
+Local Studio also offers a single-request director. Only validated record
+ordering affects the draft. The local planner reconstructs all scene content.
+Provider quality for this new operation has not been measured.

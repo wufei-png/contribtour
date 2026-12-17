@@ -1,12 +1,17 @@
+import { Director } from "./director.tsx";
 import React, { useState, useMemo } from "react";
 import { plan, type Mode } from "../../packages/player/plan.ts";
 import { key, type Step, type Activity } from "../../packages/core/index.ts";
 export function Planner({
+  model,
+  version,
   rows,
   steps,
   append,
   zh,
 }: {
+  model?: string;
+  version: string;
   rows: Activity[];
   steps: Step[];
   append: (steps: Step[]) => void;
@@ -20,6 +25,9 @@ export function Planner({
     () =>
       plan(rows, mode, budget, new Set(skip ? steps.map((s) => s.ref) : [])),
     [rows, steps, mode, budget, skip],
+  );
+  const candidates = rows.filter(
+    (x) => !skip || !steps.some((s) => s.ref === x.id),
   );
   const refs = new Set(proposed.map((s) => s.ref));
   const names = rows.filter((r) => refs.has(r.id)).map((r) => key(r));
@@ -81,6 +89,24 @@ export function Planner({
       >
         {t("Append for review", "追加到待审草稿")}
       </button>
+      {model && (
+        <Director
+          key={JSON.stringify([
+            mode,
+            budget,
+            skip,
+            version,
+            candidates.map((x) => x.id),
+          ])}
+          model={model}
+          version={version}
+          rows={candidates}
+          mode={mode}
+          budget={budget}
+          append={append}
+          zh={zh}
+        />
+      )}
     </details>
   );
 }

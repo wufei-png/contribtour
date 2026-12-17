@@ -6,6 +6,7 @@ export function plan(
   mode: Mode,
   budget: number,
   skip = new Set<string>(),
+  preserveOrder = false,
 ) {
   const candidates = rows.filter((x) => !skip.has(x.id));
   const seen = new Set<string>();
@@ -16,7 +17,7 @@ export function plan(
     seen.add(x.repo);
   }
   const steps: Step[] = [];
-  for (const x of [...first, ...rest]) {
+  for (const x of preserveOrder ? candidates : [...first, ...rest]) {
     const all = facts(x);
     const middle = all.slice(1, -1);
     const body =
@@ -36,4 +37,27 @@ export function plan(
   }
   const seconds = Math.min(15, Math.floor(budget / Math.max(1, steps.length)));
   return steps.map<Step>((s, i) => ({ ...s, id: "plan-" + i, seconds }));
+}
+
+export function direct(
+  rows: Activity[],
+  ids: unknown,
+  mode: Mode,
+  budget: number,
+) {
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 5 ||
+    new Set(ids).size !== ids.length
+  )
+    throw Error("Invalid selection");
+  const selected = ids.map((id) => {
+    const row = rows.find((x) => x.id === id);
+    if (!row) throw Error("Out of scope");
+    return row;
+  });
+  const draft = plan(selected, mode, budget, new Set(), true);
+  if (!draft.length) throw Error("No complete case fits");
+  return draft;
 }
