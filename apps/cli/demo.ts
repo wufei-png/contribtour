@@ -1,3 +1,4 @@
+import { readingTime } from "../../packages/player/guide.ts";
 import type { Activity, Tour } from "../../packages/core/index.ts";
 const examples = [
   [
@@ -210,7 +211,7 @@ export function demo() {
             zh:
               j === 2 ? "已合并，关联问题仍开放。" : "已合并，关联问题已关闭。",
           },
-        ].map((s) => ({ ...s, ref: id, seconds: 9 })),
+        ].map((s) => ({ ...s, ref: id, seconds: readingTime(s.text, s.zh) })),
       });
       [
         "Document a minimal example",

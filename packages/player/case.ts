@@ -1,3 +1,4 @@
+import { readingTime } from "./guide.ts";
 import {
   closedBy,
   key,
@@ -29,7 +30,7 @@ export function engineeringCase(r: Activity): Step[] {
     const s: Step = {
       id: slot,
       ref: r.id,
-      seconds: 9,
+      seconds: readingTime(text, zh),
       scene,
       text,
       zh,

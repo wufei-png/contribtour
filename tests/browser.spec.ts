@@ -682,6 +682,7 @@ test("the lens follows the playhead across speed changes, pause, seek and reduce
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route("**/data.json", async (route) => {
     const data = await (await route.fetch()).json();
+    data.tours[0].steps[0].seconds = 9;
     data.tours[0].steps[0].cameraKeys = [
       { at: 0, x: 0, y: 0, scale: 1 },
       { at: 9, x: 12, y: 4, scale: 1.1 },
@@ -736,12 +737,13 @@ test("a finished case holds its final evidence and replays from the first step",
     "/preview/#lang=en&view=path&tour=pr101&version=1&step=result",
   );
   const seek = page.getByLabel("Seek step");
-  await seek.fill("8700");
+  const end = (await seek.getAttribute("max"))!;
+  await seek.fill(String(Number(end) - 300));
   await page.locator(".controls .play").click();
   await expect(page.locator(".controls .play")).toHaveAccessibleName(
     "Replay tour",
   );
-  await expect(seek).toHaveValue("9000");
+  await expect(seek).toHaveValue(end);
   await page.locator(".controls .play").click();
   await expect(page.locator(".scene-art")).toHaveAttribute(
     "data-scene",
