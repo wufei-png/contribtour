@@ -1,5 +1,6 @@
 export type Activity = {
   example?: {
+    diagram?: "stream" | "slides" | "padding" | "retry" | "cancel";
     input: [string, string];
     before: [string, string];
     after: [string, string];

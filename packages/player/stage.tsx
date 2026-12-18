@@ -16,6 +16,50 @@ import type { Activity, Step } from "../core/index.ts";
 
 import "./stage.css";
 
+// Each diagram belongs to a fictional fixture. Never infer execution from a PR title.
+function ExampleDiagram({
+  kind,
+  fixed,
+  zh,
+}: {
+  kind: NonNullable<Activity["example"]>["diagram"];
+  fixed: boolean;
+  zh: boolean;
+}) {
+  if (!kind) return null;
+  const cells = {
+    stream: [
+      "A",
+      "B",
+      zh ? "断网" : "Offline",
+      fixed ? "ConnectionClosed" : zh ? "结束" : "End",
+    ],
+    slides: ["1", "2", "3", "4", "5"],
+    padding: ["1", "2", "3", "3"],
+    retry: ["Hel", "Hello"],
+    cancel: [zh ? "取消" : "Cancel", zh ? "写入" : "Write"],
+  }[kind];
+  const affected = {
+    stream: [3],
+    slides: [0, 4],
+    padding: [3],
+    retry: [0],
+    cancel: [1],
+  }[kind];
+  return (
+    <div className="example-diagram" aria-hidden="true" data-fixed={fixed}>
+      {cells.map((cell, i) => (
+        <span
+          key={i}
+          data-affected={affected.includes(i)}
+          data-skip={fixed && kind !== "stream" && affected.includes(i)}
+        >
+          {cell}
+        </span>
+      ))}
+    </div>
+  );
+}
 export function clock(seconds: number) {
   const n = Math.max(0, Math.floor(seconds));
   return (
@@ -185,6 +229,23 @@ export function Stage({
                 ) : (
                   <strong>{fact.value}</strong>
                 )}
+                {!item.url && item.example && !slide.summary && active < 2 && (
+                  <ExampleDiagram
+                    kind={item.example.diagram}
+                    fixed={active === 1}
+                    zh={zh}
+                  />
+                )}
+                {fact.diff && fact.diff.added + fact.diff.removed > 0 && (
+                  <div className="diff-meter" aria-hidden="true">
+                    <span style={{ flex: fact.diff.added }}>
+                      +{fact.diff.added}
+                    </span>
+                    <span style={{ flex: fact.diff.removed }}>
+                      −{fact.diff.removed}
+                    </span>
+                  </div>
+                )}
                 {fact.share != null && (
                   <div className="share">
                     <div style={{ width: fact.share * 100 + "%" }} />
@@ -220,10 +281,19 @@ export function Stage({
               )}
             </>
           ) : (
-            <EvidenceRows
-              rows={rows}
-              active={running || elapsed > 0 ? active : undefined}
-            />
+            <>
+              {!item.url && item.example && data.scene === "change" && (
+                <ExampleDiagram
+                  kind={item.example.diagram}
+                  zh={zh}
+                  fixed={active === rows.length - 1 || (!running && !elapsed)}
+                />
+              )}
+              <EvidenceRows
+                rows={rows}
+                active={running || elapsed > 0 ? active : undefined}
+              />
+            </>
           )}
         </div>
         <div

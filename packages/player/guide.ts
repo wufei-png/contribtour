@@ -44,6 +44,7 @@ export type Beat = {
   url?: string;
   note?: string;
   share?: number;
+  diff?: { added: number; removed: number };
   ids?: string[];
 };
 export type Slide = {
@@ -185,14 +186,20 @@ export function portfolio(
                   label: t("File", "变更文件"),
                   value: file.path!,
                   url: file.url,
+                  diff:
+                    file.additions != null && file.deletions != null
+                      ? { added: file.additions, removed: file.deletions }
+                      : undefined,
                   note:
                     file.additions != null && file.deletions != null
-                      ? t("File changes", "文件变更") +
-                        " · +" +
-                        file.additions +
-                        " −" +
-                        file.deletions
-                      : undefined,
+                      ? t(
+                          "Lines added and removed in this file only.",
+                          "增删行数仅统计当前文件。",
+                        )
+                      : t(
+                          "Open the file link to inspect the diff.",
+                          "点击文件链接查看具体变更。",
+                        ),
                 },
               ]
             : []),

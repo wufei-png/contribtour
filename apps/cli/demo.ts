@@ -60,6 +60,7 @@ const examples = [
 // Illustrative inputs only. Never attached to a GitHub record.
 const scenarios: NonNullable<Activity["example"]>[] = [
   {
+    diagram: "stream",
     input: [
       "Receive messages A and B, then lose the connection",
       "收到消息 A、B 后断网",
@@ -76,6 +77,7 @@ const scenarios: NonNullable<Activity["example"]>[] = [
     ],
   },
   {
+    diagram: "slides",
     input: [
       "Select slides 2–4 from five slides",
       "共 5 页，只导出第 2 至 4 页",
@@ -95,6 +97,7 @@ const scenarios: NonNullable<Activity["example"]>[] = [
     ],
   },
   {
+    diagram: "padding",
     input: [
       "Three losses: 1, 2, 3. Pad with a copy of 3.",
       "三条损失值为 1、2、3，补齐时复制 3。",
@@ -111,6 +114,7 @@ const scenarios: NonNullable<Activity["example"]>[] = [
     ],
   },
   {
+    diagram: "retry",
     input: [
       "Attempt one stops at “Hel”. The retry returns “Hello”.",
       "第一次只收到 Hel，重试收到 Hello。",
@@ -130,6 +134,7 @@ const scenarios: NonNullable<Activity["example"]>[] = [
     ],
   },
   {
+    diagram: "cancel",
     input: ["Cancel inside the installation callback", "在安装回调中取消操作"],
     before: ["The write stage still starts.", "取消后仍进入写入阶段。"],
     after: ["Stop before the first write.", "首次写入前就停止。"],

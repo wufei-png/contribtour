@@ -1162,6 +1162,10 @@ test("portfolio changes facts without motion, pauses, seeks and scopes evidence"
   await page.locator(".scrub").fill("3400");
   await expect(focus.locator("del")).toContainText("正常结束");
   await expect(focus.locator("strong")).toContainText("ConnectionClosed");
+  await page.locator(".path button").nth(4).click();
+  await expect(focus.locator("[data-skip=true]")).toHaveCount(0);
+  await page.locator(".beat-nav button").nth(1).click();
+  await expect(focus.locator("[data-skip=true]")).toHaveText("3");
   await page.locator(".path button").last().click();
   await page.locator(".beat-nav button").last().click();
   await page.locator(".beat-nav button").nth(1).click();
