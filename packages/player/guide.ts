@@ -42,7 +42,9 @@ export type Beat = {
   label: string;
   value: string;
   url?: string;
-  accent?: string;
+  note?: string;
+  share?: number;
+  ids?: string[];
 };
 export type Slide = {
   title: string;
@@ -93,11 +95,32 @@ export function portfolio(
     title: t("Portfolio", "贡献范围"),
     headline: "@" + user,
     rows: [
-      { label: t("Repositories", "仓库"), value: String(repos.size) },
-      { label: t("Pull requests", "提交 PR"), value: String(prs.length) },
+      {
+        label: t("Repositories", "仓库"),
+        value: String(repos.size),
+        note: t(
+          items.length + " contributions across these repositories.",
+          "这些仓库中共记录了 " + items.length + " 条贡献。",
+        ),
+      },
+      {
+        label: t("Pull requests", "提交 PR"),
+        value: String(prs.length),
+        ids: prs.map((x) => x.id),
+        note: t(
+          "Issues and review records are counted separately.",
+          "此处只统计 PR，排除 Issue 和评审记录。",
+        ),
+      },
       {
         label: t("Merged", "已合并"),
-        value: String(merged.length) + " / " + prs.length,
+        value: prs.length ? String(merged.length) + " / " + prs.length : "0",
+        share: prs.length ? merged.length / prs.length : undefined,
+        ids: merged.map((x) => x.id),
+        note: t(
+          "A merge alone does not confirm a release.",
+          "合并只确认代码已进入目标分支，发布需要另查版本。",
+        ),
       },
     ],
   });
@@ -109,6 +132,11 @@ export function portfolio(
       rows: top.map(([label, n]) => ({
         label,
         value: n + t(" records", " 条记录"),
+        share: n / items.length,
+        ids: items.filter((x) => x.topic === label).map((x) => x.id),
+        note:
+          t("Example: ", "例如，") +
+          items.find((x) => x.topic === label)!.title,
       })),
     });
   for (const x of picks) {
@@ -126,15 +154,30 @@ export function portfolio(
     );
     const rows: Beat[] = demo
       ? [
-          { label: t("Before", "修复前"), value: demo.before[i] },
-          { label: t("After", "修复后"), value: demo.after[i] },
-          { label: t("Check", "如何验证"), value: demo.check[i] },
+          {
+            label: t("Before", "修复前"),
+            value: demo.before[i],
+            note: demo.input[i],
+          },
+          {
+            label: t("After", "修复后"),
+            value: demo.after[i],
+            note: t("Original risk · ", "修复前的风险 · ") + demo.risk[i],
+          },
+          {
+            label: t("Check", "如何验证"),
+            value: demo.check[i],
+            note: t("Expected · ", "预期结果 · ") + demo.after[i],
+          },
         ]
       : [
           {
             label: problem ? t("Issue", "关联问题") : t("Subject", "主题"),
             value: problem?.title || x.title,
             url: problem?.url || x.url,
+            note: problem?.reporter
+              ? t("Reported by ", "问题报告人 · ") + "@" + problem.reporter
+              : x.repo + " · " + x.date,
           },
           ...(file
             ? [
@@ -142,6 +185,14 @@ export function portfolio(
                   label: t("File", "变更文件"),
                   value: file.path!,
                   url: file.url,
+                  note:
+                    file.additions != null && file.deletions != null
+                      ? t("File changes", "文件变更") +
+                        " · +" +
+                        file.additions +
+                        " −" +
+                        file.deletions
+                      : undefined,
                 },
               ]
             : []),
@@ -155,6 +206,10 @@ export function portfolio(
                     " · " +
                     (commit.sha?.slice(0, 8) || commit.label),
                   url: commit.url,
+                  note:
+                    t("Recorded authors", "该提交的全部署名") +
+                    " · " +
+                    commit.authors!.map((n) => "@" + n).join(", "),
                 },
               ]
             : []),
@@ -168,6 +223,10 @@ export function portfolio(
                     (check.sha?.slice(0, 8) ||
                       t("unknown revision", "版本未知")),
                   url: check.url,
+                  note: t(
+                    "Check summary for this revision only.",
+                    "检查汇总仅适用于此版本，不能代表所有提交。",
+                  ),
                 },
               ]
             : []),
@@ -177,6 +236,13 @@ export function portfolio(
       value:
         x.state + (problem ? " · " + problem.name + " " + problem.state : ""),
       url: x.url,
+      note:
+        problem && closedBy(x, problem)
+          ? t(
+              "This PR directly closed the linked issue.",
+              "该 PR 直接关闭了关联问题。",
+            )
+          : t("No direct issue closure recorded.", "没有记录直接关闭关系。"),
     });
     add(
       "case-" + x.id,
@@ -188,24 +254,22 @@ export function portfolio(
       x,
     );
   }
-  const people = new Set(
-    items.flatMap((x) =>
-      x.actors
-        .filter(
-          (a) =>
-            !a.bot &&
-            a.name !== user &&
-            [
-              "REVIEWED",
-              "COMMENTED",
-              "MERGED",
-              "APPROVED",
-              "CHANGES_REQUESTED",
-            ].includes(a.role),
-        )
-        .map((a) => a.name),
-    ),
-  );
+  const participants = (x: Activity) =>
+    x.actors
+      .filter(
+        (a) =>
+          !a.bot &&
+          a.name !== user &&
+          [
+            "REVIEWED",
+            "COMMENTED",
+            "MERGED",
+            "APPROVED",
+            "CHANGES_REQUESTED",
+          ].includes(a.role),
+      )
+      .map((a) => a.name);
+  const people = new Set(items.flatMap(participants));
   const closed = new Set(
     merged.flatMap((x) =>
       x.issues.filter((i) => closedBy(x, i)).map((i) => i.name),
@@ -219,13 +283,29 @@ export function portfolio(
       {
         label: t("Other reviewers & mergers", "参与评审或合并的其他账号"),
         value: String(people.size),
+        ids: items.filter((x) => participants(x).length).map((x) => x.id),
+        note: t(
+          "Unique accounts, excluding the owner and known bots.",
+          "按账号去重，排除作者本人和已识别的机器人。",
+        ),
       },
       {
         label: t("Issues closed by merged PRs", "合并直接关闭的问题"),
         value: String(closed.size),
+        ids: merged
+          .filter((x) => x.issues.some((i) => closedBy(x, i)))
+          .map((x) => x.id),
+        note: t(
+          "Only explicit closure links are counted.",
+          "仅计入存在直接关闭关系且已关闭的问题。",
+        ),
       },
       {
         label: t("Explore", "继续探索"),
+        note: t(
+          "You can return here with Back.",
+          "阅读之后，点返回即可回到这里。",
+        ),
         value: t(
           "Pick a case to inspect its evidence.",
           "选择一个案例，逐项核对证据。",

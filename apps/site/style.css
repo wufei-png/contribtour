@@ -1487,3 +1487,42 @@ article.record-focus .selected-record strong {
 .patch-panel .hunk {
   color: #91c7ff;
 }
+.case-reader {
+  height: 100%;
+  overflow: auto;
+  padding: 0 10px 14px;
+  scrollbar-width: thin;
+}
+.case-reader h3 {
+  margin: 10px 0;
+  color: var(--mint);
+}
+.canvas .case-reader button {
+  display: grid;
+  text-align: left;
+  grid-template-columns: minmax(82px, 24%) 1fr;
+  width: 100%;
+  padding: 14px;
+  gap: 12px;
+  line-height: 1.5;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.case-reader b {
+  color: var(--mint);
+}
+.case-reader {
+  position: relative;
+}
+section.reading {
+  scroll-margin-top: 56px;
+}
+@media (max-width: 820px) {
+  section.reading .canvas {
+    order: -1;
+  }
+  section.reading #scene {
+    height: clamp(270px, 39svh, 380px);
+  }
+}

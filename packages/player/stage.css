@@ -177,3 +177,128 @@
     font-size: 16px;
   }
 }
+.spotlight {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  min-height: min(26cqh, 160px);
+  border-left: 3px solid var(--cue);
+  padding: 6px 3cqw;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--cue) 9%, transparent),
+    transparent
+  );
+  font-size: clamp(18px, min(4cqw, 7cqh), 40px);
+  line-height: 1.24;
+}
+.spotlight small {
+  font-size: clamp(13px, 2cqw, 18px);
+  color: var(--cue);
+}
+.spotlight a {
+  color: inherit;
+  text-decoration-color: var(--cue);
+  text-underline-offset: 0.18em;
+}
+.spotlight[data-number="true"] strong {
+  font:
+    600 clamp(36px, 12cqh, 92px)/1 ui-monospace,
+    monospace;
+  letter-spacing: -0.055em;
+}
+.beat-nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.story-copy .beat-nav button {
+  font-size: clamp(12px, 1.7cqw, 16px);
+  padding: 6px 9px;
+  border-radius: 7px;
+  min-height: 30px;
+  line-height: 1.25;
+}
+.story-copy .beat-nav button[aria-current="true"] {
+  background: var(--cue);
+  color: #081420;
+}
+.evidence-rows > div[data-focus="now"] {
+  background: color-mix(in srgb, var(--cue) 13%, transparent);
+  box-shadow: inset 3px 0 var(--cue);
+  padding-inline: 12px;
+  font-weight: 600;
+}
+.evidence-rows > div[data-focus="now"] small {
+  color: var(--cue);
+}
+.evidence-rows > div[data-focus="next"] :is(a, span) {
+  visibility: hidden;
+}
+.evidence-rows > div[data-focus="past"] {
+  color: #b3c4d2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spotlight,
+  .evidence-rows > div[data-focus="now"] :is(a, span) {
+    animation: reveal-fact 0.32s ease-out both;
+  }
+  @keyframes reveal-fact {
+    from {
+      opacity: 0.3;
+      transform: translateY(9px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+@container (max-width:480px) {
+  .beat-nav {
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .story-copy .beat-nav button {
+    padding: 3px 5px;
+    min-height: 27px;
+  }
+  .spotlight {
+    font-size: 16px;
+  }
+  .story-copy:has(.spotlight) {
+    padding: 9px;
+  }
+}
+.spotlight del {
+  font-size: 0.77em;
+  color: #ffc283;
+}
+.spotlight del + strong {
+  color: #80e4ca;
+}
+.share {
+  height: 8px;
+  border-radius: 8px;
+  background: #071724;
+  overflow: hidden;
+}
+.share div {
+  background: var(--cue);
+  height: 100%;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .share div {
+    animation: show-share 0.5s ease-out both;
+  }
+  @keyframes show-share {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+}

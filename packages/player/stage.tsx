@@ -1,5 +1,14 @@
+import { beatAt, type Beat, type Slide } from "./guide.ts";
 import { useShot } from "./motion.ts";
-import { GitMerge, Play, Pause } from "lucide-react";
+import {
+  GitMerge,
+  Play,
+  Pause,
+  Layers,
+  FolderGit2,
+  BookOpen,
+  ExternalLink,
+} from "lucide-react";
 import { sceneOf, story } from "./story.ts";
 import { EvidenceRows, evidenceRows, symbols } from "./evidence.tsx";
 import React, { useEffect, useRef } from "react";
@@ -60,6 +69,9 @@ export function chapter(step: Step, item: Activity, zh: boolean) {
   return title;
 }
 type Props = {
+  slides?: Map<string, Slide>;
+  onSeek?: (ms: number) => void;
+  onRead?: (id: string) => void;
   steps: Step[];
   idx: number;
   lookup: (id: string) => Activity | undefined;
@@ -71,6 +83,9 @@ type Props = {
 };
 export function Stage({
   steps,
+  slides,
+  onSeek,
+  onRead,
   idx,
   lookup,
   zh,
@@ -113,6 +128,11 @@ export function Stage({
     test: t("How can we check it?", "怎样验证修复？"),
     result: t("What is confirmed?", "哪些结果已确认？"),
   };
+  const slide = slides?.get(step.id);
+  const rows = slide?.rows ?? evidenceRows(item, step, zh);
+  const active = beatAt(elapsed, step.seconds, rows.length);
+  const fact: Beat = rows[active];
+  const Icon = slide?.summary ? Layers : slide ? FolderGit2 : scene.Icon;
   const pct = Math.min(100, elapsed / step.seconds / 10);
   const offset = steps.slice(0, idx).reduce((a, s) => a + s.seconds, 0);
   return (
@@ -122,7 +142,8 @@ export function Stage({
     >
       <div className="counter">
         <span>
-          {running ? <Play /> : <Pause />} {item.repo}
+          {running ? <Play /> : <Pause />}{" "}
+          {slide?.summary ? t("Portfolio", "个人导览") : item.repo}
         </span>
         <span>
           {clock(offset + elapsed / 1000)} /{" "}
@@ -137,13 +158,73 @@ export function Stage({
       >
         <div className="story-copy">
           <div className="cue-heading">
-            <scene.Icon />
-            {scene.title}
+            <Icon /> {slide?.title ?? scene.title}
           </div>
           <strong className="cue-name lens" style={{ zoom: step.zoom || 1 }}>
-            {!item.url && item.example ? prompts[data.scene] : data.headline}
+            {slide?.headline ??
+              (!item.url && item.example ? prompts[data.scene] : data.headline)}
           </strong>
-          <EvidenceRows rows={evidenceRows(item, step, zh)} />
+          {slide ? (
+            <>
+              <div
+                className="spotlight"
+                key={active}
+                data-beat={active}
+                data-number={/^\d+( \/ \d+)?$/.test(fact.value)}
+              >
+                <small>{fact.label}</small>
+                {slide &&
+                  !item.url &&
+                  item.example &&
+                  !slide.summary &&
+                  active === 1 && <del>{rows[0].value}</del>}
+                {fact.url ? (
+                  <a href={fact.url} target="_blank" rel="noreferrer">
+                    {fact.value} <ExternalLink />
+                  </a>
+                ) : (
+                  <strong>{fact.value}</strong>
+                )}
+                {fact.share != null && (
+                  <div className="share">
+                    <div style={{ width: fact.share * 100 + "%" }} />
+                  </div>
+                )}
+              </div>
+              {step.id === "outcomes" && active === rows.length - 1 ? (
+                <div className="beat-nav">
+                  {steps
+                    .filter((x) => !slides?.get(x.id)?.summary)
+                    .map((x) => (
+                      <button key={x.id} onClick={() => onRead?.(x.ref)}>
+                        <BookOpen /> {slides?.get(x.id)?.title}
+                      </button>
+                    ))}
+                </div>
+              ) : (
+                <div className="beat-nav">
+                  {rows.map((r, i) => (
+                    <button
+                      key={i}
+                      aria-current={active === i}
+                      onClick={() =>
+                        onSeek?.(
+                          Math.ceil((i * step.seconds * 1000) / rows.length),
+                        )
+                      }
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <EvidenceRows
+              rows={rows}
+              active={running || elapsed > 0 ? active : undefined}
+            />
+          )}
         </div>
         <div
           className="shot-progress"
@@ -155,7 +236,13 @@ export function Stage({
           const record = lookup(s.ref);
           if (!record) return null;
           const stage = cue(s, record, zh);
-          const title = chapter(s, record, zh);
+          const part = slides?.get(s.id);
+          const title = part?.title ?? chapter(s, record, zh);
+          const Symbol = part?.summary
+            ? Layers
+            : part
+              ? FolderGit2
+              : stage.Icon;
           return (
             <button
               key={s.id}
@@ -166,13 +253,8 @@ export function Stage({
               onClick={() => onJump(i)}
             >
               <span>
-                <stage.Icon /> {title}
+                <Symbol /> {title}
               </span>
-              <small>
-                {s.ref !== step.ref ? "#" + record.number + " · " : ""}
-                {Math.round(s.seconds * 10) / 10}
-                {zh ? " 秒" : "s"}
-              </small>
             </button>
           );
         })}

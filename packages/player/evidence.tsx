@@ -210,11 +210,39 @@ export function evidenceRows(item: Activity, step: Step, zh: boolean): Fact[] {
       : [state]),
   ];
 }
-export function EvidenceRows({ rows }: { rows: Fact[] }) {
+export function EvidenceRows({
+  rows,
+  active,
+}: {
+  rows: Fact[];
+  active?: number;
+}) {
+  const el = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const focus = el.current?.querySelector<HTMLElement>('[data-focus="now"]');
+    const frame = focus?.closest<HTMLElement>(".scene-art");
+    if (!focus || !frame) return;
+    const box = frame.getBoundingClientRect(),
+      row = focus.getBoundingClientRect();
+    if (row.bottom > box.bottom) frame.scrollTop += row.bottom - box.bottom + 6;
+    if (row.top < box.top || active === 0) frame.scrollTop = 0;
+  }, [active]);
   return (
-    <div className="evidence-rows">
+    <div className="evidence-rows" ref={el}>
       {rows.map((row, i) => (
-        <div key={i} style={{ color: row.accent }}>
+        <div
+          key={i}
+          data-focus={
+            active === undefined
+              ? undefined
+              : active === i
+                ? "now"
+                : active > i
+                  ? "past"
+                  : "next"
+          }
+          style={{ color: row.accent }}
+        >
           <small>{row.label}</small>
           {row.url ? (
             <a href={row.url} target="_blank" rel="noreferrer">

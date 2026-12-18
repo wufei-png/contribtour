@@ -1,3 +1,4 @@
+import { highlights, portfolio, beatAt } from "../../packages/player/guide.ts";
 import { PatchPanel } from "../../packages/player/patch-panel.tsx";
 import { useFullscreen } from "./fullscreen.ts";
 import { status, palette } from "./status.ts";
@@ -39,7 +40,7 @@ import {
   GitMerge,
   CircleDot,
   MessageSquareText,
-  Clock3,
+  BookOpen,
   Compass,
   BarChart3,
   X,
@@ -104,7 +105,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     (!read("lang") && navigator.language.startsWith("zh"));
   const t = (en: string, cn: string) => (zh ? cn : en);
   const all = d.items;
-  const { get, tours, primary, cases } = useMemo(() => {
+  const { get, tours, legacy, cases, picks } = useMemo(() => {
     const by = new Map(all.map((i) => [i.id, i]));
     const get = (id: string) => by.get(id);
     const assigned = new Set(d.tours.flatMap((x) => x.steps.map((s) => s.ref)));
@@ -134,23 +135,34 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         .map((t) => generated(get(t.id)!, 1)),
     ];
     const seen = new Set<string>(),
-      primary: Tour[] = [];
+      legacy: Tour[] = [];
     for (const tour of tours) {
       const repo = (get(tour.id) || get(tour.steps[0].ref))?.repo;
       if (repo && !seen.has(repo)) {
-        primary.push(tour);
+        legacy.push(tour);
         seen.add(repo);
       }
-      if (primary.length === 3) break;
+      if (legacy.length === 3) break;
     }
-    return { get, tours, primary, cases };
+    return {
+      get,
+      tours,
+      legacy,
+      cases,
+      picks: highlights(all, d.tours, d.user),
+    };
   }, [d]);
-  const overview: Tour = {
+  const primary = picks.map((x) => cases.get(x.id)!);
+  const { tour: overview, slides } = useMemo(
+    () => portfolio(all, picks, d.user, zh),
+    [d, picks, zh],
+  );
+  const previous: Tour = {
     id: "overview",
-    mixClips: overviewMix(primary),
+    mixClips: overviewMix(legacy),
     version: 1,
     title: t("Portfolio tour", "个人导览"),
-    steps: primary.flatMap((t) =>
+    steps: legacy.flatMap((t) =>
       t.steps.map((s) => ({
         ...s,
         id: t.id + "-" + s.id,
@@ -159,7 +171,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     ),
   };
   const find = (id: string) =>
-    [overview, ...tours].find(
+    [overview, previous, ...tours].find(
       (x) =>
         x.id === id &&
         (!read("version") || x.version === Number(read("version"))),
@@ -171,6 +183,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   );
   const step = doc?.steps[idx],
     item = step && get(step.ref);
+  const slide = doc === overview && step ? slides.get(step.id) : undefined;
+  const reading = read("read") === "1" && !slide && read("view") === "path";
   const changed = !!(item && step && outdated(step, item));
   const view =
     Object.hasOwn(engines, read("view")) ||
@@ -187,7 +201,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       play(false);
       return;
     }
-    if (current.id !== item?.id) {
+    if (
+      current.id !== item?.id ||
+      (slide && panel === "proof" && read("item"))
+    ) {
       const selected = cases.get(current.id)!;
       jump(
         selected,
@@ -202,6 +219,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     }
     if (
       panel ||
+      reading ||
       view !== "path" ||
       (!theater && matchMedia("(max-width:820px)").matches)
     ) {
@@ -209,7 +227,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       setPanel("");
       pin([]);
       focusMode(true);
-      change({ view: "path", item: "" });
+      change({ view: "path", item: "", read: "" });
       requestAnimationFrame(() => window.scrollTo(0, 0));
     }
     play(true);
@@ -346,6 +364,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     const p = new URLSearchParams(url);
     for (const [k, v] of Object.entries(obj)) v ? p.set(k, v) : p.delete(k);
     if (!replace) {
+      if (reading && frames.current[position.current])
+        frames.current[position.current].readerOffset =
+          document.querySelector(".case-reader")?.scrollTop ?? 0;
       frames.current.length = position.current + 1;
       position.current++;
     }
@@ -372,6 +393,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   >([]);
   function capture() {
     return {
+      readerOffset: 0,
       elapsed,
       panel,
       saved: saved.current,
@@ -390,7 +412,28 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   React.useLayoutEffect(() => {
     frames.current[position.current] = capture();
   });
-  function jump(tour: Tour, i = 0, start = false, auto = false) {
+  function openCase(record: Activity) {
+    if (screen.full) void screen.toggle();
+    const tour = cases.get(record.id)!;
+    focusMode(false);
+    jump(
+      tour,
+      tour.steps.findIndex((s) => s.ref === record.id),
+      false,
+      false,
+      true,
+    );
+    requestAnimationFrame(() =>
+      document.querySelector("section")?.scrollIntoView({ block: "start" }),
+    );
+  }
+  function jump(
+    tour: Tour,
+    i = 0,
+    start = false,
+    auto = false,
+    readCase = false,
+  ) {
     pin([]);
     if (tour.id !== doc?.id || tour.version !== doc?.version) trail([]);
 
@@ -410,7 +453,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     change(
       {
         item: "",
-        ...(start && !auto ? { view: "path" } : {}),
+        read: readCase ? "1" : "",
+        ...((start && !auto) || readCase ? { view: "path" } : {}),
         tour: tour.id,
         version: String(tour.version),
         step: tour.steps[i].id,
@@ -481,6 +525,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       more(prev?.limit ?? 150);
       setPanel(prev?.panel ?? "");
       setUrl(query());
+      if (prev?.readerOffset)
+        requestAnimationFrame(() =>
+          document
+            .querySelector(".case-reader")
+            ?.scrollTo(0, prev.readerOffset),
+        );
     }
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
@@ -731,6 +781,14 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       </main>
     );
   const scene = cue(step, item, zh);
+  const beat = slide?.rows[beatAt(elapsed, step.seconds, slide.rows.length)];
+  const summary = slide?.summary && !read("item");
+  const caption =
+    beat?.note ??
+    (beat
+      ? beat.label + " · " + beat.value
+      : captionAt(step, elapsed, zh).text);
+  const hasVoice = zh ? step.audioZh : step.audioEn;
   const tourTime = (tour: Tour) =>
     clock(tour.steps.reduce((n, s) => n + s.seconds, 0));
   const shownStates = new Set(
@@ -821,8 +879,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           <h1>{t("Follow the evidence.", "从贡献到证据。")}</h1>
           <p className="intro">
             {t(
-              "Play a case or jump straight to its evidence.",
-              "播放案例，或从章节目录直接查看证据。",
+              "Watch the highlights or open a case to read the evidence.",
+              "先看贡献概览，或点开下方案例查看证据。",
             )}
           </p>
         </div>
@@ -841,20 +899,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             className="card"
             key={tour.id}
             aria-pressed={tour.id === doc.id}
-            onClick={() => {
-              jump(tour);
-              requestAnimationFrame(() =>
-                document
-                  .querySelector("section")
-                  ?.scrollIntoView({ block: "nearest" }),
-              );
-            }}
+            onClick={() => openCase(picks[i])}
           >
             <small>
-              <b>0{i + 1}</b>
-              <span>{get(tour.steps[0].ref)?.repo}</span>
+              <span>{picks[i].repo}</span>
               <time>
-                <Clock3 /> {tourTime(tour)}
+                <BookOpen /> {t("Read case", "阅读案例")}
               </time>
             </small>
             <strong>{tour.title}</strong>
@@ -907,7 +957,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         </nav>
       )}
       <section
-        className={view === "path" ? "story-view" : ""}
+        className={
+          reading ? "story-view reading" : view === "path" ? "story-view" : ""
+        }
         style={{ "--phase": scene.tone } as React.CSSProperties}
       >
         <article
@@ -916,7 +968,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           }
         >
           <div className="row">
-            {badge(item)}{" "}
+            {slide?.summary ? <small>@{d.user}</small> : badge(item)}{" "}
             {theater && (
               <button
                 className="icon-btn"
@@ -937,7 +989,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               onClick={() => {
                 focusMode(!theater);
                 if (!theater) {
-                  change({ view: "path" });
+                  change({ view: "path", read: "" });
                   window.scrollTo(0, 0);
                 }
               }}
@@ -953,7 +1005,15 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             </button>
           </div>
           {!(view === "path" && step.generated?.slot === "record") && (
-            <h2>{doc.id === "overview" ? item.title : doc.title}</h2>
+            <h2>
+              {slide
+                ? slide.summary
+                  ? slide.title
+                  : item.repo + " #" + item.number
+                : doc.id === "overview"
+                  ? item.title
+                  : doc.title}
+            </h2>
           )}
           <small className="repository">{item.repo}</small>
           <div className="row shot-clock">
@@ -974,7 +1034,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 : `${idx + 1} of ${doc.steps.length}`}
             </small>
             <small>
-              {clock(elapsed / 1000)} / {clock(step.seconds)}
+              {hasVoice
+                ? t("Voice", "配音")
+                : step.music || doc.mixClips?.length
+                  ? t("Music", "配乐")
+                  : t("Silent", "无声")}{" "}
+              · {clock(elapsed / 1000)} / {clock(step.seconds)}
             </small>
           </div>
           {!changed && (
@@ -1037,7 +1102,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                       " evidence links",
                     item.date + " · 已采集 " + item.evidence.length + " 条证据",
                   )
-                : captionAt(step, elapsed, zh).text}
+                : caption}
           </p>
           {!changed &&
             local &&
@@ -1089,6 +1154,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               [{i + 1}] <ExternalLink />{" "}
             </a>
           ))}
+          {slide && !slide.summary && (
+            <button onClick={() => openCase(item)}>
+              <BookOpen /> {t("Read full case", "深入案例")}
+            </button>
+          )}
           {!panel && (
             <div className="row">
               {step.branch && stack.length < 8 && (
@@ -1119,7 +1189,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               )}
             </div>
           )}
-          {view !== "path" && doc.steps.length > 1 && (
+          {(reading || view !== "path") && doc.steps.length > 1 && (
             <label className="chapter-picker">
               {t("Chapters", "章节目录")}
               <select
@@ -1131,8 +1201,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   const r = get(s.ref)!;
                   return (
                     <option key={s.id} value={i}>
-                      {chapter(s, r, zh)} · {r.repo.split("/").at(-1)} #
-                      {r.number}
+                      {doc === overview
+                        ? slides.get(s.id)?.title
+                        : chapter(s, r, zh) +
+                          " · " +
+                          r.repo.split("/").at(-1) +
+                          " #" +
+                          r.number}
                     </option>
                   );
                 })}
@@ -1209,7 +1284,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             <button
               className="with-icon"
               aria-pressed={panel === "ask"}
-              onClick={() => show("ask")}
+              onClick={() => {
+                if (summary) lock(false);
+                show("ask");
+              }}
             >
               {" "}
               {device || d.ask ? <MessageCircle /> : <Search />}
@@ -1234,7 +1312,30 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   <ArrowLeft /> {t("Back to tour", "返回讲解")}
                 </button>
               )}
-              {panel === "proof" && (
+              {panel === "proof" && summary && (
+                <>
+                  <h3>
+                    {beat?.label} · {beat?.value}
+                  </h3>
+                  <p>
+                    {t("Snapshot records", "快照记录")} · {d.version}
+                  </p>
+                  {(beat?.ids?.map(get) ?? all).map(
+                    (x) =>
+                      x && (
+                        <button
+                          className="compareRow"
+                          key={x.id}
+                          onClick={() => inspect(x.id)}
+                        >
+                          {key(x)} · {x.state}
+                          <span>{x.title}</span>
+                        </button>
+                      ),
+                  )}
+                </>
+              )}
+              {panel === "proof" && !summary && (
                 <div className="selected-record">
                   <strong>{key(current)}</strong>
                   <button
@@ -1456,94 +1557,95 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   ))}
                 </>
               )}
-              {panel === "proof" && (
-                <button
-                  className="node-ask"
-                  onClick={() => {
-                    lock(true);
-                    follow([]);
-                    show("ask");
-                  }}
-                >
-                  {t("Research this node", "研究当前节点")}
-                </button>
-              )}
-              {panel !== "proof" && <h3>{key(current)}</h3>}
-              {badge(current)}
-              <p>{current.title}</p>
-              <small>
-                {current.date} · {current.topic}
-              </small>{" "}
-              {current.url && (
-                <a target="_blank" rel="noreferrer" href={current.url}>
-                  GitHub <ExternalLink />
-                </a>
-              )}
-              {current.issues.map((x) => (
-                <p key={x.name}>
-                  {x.url ? (
-                    <a href={x.url} target="_blank" rel="noreferrer">
-                      {x.name} <ExternalLink />{" "}
-                    </a>
-                  ) : (
-                    x.name + " "
+              {!summary && (
+                <>
+                  {" "}
+                  {panel === "proof" && (
+                    <button
+                      className="node-ask"
+                      onClick={() => {
+                        lock(true);
+                        follow([]);
+                        show("ask");
+                      }}
+                    >
+                      {t("Research this node", "研究当前节点")}
+                    </button>
                   )}
-                  {x.title} · {x.state} ·{" "}
-                  {closedBy(current, x)
-                    ? t("Direct closure", "直接关闭")
-                    : t("Closure unconfirmed", "未确认直接关闭")}
-                </p>
-              ))}
-              <details>
-                <summary>{t("Attribution by source", "逐项归属")}</summary>
-                {contributions(current).map((event, i) => (
-                  <p key={i}>
-                    <b>@{event.name}</b> · {event.role} {event.at?.slice(0, 10)}{" "}
-                    {event.sha?.slice(0, 8)}{" "}
-                    {event.url && (
-                      <a href={event.url} target="_blank" rel="noreferrer">
-                        {t("Source", "来源")} ↗
-                      </a>
-                    )}
-                  </p>
-                ))}
-              </details>
-              {current.actors.map((a) => (
-                <span className="person" key={a.name + a.role}>
-                  @{a.name} · {a.role}{" "}
-                </span>
-              ))}
-              {current.evidence.map((e, i) => (
-                <p key={i}>
-                  {e.url ? (
-                    <a href={e.url} target="_blank" rel="noreferrer">
-                      {e.label}{" "}
-                      {e.type === "change" && (
-                        <small>
-                          {e.changeType} +{e.additions} −{e.deletions} ·{" "}
-                          {e.sha?.slice(0, 8)}{" "}
-                        </small>
+                  {panel !== "proof" && <h3>{key(current)}</h3>}
+                  {badge(current)}
+                  <p>{current.title}</p>
+                  <small>
+                    {current.date} · {current.topic}
+                  </small>{" "}
+                  {current.url && (
+                    <a target="_blank" rel="noreferrer" href={current.url}>
+                      GitHub <ExternalLink />
+                    </a>
+                  )}
+                  {current.issues.map((x) => (
+                    <p key={x.name}>
+                      {x.url ? (
+                        <a href={x.url} target="_blank" rel="noreferrer">
+                          {x.name} <ExternalLink />{" "}
+                        </a>
+                      ) : (
+                        x.name + " "
                       )}
-                      {e.at?.slice(0, 10)}{" "}
-                      {e.authors?.map((name) => "@" + name).join(" · ")}{" "}
-                      <ExternalLink />
-                    </a>
-                  ) : (
-                    e.label
-                  )}
-                </p>
-              ))}
-              <button
-                onClick={() => {
-                  const tour = cases.get(current.id)!;
-                  jump(
-                    tour,
-                    tour.steps.findIndex((s) => s.ref === current.id),
-                  );
-                }}
-              >
-                {t("Read without playing", "只看案例，不播放")}
-              </button>
+                      {x.title} · {x.state} ·{" "}
+                      {closedBy(current, x)
+                        ? t("Direct closure", "直接关闭")
+                        : t("Closure unconfirmed", "未确认直接关闭")}
+                    </p>
+                  ))}
+                  <details>
+                    <summary>{t("Attribution by source", "逐项归属")}</summary>
+                    {contributions(current).map((event, i) => (
+                      <p key={i}>
+                        <b>@{event.name}</b> · {event.role}{" "}
+                        {event.at?.slice(0, 10)} {event.sha?.slice(0, 8)}{" "}
+                        {event.url && (
+                          <a href={event.url} target="_blank" rel="noreferrer">
+                            {t("Source", "来源")} ↗
+                          </a>
+                        )}
+                      </p>
+                    ))}
+                  </details>
+                  {current.actors.map((a) => (
+                    <span className="person" key={a.name + a.role}>
+                      @{a.name} · {a.role}{" "}
+                    </span>
+                  ))}
+                  {current.evidence.map((e, i) => (
+                    <p key={i}>
+                      {e.url ? (
+                        <a href={e.url} target="_blank" rel="noreferrer">
+                          {e.label}{" "}
+                          {e.type === "change" && (
+                            <small>
+                              {e.changeType} +{e.additions} −{e.deletions} ·{" "}
+                              {e.sha?.slice(0, 8)}{" "}
+                            </small>
+                          )}
+                          {e.at?.slice(0, 10)}{" "}
+                          {e.authors?.map((name) => "@" + name).join(" · ")}{" "}
+                          <ExternalLink />
+                        </a>
+                      ) : (
+                        e.label
+                      )}
+                    </p>
+                  ))}
+                  <button
+                    onClick={() => {
+                      openCase(current);
+                    }}
+                  >
+                    {t("Read without playing", "只看案例，不播放")}
+                  </button>
+                </>
+              )}
             </aside>
           )}
         </article>
@@ -1572,7 +1674,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     data-view={v}
                     onClick={() => {
                       play(false);
-                      change({ view: v });
+                      change({ view: v, read: "" });
                     }}
                   >
                     <Icon />
@@ -1695,18 +1797,56 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           )}
           <div id="scene">
             <div ref={mount} id="stage" />
-            {view === "path" && (
-              <Stage
-                speed={speed}
-                steps={doc.steps}
-                idx={idx}
-                lookup={get}
-                zh={zh}
-                onJump={(i) => jump(doc, i)}
-                running={running}
-                elapsed={elapsed}
-              />
-            )}
+            {view === "path" &&
+              (reading ? (
+                <div className="case-reader" key={doc.id}>
+                  <h3>{t("Case overview", "案例全览")}</h3>
+                  {doc.steps.map((s, i) => {
+                    const row = get(s.ref);
+                    if (!row) return null;
+                    return (
+                      <button
+                        key={s.id}
+                        onClick={() => {
+                          jump(doc, i);
+                          requestAnimationFrame(() =>
+                            document
+                              .querySelector(".canvas")
+                              ?.scrollIntoView({ block: "nearest" }),
+                          );
+                        }}
+                      >
+                        <b>{chapter(s, row, zh)}</b>
+                        <span>
+                          {outdated(s, row)
+                            ? t(
+                                "Evidence changed · review required",
+                                "证据已变化，需复核",
+                              )
+                            : (zh && s.zh) || s.text}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <Stage
+                  slides={doc === overview ? slides : undefined}
+                  onSeek={(ms) => {
+                    seek(ms);
+                    resetClock((n) => n + 1);
+                  }}
+                  onRead={(id) => openCase(get(id)!)}
+                  speed={speed}
+                  steps={doc.steps}
+                  idx={idx}
+                  lookup={get}
+                  zh={zh}
+                  onJump={(i) => jump(doc, i)}
+                  running={running}
+                  elapsed={elapsed}
+                />
+              ))}
             {view === "people" && (
               <Network
                 rows={filtered}
@@ -1747,7 +1887,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               </button>
               {changed
                 ? t("Source changed. Review required.", "证据已变化，需复核。")
-                : captionAt(step, elapsed, zh).text}
+                : caption}
             </div>
           )}
           <small>
@@ -1930,6 +2070,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             "No records match these filters. Clear a filter or search another title.",
             "没有匹配记录，请调整筛选条件或更换关键词。",
           )}
+          {(view === "path" || view === "people") && (
+            <button onClick={() => change(clear)}>
+              {t("Reset filters", "重置筛选")}
+            </button>
+          )}
         </p>
       )}
       <div className="list">
@@ -1938,12 +2083,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             key={x.id}
             className="entry"
             onClick={() => {
-              const tour = cases.get(x.id)!;
-              jump(
-                tour,
-                tour.steps.findIndex((s) => s.ref === x.id),
-              );
-              window.scrollTo(0, 0);
+              openCase(x);
             }}
           >
             <small>{x.repo}</small>

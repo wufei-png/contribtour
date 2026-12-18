@@ -1142,3 +1142,65 @@ test("local file chapters pause for an explicit revision check and show the patc
   await expect(page.locator(".controls .play")).toHaveAccessibleName("Play");
   expect(calls).toBe(1);
 });
+
+test("portfolio changes facts without motion, pauses, seeks and scopes evidence", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=zh");
+  await page.locator(".hero .play").click();
+  await expect(page).toHaveURL(/version=2/);
+  const focus = page.locator(".spotlight");
+  await expect(focus).toContainText("仓库");
+  await expect(focus).toContainText("提交 PR", { timeout: 5000 });
+  await page.locator(".controls .play").click();
+  await page.locator(".beat-nav button").last().click();
+  await expect(focus).toContainText("12 / 18");
+  await page.getByRole("button", { name: "核验", exact: true }).click();
+  await expect(page.locator("aside .compareRow")).toHaveCount(12);
+  await page.locator("aside button").first().click();
+  await page.locator(".path button").nth(2).click();
+  await page.locator(".scrub").fill("3400");
+  await expect(focus.locator("del")).toContainText("正常结束");
+  await expect(focus.locator("strong")).toContainText("ConnectionClosed");
+  await page.locator(".path button").last().click();
+  await page.locator(".beat-nav button").last().click();
+  await page.locator(".beat-nav button").nth(1).click();
+  await expect(page.locator(".case-reader button")).toHaveCount(4);
+  await page.locator(".back-nav").click();
+  await expect(focus).toContainText("选择一个案例");
+});
+test("reading a case opens the whole outline, then playback reveals evidence in order", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  await page.locator(".cases .card").first().click();
+  await expect(page.locator(".case-reader button")).toHaveCount(4);
+  await page.locator(".case-reader button").nth(1).click();
+  await expect(page.locator(".scene-art")).toHaveAttribute(
+    "data-scene",
+    "change",
+  );
+  await page.locator(".controls .play").click();
+  const row = page.locator(".evidence-rows [data-focus=now]");
+  await expect(row).toContainText("Input");
+  await expect(row).toContainText("Before");
+  await page.locator(".controls .play").click();
+  const seek = page.locator(".scrub");
+  await seek.fill(String(+(await seek.getAttribute("max"))! - 100));
+  await expect(row).toContainText("ConnectionClosed");
+  await seek.fill("100");
+  await expect(row).toContainText("Input");
+  await expect(
+    page.locator(".evidence-rows").getByText(/ConnectionClosed/),
+  ).toBeHidden();
+});
+test("version one overview remains readable", async ({ page }) => {
+  await page.goto(
+    "/preview/#lang=en&view=path&tour=overview&version=1&step=pr101-problem",
+  );
+  await expect(page.locator(".scene-art")).toHaveAttribute(
+    "data-scene",
+    "problem",
+  );
+  await expect(page.locator(".path button")).toHaveCount(12);
+});
