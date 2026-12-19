@@ -1261,6 +1261,9 @@ test("compact portfolio keeps navigation, charts and metrics inside small screen
       header: true,
       controls: true,
     });
+    await page.locator(".hero .play").click();
+    await expect(page.locator("header")).toBeHidden();
+    await expect(page.locator(".controls .play")).toBeInViewport();
   }
 });
 

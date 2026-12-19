@@ -217,13 +217,21 @@ function Studio({ data: d }: { data: Snapshot }) {
       );
     }
   }
+  // Focus the newly mounted preview in the same commit. A later animation
+  // frame can otherwise take focus back from a newly selected text field.
+  const revealPreview = useRef(false);
+  React.useLayoutEffect(() => {
+    if (!revealPreview.current) return;
+    revealPreview.current = false;
+    navigate("preview");
+  }, [tour]);
   function edit(next: Tour, i = index) {
     if (
       next.steps.length &&
       (next.id !== tour.id || next.steps.length > tour.steps.length) &&
       matchMedia("(max-width:1060px)").matches
     )
-      requestAnimationFrame(() => navigate("preview"));
+      revealPreview.current = true;
     undo.current = [...undo.current.slice(-59), { tour, index }];
     redo.current = [];
     apply({

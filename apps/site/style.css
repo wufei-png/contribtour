@@ -1004,8 +1004,19 @@ main:not(.studio) summary {
   }
 }
 @media (max-width: 370px) {
+  main:not(.studio, .theater) {
+    padding-inline: 10px;
+  }
+  main:not(.studio, .theater) > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32px 32px auto 32px;
+  }
+  main:not(.studio) > header .owner {
+    grid-column: 1/-1;
+  }
   main:not(.studio) > header .logo {
-    font-size: 17px;
+    white-space: nowrap;
+    font-size: 16px;
     gap: 4px;
   }
   main:not(.studio) > header .icon-btn {
@@ -1761,11 +1772,37 @@ article .controls.transport select {
 article .controls.transport [aria-pressed] {
   margin-left: 0;
 }
+article .controls.transport {
+  flex-wrap: nowrap;
+}
+article .controls.transport select {
+  min-width: 0;
+}
 article .controls.transport .icon-btn {
   min-width: 34px;
   width: 34px;
 }
+@media (max-width: 370px) {
+  article .controls.transport .play.playback {
+    min-width: 64px;
+    white-space: nowrap;
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  article .controls.transport .icon-btn {
+    min-width: 32px;
+    width: 32px;
+  }
+  article .controls.transport select {
+    padding-inline: 3px;
+    min-width: 48px;
+  }
+}
 @media (max-width: 355px) {
+  main:not(.studio) > header .studioLink {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
   main:not(.studio) .studioLink svg {
     display: none;
   }
