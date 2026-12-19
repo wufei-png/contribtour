@@ -10,21 +10,14 @@
   min-height: 310px;
   height: 100%;
   padding: 12px 0;
-  color: #e5f4ff;
-  background: radial-gradient(
-    ellipse at 50% 40%,
-    color-mix(in srgb, var(--cue) 13%, transparent),
-    transparent 60%
-  );
+  color: var(--ink);
 }
 .storyboard .counter {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font:
-    12px ui-monospace,
-    monospace;
-  color: var(--cue);
+  font: 12px var(--mono);
+  color: var(--accent);
   padding: 0 8px;
 }
 .counter span:first-child {
@@ -44,7 +37,7 @@
   gap: 8px;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #52616e transparent;
+  scrollbar-color: var(--accent) transparent;
 }
 .storyboard .path button {
   display: grid;
@@ -52,26 +45,24 @@
   align-content: center;
   gap: 4px;
   flex: 1 0 142px;
-  background: #0b1725;
-  border: 1px solid #29394b;
-  color: #cdd8e2;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  color: var(--text);
   padding: 10px;
   border-radius: 10px;
 }
 .storyboard .path small {
   margin: 0;
-  font:
-    11px/1.45 ui-monospace,
-    monospace;
+  font: 11px/1.45 var(--mono);
   overflow-wrap: anywhere;
 }
 .storyboard .path button[aria-current="true"] {
-  border-color: var(--cue);
-  color: var(--cue);
-  background: color-mix(in srgb, var(--cue) 11%, #081520);
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--tint);
 }
 .storyboard .path button:hover {
-  border-color: var(--cue);
+  border-color: var(--accent);
 }
 .storyboard .counter svg {
   width: 13px;
@@ -92,12 +83,8 @@
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--cue) 7%, #0c1926),
-    #0c1725
-  );
-  border: 1px solid #31495e;
+  background: var(--wash);
+  border: 1px solid var(--rule);
   border-radius: 14px;
   display: flex;
 }
@@ -108,7 +95,7 @@
   overflow-wrap: anywhere;
 }
 .story-copy .cue-heading {
-  color: var(--cue);
+  color: var(--accent);
   font-size: clamp(13px, 2cqw, 20px);
   font-weight: 600;
 }
@@ -124,7 +111,7 @@
   transform-origin: left;
 }
 .evidence-rows > div {
-  border-top: 1px solid #a5c8e124;
+  border-top: 1px solid var(--rule);
   display: grid;
   grid-template-columns: minmax(75px, 24%) minmax(0, 1fr);
   gap: 8px;
@@ -139,10 +126,10 @@
 }
 .evidence-rows a {
   color: inherit;
-  text-decoration-color: #7f9aaf;
+  text-decoration-color: var(--line);
 }
 .evidence-rows a:hover {
-  color: var(--mint);
+  color: var(--accent);
 }
 .storyboard .path button span {
   overflow-wrap: anywhere;
@@ -172,11 +159,11 @@
   gap: 6px;
   align-content: center;
   min-height: min(26cqh, 160px);
-  border-left: 3px solid var(--cue);
+  border-left: 3px solid var(--accent);
   padding: 6px 3cqw;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--cue) 9%, transparent),
+    color-mix(in srgb, var(--accent) 9%, transparent),
     transparent
   );
   font-size: clamp(18px, min(4cqw, 7cqh), 40px);
@@ -184,17 +171,15 @@
 }
 .spotlight small {
   font-size: clamp(13px, 2cqw, 18px);
-  color: var(--cue);
+  color: var(--accent);
 }
 .spotlight a {
   color: inherit;
-  text-decoration-color: var(--cue);
+  text-decoration-color: var(--accent);
   text-underline-offset: 0.18em;
 }
 .spotlight[data-number="true"] strong {
-  font:
-    600 clamp(36px, 12cqh, 92px)/1 ui-monospace,
-    monospace;
+  font: 600 clamp(36px, 12cqh, 92px)/1 var(--mono);
   letter-spacing: -0.055em;
 }
 .beat-nav {
@@ -211,23 +196,23 @@
   line-height: 1.25;
 }
 .story-copy .beat-nav button[aria-current="true"] {
-  background: var(--cue);
-  color: #081420;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .evidence-rows > div[data-focus="now"] {
-  background: color-mix(in srgb, var(--cue) 13%, transparent);
-  box-shadow: inset 3px 0 var(--cue);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
   padding-inline: 12px;
   font-weight: 600;
 }
 .evidence-rows > div[data-focus="now"] small {
-  color: var(--cue);
+  color: var(--accent);
 }
 .evidence-rows > div[data-focus="next"] :is(a, span) {
   visibility: hidden;
 }
 .evidence-rows > div[data-focus="past"] {
-  color: #b3c4d2;
+  color: var(--soft);
 }
 @media (prefers-reduced-motion: no-preference) {
   .spotlight,
@@ -263,19 +248,19 @@
 }
 .spotlight del {
   font-size: 0.77em;
-  color: #ffc283;
+  color: var(--negative);
 }
 .spotlight del + strong {
-  color: #80e4ca;
+  color: var(--positive);
 }
 .share {
   height: 8px;
   border-radius: 8px;
-  background: #071724;
+  background: var(--rule);
   overflow: hidden;
 }
 .share div {
-  background: var(--cue);
+  background: var(--accent);
   height: 100%;
   transform-origin: left;
 }
@@ -296,30 +281,28 @@
   display: flex;
   gap: 6px;
   margin: 8px 0;
-  font:
-    600 clamp(12px, 2.15cqw, 20px)/1.25 ui-monospace,
-    monospace;
+  font: 600 clamp(12px, 2.15cqw, 20px)/1.25 var(--mono);
 }
 .example-diagram span {
   padding: 6px 10px;
-  border: 1px solid #587284;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #112534;
-  color: #dbe9f4;
+  background: var(--surface);
+  color: var(--text);
   text-align: center;
   min-width: 2em;
 }
 .example-diagram span[data-affected="true"] {
-  color: #ffc389;
+  color: var(--negative);
   border-color: currentColor;
 }
 .example-diagram[data-fixed="true"] span {
-  color: #80e4ca;
+  color: var(--positive);
   border-color: currentColor;
 }
 .example-diagram span[data-skip="true"] {
   text-decoration: line-through;
-  color: #94a6b5;
+  color: var(--soft);
   background: transparent;
   border-style: dashed;
 }
@@ -365,27 +348,25 @@
 .line-delta {
   min-width: 68px;
   width: 100%;
-  font:
-    500 clamp(13px, 2cqw, 22px)/1.4 Menlo,
-    monospace;
+  font: 500 clamp(13px, 2cqw, 22px)/1.4 var(--mono);
 }
 .line-delta > div {
   display: flex;
   justify-content: space-between;
-  color: #82e6c6;
+  color: var(--positive);
 }
 .line-delta span:last-child {
-  color: #ffaf97;
+  color: var(--negative);
 }
 .line-delta .line-bar {
-  background: #dd886d;
+  background: var(--removed);
   height: 6px;
   overflow: hidden;
   border-radius: 4px;
   margin-top: 6px;
 }
 .line-bar i {
-  background: #74d4b5;
+  background: var(--added);
 }
 .evidence-rows > div[data-focus="next"] .line-delta {
   visibility: hidden;

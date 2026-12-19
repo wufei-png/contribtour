@@ -70,9 +70,9 @@ export function evidenceRows(item: Activity, step: Step, zh: boolean): Fact[] {
     url: check?.url,
     accent:
       check?.check === "FAILURE"
-        ? "#ff9689"
+        ? "var(--negative)"
         : check?.check === "SUCCESS"
-          ? "#79dcbc"
+          ? "var(--positive)"
           : undefined,
   };
   const state = {
@@ -127,12 +127,12 @@ export function evidenceRows(item: Activity, step: Step, zh: boolean): Fact[] {
     const old = {
       label: t("Before", "修复前"),
       value: before[i],
-      accent: "#ffc283",
+      accent: "var(--negative)",
     };
     const fixed = {
       label: t("After", "修复后"),
       value: after[i],
-      accent: "#80e4ca",
+      accent: "var(--positive)",
     };
     if (phase === "problem")
       return [sample, old, { label: t("Risk", "影响"), value: risk[i] }];

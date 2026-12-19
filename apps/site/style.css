@@ -1,8 +1,4 @@
 @import "../../packages/player/theme.css";
-:root {
-  --mint: var(--accent);
-  --peach: #ffc29d;
-}
 * {
   box-sizing: border-box;
 }

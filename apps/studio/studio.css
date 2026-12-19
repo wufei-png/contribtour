@@ -122,17 +122,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.frame {
-  padding: 12px 18px 18px;
-  background: #191619;
-}
 .frame .storyboard {
   height: clamp(315px, 38vh, 450px);
 }
 .frame .subtitles {
   font-size: 17px;
   text-align: center;
-  color: #ecf6ff;
+  color: var(--text);
   min-height: 64px;
   max-height: 120px;
   overflow: auto;
@@ -690,11 +686,6 @@
   margin-block: 3px;
 }
 .studio .frame {
-  --accent: var(--peach);
-  --mint: var(--peach);
-  color: #fff4eb;
-  --soft: #d4c4b7;
-  --rule: #4b3938;
   overflow: hidden;
   padding: 15px;
 }
@@ -707,7 +698,7 @@
   border-radius: 10px;
 }
 .studio .frame .subtitles.caption {
-  color: #ebdbd3;
+  color: var(--text);
   font-size: 15px;
   padding: 0;
   text-align: left;
@@ -730,22 +721,12 @@
 .studio .frame .transport {
   margin-top: 12px;
 }
-.studio .frame .transport .icon-btn {
-  background: #302628;
-}
-.studio .frame .transport .start-case {
-  background: #302628;
-  border-color: #513c34;
-}
-.studio .frame .play:not(:disabled) {
-  color: #352117;
-}
 @media (max-width: 680px) {
   .studio .frame {
     padding: 10px;
   }
   .studio .frame .film {
-    height: clamp(355px, 49svh, 475px);
+    height: clamp(425px, 56svh, 510px);
   }
   .studio .film .path button {
     flex-basis: 108px;

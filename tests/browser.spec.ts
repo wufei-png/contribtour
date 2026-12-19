@@ -1334,3 +1334,53 @@ test("film keeps controls with the scene and shows sourced changes as the playhe
     page.locator(".film .path [aria-current=true]"),
   ).toBeInViewport();
 });
+
+test("portfolio, graph, player and Studio share the same typography and action colors", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=zh");
+  const appearance = async (heading: string, action: string) => {
+    await page.mouse.move(0, 0);
+    await expect(page.locator(heading)).toBeVisible();
+    await expect(page.locator(action)).toBeVisible();
+    return page.evaluate(
+      ([title, button]) => {
+        const text = getComputedStyle(document.querySelector(title)!);
+        const control = getComputedStyle(document.querySelector(button)!);
+        return {
+          page: getComputedStyle(document.body).backgroundColor,
+          ink: text.color,
+          font: text.fontFamily,
+          weight: text.fontWeight,
+          action: control.backgroundColor,
+          label: control.color,
+        };
+      },
+      [heading, action],
+    );
+  };
+  const home = await appearance(".feature h2", ".feature .card");
+  expect(home.action).not.toBe(home.label);
+  expect(home.ink).not.toBe(home.page);
+  await page.locator(".site-nav button").nth(1).click();
+  expect(await appearance(".graph-detail h2", ".graph-cta .play")).toEqual(
+    home,
+  );
+  await page.locator(".graph-cta .play").click();
+  expect(await appearance(".film .cue-name", ".film .controls .play")).toEqual(
+    home,
+  );
+  // Studio can be narrower than the visitor stage. The gradient follows the
+  // cards, so compare the rendered color stops independently of its position.
+  const backdrop = () =>
+    page
+      .locator(".film .scene-art")
+      .evaluate((el) =>
+        getComputedStyle(el).backgroundImage.match(/rgba?\([^)]+\)/g),
+      );
+  const stage = await backdrop();
+  expect(stage).toContain(home.page);
+  await page.goto("/#lang=zh");
+  expect(await appearance(".film .cue-name", ".frame .play")).toEqual(home);
+  expect(await backdrop()).toEqual(stage);
+});

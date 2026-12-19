@@ -1,24 +1,22 @@
 .storyboard.film {
-  --cue: var(--mint);
   grid-template-rows: minmax(0, 1fr) auto auto;
   gap: 7px;
   background: transparent;
   padding: 0;
-  color: #fff4eb;
+  color: var(--ink);
 }
 .film .scene-art {
   border: 0;
   border-radius: 0;
   isolation: isolate;
-  background:
-    radial-gradient(
-      ellipse 51% 80% at 78% 45%,
-      #7c4131 0,
-      #4a2a29 40%,
-      #2a1e22 67%,
-      transparent 100%
-    ),
-    linear-gradient(135deg, #171517, #251a20);
+  --lighting: ellipse 58% 110% at 81% 52%;
+  background: radial-gradient(
+    var(--lighting),
+    #cde2d5,
+    var(--tint) 47%,
+    var(--paper) 100%
+  );
+  border-block: 1px solid var(--rule);
 }
 .film .contours {
   position: absolute;
@@ -27,7 +25,8 @@
   width: 100%;
   height: 70%;
   z-index: -1;
-  stroke: #fd9964;
+  stroke: var(--accent);
+  opacity: 0.58;
   stroke-width: 0.9;
   pointer-events: none;
   mask-image: linear-gradient(90deg, transparent 2%, #0003 25%, #000 75%);
@@ -47,21 +46,17 @@
 .film .cue-heading {
   font-size: clamp(13px, 1.1cqw, 18px);
   gap: 11px;
-  color: var(--mint);
+  color: var(--accent);
   flex-wrap: wrap;
 }
 .film-ref {
-  font:
-    13px/1.4 Menlo,
-    monospace;
-  border-right: 1px solid #f0ad7c69;
+  font: 13px/1.4 var(--mono);
+  border-right: 1px solid var(--line);
   padding-right: 12px;
 }
 .film .story-copy .cue-name {
   font-size: clamp(28px, min(4cqw, 9cqh), 68px);
-  letter-spacing: -0.04em;
   line-height: 1.17;
-  font-weight: 630;
   margin: 22px 0;
   text-wrap: balance;
 }
@@ -71,7 +66,7 @@
 .film p.caption {
   min-height: 0;
   font-size: clamp(16px, 1.5cqw, 22px);
-  color: #e5d6ce;
+  color: var(--text);
   line-height: 1.72;
   white-space: pre-line;
   text-wrap: pretty;
@@ -82,7 +77,7 @@
   align-items: center;
   gap: 10px;
   font-size: 14px;
-  color: #f7dfd2;
+  color: var(--accent);
   text-underline-offset: 6px;
   margin-top: 24px;
 }
@@ -95,13 +90,14 @@
 }
 .film .spotlight,
 .film .evidence-rows > div {
-  border: 1px solid #ffd2b579;
-  border-radius: 18px;
-  background: linear-gradient(138deg, #ffd5b833, #371e228c 90%, #ffd8bd27);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
   box-shadow:
-    inset 0 1px 1px #ffe7c841,
-    0 21px 36px #200e141f;
-  backdrop-filter: blur(16px);
+    0 2px 0 var(--rule),
+    0 4px 0 var(--surface),
+    0 5px 0 var(--line),
+    0 16px 32px #123f2d18;
   padding: clamp(18px, 2.2cqw, 36px);
 }
 .film .spotlight {
@@ -120,20 +116,19 @@
   min-height: clamp(175px, 35cqh, 330px);
 }
 .film .spotlight[data-number="true"] strong {
-  font:
-    500 clamp(46px, min(8.5cqw, 16cqh), 128px)/1.08 -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  font: var(--heading-weight) clamp(46px, min(8.5cqw, 16cqh), 128px)/1.08
+    var(--sans);
+  color: var(--accent);
   letter-spacing: -0.06em;
   font-variant-numeric: tabular-nums;
 }
 .film .spotlight small,
 .film .evidence-rows small {
-  color: #ffcea9;
-  font-weight: 500;
+  color: var(--accent);
+  font-weight: 600;
 }
 .film .share {
-  background: #2c191cc9;
+  background: var(--rule);
 }
 .film .beat-nav,
 .film .example-diagram {
@@ -148,28 +143,28 @@
   padding-inline: 16px;
 }
 .film .beat-nav button[aria-current="true"] {
-  background: var(--mint);
-  color: #2c1714;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .film .example-diagram {
   margin: 0 0 14px;
   flex-wrap: wrap;
 }
 .film .example-diagram span {
-  background: #2c2022bf;
-  border-color: #efb08a77;
-  color: #fde5d6;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--text);
 }
 .film .example-diagram [data-affected="true"] {
-  color: #ffbe8e;
+  color: var(--negative);
   border-color: currentColor;
 }
 .film .example-diagram[data-fixed="true"] [data-affected="true"] {
-  color: #95efce;
+  color: var(--positive);
   border-color: currentColor;
 }
 .film .example-diagram [data-skip="true"] {
-  opacity: 0.63;
+  color: var(--soft);
 }
 
 .film .evidence-rows {
@@ -196,34 +191,35 @@
 }
 .film .evidence-rows a {
   color: inherit;
-  text-decoration-color: #efb78895;
+  text-decoration-color: var(--line);
   text-underline-offset: 5px;
 }
 .film .evidence-rows > div small {
-  font:
-    13px/1.45 Menlo,
-    monospace;
+  font: 600 13px/1.45 var(--sans);
 }
 .film .evidence-rows > div[data-focus="next"],
 .film .evidence-rows > div[data-focus="past"]:has(+ [data-focus="past"]) {
   display: none;
 }
 .film .evidence-rows > div[data-focus="past"] {
-  color: #e7d5ca;
-  transform: rotate(-4deg) translateY(6px);
-  background: #321f23aa;
-  border-color: #ffcfac4d;
+  color: var(--soft);
+  transform: rotate(-2deg) translateY(6px);
+  box-shadow: 0 6px 16px #123f2d0f;
+  background: var(--wash);
+  border-color: var(--rule);
 }
 .film .evidence-rows > div[data-focus="now"] {
-  transform: rotate(2deg) translateY(-5px);
+  transform: rotate(1deg) translateY(-5px);
+  border-color: var(--accent);
 }
 .film .evidence-rows > div[data-focus="now"]:first-child {
   transform: none;
 }
-.film .evidence-rows > div:not([data-focus]) {
+.film .evidence-rows > div:where(:not([data-focus])) {
   font-size: clamp(14px, 1.4cqw, 20px);
   padding: 1.15cqw;
   min-height: 18cqh;
+  box-shadow: 0 3px 8px #123f2d0a;
 }
 .film .controls.transport {
   margin: 0;
@@ -233,27 +229,29 @@
 }
 .film .controls.transport .icon-btn {
   background: none;
-  color: #e7d5c9;
+  color: var(--text);
 }
 .film .controls.transport .play:not(:disabled) {
-  background: var(--mint);
-  color: #30201b;
+  background: var(--accent);
+  color: var(--on-accent);
   box-shadow: none;
   border: none;
 }
 .film .controls.transport .play:not(:disabled):hover {
-  background: #ffdcc5;
+  background: var(--accent-hover);
 }
-.film .film-clock {
+.film .film-clock,
+.film .total-clock {
+  font-family: var(--mono);
   white-space: nowrap;
-  color: #f9e9de;
+  color: var(--ink);
 }
 .film .scrub {
   width: auto;
   flex: 1;
   min-width: 66px;
   padding: 0;
-  accent-color: #ffb186;
+  accent-color: var(--accent);
   margin: 0 6px;
 }
 .film .controls select {
@@ -264,18 +262,18 @@
   margin: 0 3%;
   gap: 12px;
   padding: 6px 0;
-  scrollbar-color: #815646 transparent;
+  scrollbar-color: var(--line) transparent;
 }
 .film .path button {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  background: #211c1f;
-  border-color: #ffffff1a;
-  color: #d8c8bd;
+  gap: 9px;
+  padding: 12px;
+  background: var(--surface);
+  border-color: var(--rule);
+  color: var(--text);
   font-size: 15px;
-  flex: 1 0 165px;
+  flex: 1 0 176px;
   min-width: 0;
 }
 .film .path button span {
@@ -289,23 +287,23 @@
   font-size: 11px;
   display: block;
   margin-bottom: 4px;
-  opacity: 0.76;
+  font-family: var(--mono);
 }
 .film .path button .lucide {
   width: 40px;
   height: 40px;
   padding: 10px;
-  background: #33292b;
+  background: var(--wash);
   border-radius: 9px;
 }
 .film .path button[aria-current="true"] {
-  background: linear-gradient(125deg, #492f29, #2d2122);
-  border-color: #d9936d;
-  color: #ffdbbe;
+  background: var(--tint);
+  border-color: var(--line);
+  color: var(--accent);
 }
 .film .path button[aria-current="true"] .lucide {
-  background: #684132;
-  color: #ffbe90;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 @container (max-width:810px) {
   .film .controls.transport {
@@ -337,8 +335,7 @@
     flex-direction: column;
     gap: 9px;
   }
-  .film .evidence-rows > div,
-  .film .evidence-rows > div:not([data-focus]) {
+  .film .evidence-rows > div {
     flex-direction: row;
     align-items: center;
     justify-content: start;
@@ -371,12 +368,7 @@
 }
 @container (max-width:600px) {
   .film .scene-art {
-    background: radial-gradient(
-      ellipse 100% 70% at 80% 75%,
-      #63342b,
-      #2c1d20 65%,
-      #181518
-    );
+    --lighting: ellipse 95% 65% at 76% 84%;
   }
   .film .story-copy {
     grid-template-columns: 100%;
@@ -476,7 +468,7 @@
   position: absolute;
   bottom: 0;
   left: 0;
-  background: var(--mint);
+  background: var(--accent);
   height: 2px;
   width: var(--elapsed);
 }

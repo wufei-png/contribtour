@@ -1,42 +1,26 @@
 @import "../../packages/player/film.css";
 /* The presentation is a single stage. Its controls stay inside native fullscreen. */
-body:has(main.theater .cinema) {
-  background: #171417;
-}
 main.theater:has(.cinema) {
   padding: 0 clamp(12px, 3.5vw, 74px) 24px;
 }
-main.theater:has(.cinema) .return-bar {
-  background: #171417f5;
-  color: #fff4eb;
-  border-color: #ffffff26;
-  --soft: #d0c0b9;
-}
-.theater:has(.cinema) .back-nav {
-  color: #f7d7c4;
-  background: #2b2324;
-  border-color: #54423b;
-}
 main .cinema.story-view {
-  --mint: var(--peach);
-  --soft: #cdbdb6;
-  --rule: #ffead325;
+  border: 1px solid var(--rule);
   display: flex;
   flex-direction: column;
   gap: 0;
   align-items: stretch;
-  background: #181519;
+  background: var(--surface);
   border-radius: 14px;
   overflow: hidden;
-  color: #fff5eb;
 }
 main.theater .return-bar + .cinema {
+  border: none;
   min-height: 0;
   border-radius: 0;
 }
 main .cinema.story-view .canvas {
   order: -1;
-  background: #181519;
+  background: var(--surface);
   padding: 0;
   border: none;
   border-radius: 0;
@@ -50,23 +34,6 @@ main .cinema.story-view .canvas {
 .cinema .canvas > .row > div {
   background: none;
   border: none;
-}
-.cinema .canvas > .row [data-view]:not(:hover) {
-  color: #d5c6c0;
-}
-.cinema :is(button, select) {
-  background: #2a2225;
-  border-color: #4d3c3c;
-}
-.cinema :is(button, select):not(:disabled):hover,
-.cinema .canvas > .row [data-view][aria-pressed="true"],
-.cinema button[aria-pressed="true"] {
-  background: #412d29;
-  color: var(--mint);
-  border-color: #855c4b;
-}
-.cinema .canvas > .row [data-view][aria-pressed="true"] span {
-  color: var(--mint);
 }
 .cinema .canvas:not([data-full="true"]) #scene {
   height: clamp(490px, 68svh, 780px);
