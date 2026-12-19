@@ -996,10 +996,13 @@ test("play from a selected graph record narrates the selection, not the previous
 test("empty Studio previews without creating a draft", async ({ page }) => {
   await page.goto("/");
   const play = page.getByRole("button", { name: "Preview case", exact: true });
+  const elapsed = page.locator(".frame .counter span").last();
+  await expect(elapsed).toHaveText(/^00:00 \//);
   await play.click();
+  // A one-second display can fall between the default poll intervals.
   await expect
-    .poll(() => page.locator(".counter").innerText())
-    .toContain("00:01");
+    .poll(() => elapsed.innerText(), { intervals: [100] })
+    .toMatch(/^00:01 \//);
   await page.locator(".frame .play").click();
   await page.locator(".path button").nth(1).click();
   await expect(page.locator(".clips button")).toHaveCount(0);
