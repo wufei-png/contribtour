@@ -203,6 +203,7 @@ export function demo() {
         id,
         version: 1,
         title,
+        titleZh: zh,
         steps: [
           { id: "problem", text: problem, zh: problemZh },
           { id: "change", text: change, zh: changeZh },

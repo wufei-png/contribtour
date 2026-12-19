@@ -1,3 +1,4 @@
+import { Portfolio, caseTitle } from "./portfolio.tsx";
 import { highlights, portfolio, beatAt } from "../../packages/player/guide.ts";
 import { PatchPanel } from "../../packages/player/patch-panel.tsx";
 import { useFullscreen } from "./fullscreen.ts";
@@ -75,6 +76,7 @@ import {
 import { outdated, facts, timeline } from "../../packages/player/index.ts";
 import { engines, render } from "./charts.js";
 import "./style.css";
+import "./portfolio.css";
 
 const viewIcons = [Graph, Orbit, ChartPie, Route, Users];
 const query = () => new URLSearchParams(location.hash.slice(1));
@@ -305,7 +307,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     trail([]);
     seek(0);
     saved.current = null;
-    change({ ...clear, tour: "", version: "", step: "", view: "" }, true);
+    change(
+      { ...clear, tour: "", version: "", step: "", view: "", read: "" },
+      true,
+    );
     window.scrollTo(0, 0);
   }
   const repo = read("repo"),
@@ -789,15 +794,34 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       ? beat.label + " · " + beat.value
       : captionAt(step, elapsed, zh).text);
   const hasVoice = zh ? step.audioZh : step.audioEn;
-  const tourTime = (tour: Tour) =>
-    clock(tour.steps.reduce((n, s) => n + s.seconds, 0));
+  const home = !read("view") && !read("tour") && !read("item");
+  function navigate(dest: "home" | "map" | "records") {
+    if (dest === "records") {
+      document.getElementById("explore")?.scrollIntoView({ block: "start" });
+      return;
+    }
+    play(false);
+    focusMode(false);
+    saved.current = null;
+    setPanel("");
+    pin([]);
+    if (dest === "home") {
+      trail([]);
+      seek(0);
+      change({ ...clear, view: "", tour: "", version: "", step: "", read: "" });
+    } else change({ view: "map", read: "" });
+    window.scrollTo(0, 0);
+  }
   const shownStates = new Set(
     filtered
       .filter((x) => !pins.length || pins.includes(x.id))
       .map((r) => r.state),
   );
   const badge = (r: Activity) => (
-    <small className={r.state} style={{ color: status(r.state)[0] }}>
+    <small
+      className={r.state}
+      style={{ "--state": status(r.state)[0] } as React.CSSProperties}
+    >
       {r.kind === "issue" ? (
         <CircleDot />
       ) : r.kind === "review" ? (
@@ -815,9 +839,31 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       <Hints />
       <header>
         <Brand />
-        <span>
-          @{d.user}　{d.demo ? t("Fictional demo", "合成数据演示") : ""}
-        </span>
+        <nav
+          className="site-nav"
+          aria-label={t("Portfolio navigation", "作品集导航")}
+        >
+          <button
+            aria-current={home || reading ? "page" : undefined}
+            onClick={() => navigate("home")}
+          >
+            {t("Portfolio", "作品集")}
+          </button>
+          <button
+            aria-current={!home && view !== "path" ? "page" : undefined}
+            onClick={() => navigate("map")}
+          >
+            {t("Graph", "贡献图谱")}
+          </button>
+          <button onClick={() => navigate("records")}>
+            {t("All records", "全部记录")}
+          </button>
+        </nav>
+        {!home && (
+          <span className="owner">
+            @{d.user} {d.demo ? t("Fictional demo", "合成数据演示") : ""}
+          </span>
+        )}
         <button
           className="icon-btn"
           {...hint(
@@ -870,48 +916,19 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           />
         </a>
       </header>
-      <div className="hero">
-        <div>
-          <small className="eyebrow">
-            {t("GUIDED PORTFOLIO", "个人技术作品集")}　/　{all.length}{" "}
-            {t("records", "条贡献记录")}
-          </small>
-          <h1>{t("Follow the evidence.", "从贡献到证据。")}</h1>
-          <p className="intro">
-            {t(
-              "Watch the highlights or open a case to read the evidence.",
-              "先看贡献概览，或点开下方案例查看证据。",
-            )}
-          </p>
-        </div>
-        <button
-          className="play with-icon"
-          onClick={() => jump(overview, 0, true)}
-        >
-          <Play fill="currentColor" />
-          {t("Play portfolio", "播放个人导览")}{" "}
-          <span>{tourTime(overview)}</span>
-        </button>
-      </div>
-      <div className="cases">
-        {primary.map((tour, i) => (
-          <button
-            className="card"
-            key={tour.id}
-            aria-pressed={tour.id === doc.id}
-            onClick={() => openCase(picks[i])}
-          >
-            <small>
-              <span>{picks[i].repo}</span>
-              <time>
-                <BookOpen /> {t("Read case", "阅读案例")}
-              </time>
-            </small>
-            <strong>{tour.title}</strong>
-          </button>
-        ))}
-      </div>
-      {(position.current > 0 ||
+      {home && (
+        <Portfolio
+          data={d}
+          picks={picks}
+          cases={cases}
+          overview={overview}
+          zh={zh}
+          onPlay={() => jump(overview, 0, true)}
+          onOpen={openCase}
+          onList={() => navigate("records")}
+        />
+      )}
+      {((position.current > 0 && !home) ||
         theater ||
         read("tour") ||
         read("item") ||
@@ -1004,7 +1021,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               <FileDown />
             </button>
           </div>
-          {!(view === "path" && step.generated?.slot === "record") && (
+          {!(
+            view === "path" &&
+            !reading &&
+            step.generated?.slot === "record"
+          ) && (
             <h2>
               {slide
                 ? slide.summary
@@ -1012,7 +1033,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   : item.repo + " #" + item.number
                 : doc.id === "overview"
                   ? item.title
-                  : doc.title}
+                  : caseTitle(doc, zh)}
             </h2>
           )}
           <small className="repository">{item.repo}</small>
@@ -1093,7 +1114,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   "Historical text · evidence changed. Review before continuing.",
                   "历史讲解 · 证据已变化，需复核。",
                 )
-              : step.generated?.slot === "record" && view !== "path" && !running
+              : step.generated?.slot === "record" &&
+                  (reading || view !== "path") &&
+                  !running
                 ? t(
                     "Recorded on " +
                       item.date +
@@ -1800,32 +1823,56 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             {view === "path" &&
               (reading ? (
                 <div className="case-reader" key={doc.id}>
+                  <div className="reader-meta">
+                    <small>
+                      {item.repo} #{item.number}
+                    </small>
+                    <time>{item.date}</time>
+                  </div>
                   <h3>{t("Case overview", "案例全览")}</h3>
                   {doc.steps.map((s, i) => {
                     const row = get(s.ref);
                     if (!row) return null;
                     return (
-                      <button
-                        key={s.id}
-                        onClick={() => {
-                          jump(doc, i);
-                          requestAnimationFrame(() =>
-                            document
-                              .querySelector(".canvas")
-                              ?.scrollIntoView({ block: "nearest" }),
-                          );
-                        }}
-                      >
-                        <b>{chapter(s, row, zh)}</b>
-                        <span>
-                          {outdated(s, row)
-                            ? t(
-                                "Evidence changed · review required",
-                                "证据已变化，需复核",
-                              )
-                            : (zh && s.zh) || s.text}
-                        </span>
-                      </button>
+                      <div className="chapter-line" key={s.id}>
+                        {" "}
+                        <button
+                          onClick={() => {
+                            jump(doc, i);
+                            requestAnimationFrame(() =>
+                              document
+                                .querySelector(".canvas")
+                                ?.scrollIntoView({ block: "nearest" }),
+                            );
+                          }}
+                        >
+                          <b>
+                            <i>{String(i + 1).padStart(2, "0")}</i>
+                            {chapter(s, row, zh)}
+                          </b>
+                          <span>
+                            {outdated(s, row)
+                              ? t(
+                                  "Evidence changed · review required",
+                                  "证据已变化，需复核",
+                                )
+                              : (zh && s.zh) || s.text}
+                          </span>
+                        </button>
+                        {s.source && (
+                          <a
+                            href={s.source}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={
+                              t("Source for ", "原始证据 · ") +
+                              chapter(s, row, zh)
+                            }
+                          >
+                            <ExternalLink />
+                          </a>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

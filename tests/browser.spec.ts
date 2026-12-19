@@ -1208,3 +1208,24 @@ test("version one overview remains readable", async ({ page }) => {
   );
   await expect(page.locator(".path button")).toHaveCount(12);
 });
+
+test("portfolio presents the selected record, totals and a direct path to the library", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=zh");
+  await expect(page.locator(".identity")).toContainText("合成数据演示");
+  await expect(page.locator(".feature h2")).toContainText("连接中断");
+  await expect(page.locator(".cover")).toContainText("PR #101");
+  await expect(page.locator(".totals")).toContainText("18 个 PR");
+  await page.locator(".other-title a").click();
+  await expect(page.locator("#explore")).toBeInViewport();
+  await page.locator(".cases button").first().click();
+  await expect(page.locator(".reader-meta")).toContainText("relay/river #101");
+  await page.locator(".site-nav button").first().click();
+  await expect(page.locator(".identity")).toBeInViewport();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+});
