@@ -1263,3 +1263,41 @@ test("compact portfolio keeps navigation, charts and metrics inside small screen
     });
   }
 });
+
+test("file change meter keeps zero on one line and uses the real addition ratio", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const d = await (await route.fetch()).json();
+    const row = d.items[0];
+    row.url = "https://github.com/relay/river/pull/101";
+    row.evidence = [
+      {
+        type: "change",
+        url: row.url + "/files#diff-x",
+        path: "stream.ts",
+        label: "Diff · stream.ts",
+        additions: 17,
+        deletions: 0,
+      },
+    ];
+    await route.fulfill({ json: d });
+  });
+  await page.goto(
+    "/preview/#lang=en&view=path&tour=overview&version=2&step=case-pr101",
+  );
+  await page.locator(".beat-nav button").nth(1).click();
+  const meter = page.getByRole("img", { name: "17 lines added, 0 removed" });
+  await expect(meter).toBeVisible();
+  expect(
+    await meter.evaluate((el) => {
+      const [add, remove] = el.querySelectorAll("span");
+      const bar = el.querySelector<HTMLElement>(".share")!;
+      return [
+        add.offsetHeight === remove.offsetHeight,
+        bar.clientWidth > 0 &&
+          bar.clientWidth === bar.firstElementChild!.clientWidth,
+      ];
+    }),
+  ).toEqual([true, true]);
+});

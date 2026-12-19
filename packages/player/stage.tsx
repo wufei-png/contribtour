@@ -233,13 +233,33 @@ export function Stage({
                   />
                 )}
                 {fact.diff && fact.diff.added + fact.diff.removed > 0 && (
-                  <div className="diff-meter" aria-hidden="true">
-                    <span style={{ flex: fact.diff.added }}>
-                      +{fact.diff.added}
-                    </span>
-                    <span style={{ flex: fact.diff.removed }}>
-                      −{fact.diff.removed}
-                    </span>
+                  <div
+                    className="diff-meter"
+                    role="img"
+                    aria-label={t(
+                      fact.diff.added +
+                        " lines added, " +
+                        fact.diff.removed +
+                        " removed",
+                      "新增 " +
+                        fact.diff.added +
+                        " 行，删除 " +
+                        fact.diff.removed +
+                        " 行",
+                    )}
+                  >
+                    <span>+{fact.diff.added}</span>
+                    <div className="share">
+                      <div
+                        style={{
+                          width:
+                            (100 * fact.diff.added) /
+                              (fact.diff.added + fact.diff.removed) +
+                            "%",
+                        }}
+                      />
+                    </div>
+                    <span>−{fact.diff.removed}</span>
                   </div>
                 )}
                 {fact.share != null && (

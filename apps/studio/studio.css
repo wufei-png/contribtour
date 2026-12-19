@@ -341,7 +341,7 @@
 .bin > .original {
   display: block;
   width: fit-content;
-  margin: -8px 0 16px;
+  margin: 10px 0 14px;
   font-size: 13px;
 }
 .bin > details:first-child {
