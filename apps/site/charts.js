@@ -1,3 +1,4 @@
+import { canvasTheme } from "./appearance.ts";
 import { status, describe } from "./status.ts";
 function library(name, file, github, hint) {
   let ready;
@@ -25,13 +26,13 @@ export const engines = {
     "Cytoscape.js",
     "cytoscape",
     "cytoscape/cytoscape.js",
-    "拖动画布 · 滚轮缩放 · 点击节点聚焦 · 橙线表示关闭关联",
+    "拖动画布 · 滚轮缩放 · 点击节点聚焦 · 粗线表示关闭关联",
   ),
   space: library(
     "3d-force-graph",
     "3d-force-graph",
     "vasturiano/3d-force-graph",
-    "拖动旋转 · 滚轮缩放 · 点击星点聚焦 · 橙线表示关闭关联",
+    "拖动旋转 · 滚轮缩放 · 点击星点聚焦 · 粗线表示关闭关联",
   ),
   sun: library(
     "Apache ECharts",
@@ -43,7 +44,6 @@ export const engines = {
 const chinese = () => document.documentElement.lang.startsWith("zh");
 const tau = 2 * Math.PI;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const colors = { author: "#edf3fc", repo: "#8092aa", relation: "#a4b4c9" };
 let tip;
 function tooltip(text, x, y) {
   tip.hidden = !text;
@@ -97,7 +97,7 @@ function sphere(groups) {
     };
   });
 }
-function network(groups, repo, selected, aspect, space) {
+function network(groups, repo, selected, aspect, space, theme) {
   const hubs = repo
     ? [{ x: 0, y: 0, z: 0 }]
     : space
@@ -172,12 +172,17 @@ function network(groups, repo, selected, aspect, space) {
   });
   for (const node of nodes) {
     node.active = active.has(node.id);
-    node.color = colors[node.type] || status(node.state)[0];
+    node.color =
+      node.type === "author"
+        ? theme.ink
+        : node.type === "repo"
+          ? theme.soft
+          : status(node.state)[0];
   }
   return { nodes, links };
 }
 
-function mapChart(mount, graph, pick, repo) {
+function mapChart(mount, graph, pick, repo, theme) {
   const cy = window.cytoscape({
     container: mount,
     minZoom: 0.08,
@@ -204,10 +209,11 @@ function mapChart(mount, graph, pick, repo) {
           height: "data(size)",
           "background-color": "data(color)",
           label: "data(label)",
-          color: "#f1f5ff",
+          color: theme.ink,
+          "font-family": theme.font,
           "font-size": repo ? 11 : 14,
           "font-weight": 500,
-          "text-outline-color": "#0d1526",
+          "text-outline-color": theme.paper,
           "text-outline-width": 2,
           "text-margin-y": -5,
           "overlay-padding": 4,
@@ -224,7 +230,7 @@ function mapChart(mount, graph, pick, repo) {
         selector: 'node[type="repo"]',
         style: {
           shape: "hexagon",
-          "border-color": "#b4c2d4",
+          "border-color": theme.rule,
           "border-width": 1.5,
           "overlay-padding": 7,
           "overlay-opacity": 0.13,
@@ -242,20 +248,20 @@ function mapChart(mount, graph, pick, repo) {
         selector: "edge",
         style: {
           width: 1.25,
-          "line-color": "#526b91",
+          "line-color": theme.line,
           opacity: 0.66,
           "curve-style": "straight",
         },
       },
       {
         selector: "edge.main",
-        style: { width: 1, "line-color": "#749edc", opacity: 0.32 },
+        style: { width: 1, "line-color": theme.soft, opacity: 0.32 },
       },
       {
         selector: "edge.pair",
         style: {
           width: 2.4,
-          "line-color": colors.relation,
+          "line-color": theme.accent,
           opacity: 1,
           "curve-style": "bezier",
         },
@@ -265,7 +271,7 @@ function mapChart(mount, graph, pick, repo) {
         selector: "node.active, node.hot",
         style: {
           "border-width": 3,
-          "border-color": "white",
+          "border-color": theme.surface,
           "overlay-opacity": 0.4,
           "z-index": 5,
         },
@@ -305,11 +311,12 @@ function mapChart(mount, graph, pick, repo) {
   };
 }
 
-function sunChart(mount, groups, pick, selected) {
+function sunChart(mount, groups, pick, selected, theme) {
   const chart = window.echarts.init(mount);
   const count = groups.reduce((sum, [, rows]) => sum + rows.length, 0);
   chart.setOption({
     animation: !reduce,
+    textStyle: { fontFamily: theme.font },
     series: [
       {
         type: "sunburst",
@@ -317,17 +324,17 @@ function sunChart(mount, groups, pick, selected) {
         sort: null,
         nodeClick: false,
         emphasis: { focus: "ancestor" },
-        itemStyle: { borderColor: "#0d1423", borderWidth: 1 },
+        itemStyle: { borderColor: theme.paper, borderWidth: 1 },
         levels: [{}, { radius: ["31%", "69%"] }, { radius: ["69%", "92%"] }],
         data: groups.map(([repo, rows]) => ({
           id: repo,
           name: repo.split("/")[1],
           info: repo + " · " + rows.length,
-          itemStyle: { color: "#334b63" },
+          itemStyle: { color: theme.tint },
           label: {
             show: groups.length > 1 && rows.length / count > 0.018,
             rotate: "radial",
-            color: "#fff",
+            color: theme.ink,
             width: Math.min(
               132,
               mount.clientWidth * 0.15,
@@ -350,12 +357,12 @@ function sunChart(mount, groups, pick, selected) {
             info: describe(item, chinese()),
             itemStyle: {
               color: status(item.state)[0],
-              borderColor: item.id === selected ? "white" : "#0e1423",
+              borderColor: item.id === selected ? theme.ink : theme.paper,
               borderWidth: item.id === selected ? 4 : 1,
             },
             label: {
               show: true,
-              color: "#081126",
+              color: theme.onAccent,
               rotate: "radial",
               fontSize: count > 36 ? 8 : 11,
             },
@@ -385,7 +392,7 @@ function sunChart(mount, groups, pick, selected) {
   };
 }
 
-function spaceChart(mount, data, pick, repo) {
+function spaceChart(mount, data, pick, repo, theme) {
   mount.classList.add("cosmos");
   const spin = document.querySelector("#spin");
   const graph = new window.ForceGraph3D(mount, {
@@ -403,7 +410,7 @@ function spaceChart(mount, data, pick, repo) {
     .nodeVal((n) => Math.pow(n.size * (n.active ? 0.9 : 0.59), 3))
     .nodeRelSize(1)
     .linkColor((l) =>
-      l.pair ? colors.relation : l.main ? "#729ae2" : "#96b0de",
+      l.pair ? theme.accent : l.main ? theme.soft : theme.line,
     )
     .linkOpacity(0.44)
     .linkWidth((l) => (l.pair ? 1.6 : 0))
@@ -481,8 +488,8 @@ function spaceChart(mount, data, pick, repo) {
       const { x, y } = graph.graph2ScreenCoords(n.x, n.y, n.z);
       const r = n.size * (n.type === "author" ? 3.5 : 1.8);
       const light = ctx.createRadialGradient(x, y, 0, x, y, r);
-      light.addColorStop(0, n.color + "af");
-      light.addColorStop(0.3, n.color + "33");
+      light.addColorStop(0, n.color + "3d");
+      light.addColorStop(0.3, n.color + "17");
       light.addColorStop(1, n.color + "00");
       ctx.fillStyle = light;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -536,15 +543,17 @@ function spaceChart(mount, data, pick, repo) {
 export function render(view, mount, groups, repo, selected, pick) {
   tip = document.querySelector("#tip");
   tip.hidden = true;
-  if (view === "sun") return sunChart(mount, groups, pick, selected);
+  const theme = canvasTheme(mount);
+  if (view === "sun") return sunChart(mount, groups, pick, selected, theme);
   const data = network(
     groups,
     repo,
     selected,
     mount.clientWidth / mount.clientHeight,
     view === "space",
+    theme,
   );
   return view === "map"
-    ? mapChart(mount, data, pick, repo)
-    : spaceChart(mount, data, pick, repo);
+    ? mapChart(mount, data, pick, repo, theme)
+    : spaceChart(mount, data, pick, repo, theme);
 }

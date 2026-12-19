@@ -1,15 +1,3 @@
-/* Paper is the default surface. Graphs and presentations own their dark palettes. */
-:root {
-  color-scheme: light;
-  --rule: #ccd5cc;
-  --soft: #596b60;
-  --mint: var(--green);
-  color: var(--ink);
-  background: var(--paper);
-}
-body {
-  background: var(--paper);
-}
 main:not(.theater) {
   max-width: 1440px;
   padding-inline: 5.25vw;
@@ -19,46 +7,26 @@ main:not(.theater) {
     padding-inline: 76px;
   }
 }
-main.theater,
-section:not(.reading),
-.canvas[data-full="true"]:not(:has(.case-reader)) {
-  color-scheme: dark;
-  --rule: #273843;
-  --soft: #a3b6c3;
-  --mint: #86ebcf;
-  color: #edf4f5;
-}
-body:has(main.theater) {
-  background: #09131c;
-}
-main:not(.theater) > :not(section),
-.reading {
-  --phase: var(--green);
-}
 :where(main:not(.theater) > :not(section), .reading)
   :is(button, input, select):not(.icon-btn),
 main:not(.theater) > button {
-  background: #e9eee7;
-  border-color: #d1dbd2;
+  background: var(--wash);
+  border-color: var(--rule);
 }
 main:not(.theater)
   > :not(section)
   :is(button, select):is(:hover, [aria-pressed="true"]),
 .reading :is(button, select):is(:hover, [aria-pressed="true"]) {
-  background: #deebe1;
-  color: var(--green);
-  border-color: #91b49e;
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--line);
 }
 main :is(header, .reading) .icon-btn:not(:disabled) {
-  color: #375045;
+  color: var(--text);
 }
 main :is(header, .reading) .icon-btn:not(:disabled):hover {
-  background: #dfebe3;
-  color: var(--green);
-}
-main:not(.theater) > .return-bar {
-  background: #f8f8f3f5;
-  backdrop-filter: blur(10px);
+  background: var(--tint);
+  color: var(--accent);
 }
 main:not(.theater) > header {
   min-height: 76px;
@@ -66,10 +34,7 @@ main:not(.theater) > header {
   gap: 12px;
 }
 main header .logo svg {
-  color: var(--green);
-}
-header .mark {
-  filter: none;
+  color: var(--accent);
 }
 main:not(.theater) header .owner {
   margin: 0 0 0 auto;
@@ -93,15 +58,12 @@ main:not(.theater) header .site-nav button {
   padding: 0 2px;
 }
 main header .site-nav button[aria-current="page"] {
-  box-shadow: inset 0 -2px var(--green);
-  color: var(--green);
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--accent);
   font-weight: 620;
 }
 main header .site-nav button:hover {
-  color: var(--green);
-}
-:focus-visible {
-  outline-color: var(--mint);
+  color: var(--accent);
 }
 .portfolio {
   margin-bottom: 46px;
@@ -119,9 +81,9 @@ main header .site-nav button:hover {
   flex: none;
   height: 54px;
   width: 54px;
-  background: #d7e8dc;
-  color: var(--green);
-  font: bold 31px/1 Georgia;
+  background: var(--tint);
+  color: var(--accent);
+  font: var(--heading-weight) 28px/1 var(--sans);
   letter-spacing: -2px;
   padding: 0 3px 6px 0;
 }
@@ -132,9 +94,7 @@ main header .site-nav button:hover {
 .identity h1 {
   display: inline;
   font-size: 25px;
-  font-weight: 650;
   overflow-wrap: anywhere;
-  letter-spacing: -0.04em;
 }
 .byline > span {
   color: var(--soft);
@@ -151,9 +111,7 @@ main header .site-nav button:hover {
 }
 .totals b {
   color: var(--ink);
-  font:
-    13px Menlo,
-    monospace;
+  font: 13px var(--mono);
 }
 .totals span + span:before {
   content: "/";
@@ -163,27 +121,25 @@ main header .site-nav button:hover {
 main .identity button.play:not(:disabled) {
   border: 1px solid #a8beb0;
   background: none;
-  color: var(--green);
+  color: var(--accent);
   box-shadow: none;
   border-radius: 26px;
   flex: none;
   padding: 11px 20px;
 }
 main .identity button.play:not(:disabled):hover {
-  background: #e3eee5;
+  background: var(--tint);
 }
 .identity .play span {
   display: block;
   padding-left: 11px;
-  border-left: 1px solid #bfd1c5;
-  font:
-    12px Menlo,
-    monospace;
+  border-left: 1px solid var(--rule);
+  font: 12px var(--mono);
 }
 .feature {
   display: grid;
   grid-template-columns: 46% 54%;
-  border-block: 1px solid #bccbc0;
+  border-block: 1px solid var(--rule);
   align-items: stretch;
 }
 .feature-copy {
@@ -200,7 +156,7 @@ main .identity button.play:not(:disabled):hover {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--green);
+  color: var(--accent);
   font-size: 13px;
 }
 .folio-kicker b {
@@ -212,17 +168,16 @@ main .identity button.play:not(:disabled):hover {
 .folio-kicker b:after {
   content: "";
   height: 1px;
-  background: #96b8a3;
+  background: var(--line);
   width: 42px;
 }
 .folio-kicker small {
+  font-family: var(--mono);
   color: inherit;
 }
 .feature h2 {
   font-size: clamp(32px, 3.4vw, 50px);
-  font-weight: 650;
   line-height: 1.19;
-  letter-spacing: -0.04em;
   text-wrap: balance;
   margin: 23px 0 18px;
 }
@@ -232,7 +187,7 @@ main .identity button.play:not(:disabled):hover {
 .feature p {
   font-size: 16px;
   line-height: 1.8;
-  color: #465e51;
+  color: var(--text);
   text-wrap: pretty;
 }
 .feature .row {
@@ -241,19 +196,20 @@ main .identity button.play:not(:disabled):hover {
   justify-content: flex-start;
 }
 .work-state {
+  color: var(--soft);
   gap: 6px;
 }
 main .feature .card.with-icon {
-  background: var(--green);
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
   border-radius: 25px;
   font-weight: 590;
   padding: 12px 21px;
   gap: 15px;
 }
 main .feature .card.with-icon:hover {
-  color: white;
-  background: #093f30;
+  color: var(--on-accent);
+  background: var(--accent-hover);
 }
 .cover {
   position: relative;
@@ -343,15 +299,13 @@ main .cases .work {
   border-bottom: 1px solid var(--rule);
 }
 .work i {
-  font: italic 21px Georgia;
-  color: #507463;
+  font: 500 15px/1.45 var(--mono);
+  color: var(--soft);
 }
 .work small,
 .work time {
-  font:
-    13px Menlo,
-    monospace;
-  color: #405c4c;
+  font: 13px var(--mono);
+  color: var(--text);
 }
 .work b {
   font-size: 16px;
@@ -363,7 +317,6 @@ main .cases .work {
 /* Reading keeps every chapter visible and the tools beside the article. */
 section.reading {
   gap: 3vw;
-  --phase: var(--green) !important;
 }
 .reading :is(article, .canvas),
 .reading .canvas[data-full="true"] {
@@ -382,8 +335,8 @@ section.reading {
   color: var(--ink);
 }
 .reading article .play:not(:disabled) {
-  background: var(--green);
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .reading .canvas > .row > div {
   background: transparent;
@@ -398,9 +351,7 @@ section.reading {
   display: flex;
   justify-content: space-between;
   color: var(--soft);
-  font:
-    13px Menlo,
-    monospace;
+  font: 13px var(--mono);
   margin: 18px 0 10px;
 }
 .reading .case-reader h3 {
@@ -423,8 +374,8 @@ section.reading {
 }
 .case-reader i {
   display: block;
-  font: italic 21px Georgia;
-  color: #648871;
+  font: 500 15px/1.45 var(--mono);
+  color: var(--soft);
   margin-bottom: 4px;
 }
 .reading #scene {
@@ -605,15 +556,10 @@ section.reading {
 
 small[style*="--state"] {
   color: var(--state);
-}
-:is(.list, .reading) small[style*="--state"] {
-  color: color-mix(in srgb, var(--state) 42%, #081a1c);
-}
-.reading .actions button:nth-child(2) .lucide {
-  color: inherit;
+  font-family: var(--mono);
 }
 main .reading .controls .icon-btn {
-  background: #e4ebe3;
+  background: var(--wash);
   color: var(--ink);
 }
 .reading .chapter-line {
@@ -632,8 +578,8 @@ main .list .entry {
   border-width: 1px 0 0;
 }
 main .list .entry:nth-child(odd) {
-  background: #eef1ea;
+  background: var(--wash);
 }
 main .list .entry:hover {
-  background: #dfebe4;
+  background: var(--tint);
 }

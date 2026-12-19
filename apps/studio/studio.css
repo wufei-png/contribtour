@@ -6,7 +6,7 @@
   padding: 14px 0;
 }
 .studio .logo small {
-  color: var(--mint);
+  color: var(--accent);
   letter-spacing: 0.1em;
 }
 .toolbar {
@@ -43,7 +43,7 @@
   opacity: 0;
 }
 .load:focus-within {
-  outline: 2px solid var(--mint);
+  outline: 2px solid var(--accent);
 }
 .workspace {
   display: grid;
@@ -69,7 +69,7 @@
 }
 .workspace p,
 .workspace label {
-  color: #bdcdd7;
+  color: var(--text);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
@@ -78,7 +78,7 @@
 .frame,
 .inspector {
   padding: 18px;
-  background: #151e30;
+  background: var(--surface);
   border-radius: 15px;
   border: 1px solid var(--rule);
 }
@@ -114,7 +114,7 @@
 }
 .saved small,
 .clips button[aria-current="true"] small {
-  color: var(--mint);
+  color: var(--accent);
 }
 .monitor,
 .bin,
@@ -157,12 +157,12 @@
   display: block;
   width: 100%;
   resize: vertical;
-  background: #11192a;
-  border: 1px solid #324958;
+  background: var(--surface);
+  border: 1px solid var(--rule);
   border-radius: 8px;
   padding: 10px;
-  font: 14px/1.6 system-ui;
-  color: white;
+  font: 14px/1.6 var(--sans);
+  color: var(--ink);
   margin: 5px 0 12px;
 }
 .clips {
@@ -180,8 +180,8 @@
   margin-top: 6px;
 }
 .clips button[aria-current="true"] {
-  background: #1e3151;
-  border-color: #5278ab;
+  background: var(--tint);
+  border-color: var(--line);
 }
 .clips button {
   cursor: grab;
@@ -196,7 +196,7 @@
 }
 .approve p,
 .notice {
-  color: #ffd398;
+  color: var(--warning);
 }
 .approve button {
   margin: 12px 0 0;
@@ -267,7 +267,7 @@
   justify-content: flex-start;
 }
 .studio input[type="checkbox"] {
-  accent-color: var(--mint);
+  accent-color: var(--accent);
 }
 .ruler {
   margin: 8px 0;
@@ -277,13 +277,13 @@
   display: block;
   width: 100%;
   padding: 0;
-  accent-color: var(--mint);
+  accent-color: var(--accent);
 }
 .studio details fieldset {
   min-width: 0;
   margin: 12px 0;
   padding: 12px;
-  border: 1px solid #345269;
+  border: 1px solid var(--rule);
   border-radius: 10px;
   display: flex;
   flex-wrap: wrap;
@@ -304,10 +304,10 @@
 .studio details textarea {
   min-height: 9em;
   padding: 10px;
-  background: #11192a;
-  border: 1px solid #324958;
-  color: white;
-  font: 14px/1.5 monospace;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  font: 14px/1.5 var(--mono);
 }
 .studio details :is(select, input) {
   max-width: 100%;
@@ -315,10 +315,10 @@
 .studio details summary {
   cursor: pointer;
   padding: 8px 0;
-  color: var(--mint);
+  color: var(--accent);
 }
 .studio [role="alert"] {
-  color: #ffb785;
+  color: var(--negative);
 }
 .studio-nav {
   display: none;
@@ -327,20 +327,17 @@
   padding: 12px;
   border: 1px solid var(--rule);
   border-radius: 14px;
-  background: #151e30ab;
+  background: var(--surface);
 }
 .studio .toolbar input:first-child {
-  background: #101727;
+  background: var(--surface);
 }
 .studio .toolbar span {
-  color: #a8c5d6;
+  color: var(--text);
 }
 .studio .workspace :is(.bin, .monitor, .queue, .inspector) {
   scroll-margin-top: 68px;
   outline: none;
-}
-.studio :is(.bin, .queue, .inspector) {
-  background: linear-gradient(160deg, #19253a, #121b2a 65%);
 }
 .bin > .original {
   display: block;
@@ -372,7 +369,7 @@
   line-height: 1.5;
 }
 .frame .start-case {
-  color: var(--mint);
+  color: var(--accent);
 }
 .inspector details {
   border-top: 1px solid var(--rule);
@@ -393,18 +390,18 @@
   padding: 11px 13px 12px;
 }
 .studio .clips button[aria-current="true"] {
-  box-shadow: inset 3px 0 var(--sky);
-  background: linear-gradient(100deg, #223b60, #192b45);
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--tint);
 }
 .clip-meta {
   display: block;
   font-size: 11px;
   margin-top: 6px;
-  color: var(--mint);
+  color: var(--accent);
 }
 .studio .notice {
   padding: 10px 14px;
-  background: #292521;
+  background: #fbf0d9;
   border-radius: 9px;
   overflow-wrap: anywhere;
 }
@@ -416,8 +413,8 @@
   text-overflow: ellipsis;
 }
 .studio .load:hover {
-  color: var(--mint);
-  background: #213652;
+  color: var(--accent);
+  background: var(--tint);
 }
 @media (max-width: 1060px) {
   .studio-nav {
@@ -425,7 +422,7 @@
     position: sticky;
     top: 0;
     z-index: 5;
-    background: #0e1523f7;
+    background: var(--paper);
     padding: 9px 0;
     gap: 5px;
     margin: 0 0 9px;
@@ -513,14 +510,14 @@
   border: 1px solid transparent;
 }
 .studio .file-tools .icon-btn {
-  background: #1c2a41;
+  background: var(--wash);
 }
 .studio .toolbar span {
   font-size: 12px;
   white-space: nowrap;
 }
 .studio .toolbar span svg {
-  color: var(--mint);
+  color: var(--accent);
   width: 15px;
 }
 .studio .workspace h3 {
@@ -529,7 +526,7 @@
 }
 .studio .workspace h3 > svg,
 .studio-nav svg {
-  color: var(--mint);
+  color: var(--accent);
 }
 .studio .workspace h3 > small {
   margin-left: auto;
@@ -538,7 +535,7 @@
   margin-inline: 2px 5px;
 }
 .studio details summary:has(.lucide-sparkles) {
-  color: #c9b0ff;
+  color: var(--accent);
 }
 .studio .workspace summary {
   font-size: 14px;
@@ -555,7 +552,7 @@
   height: 15px;
 }
 .clip-top .lucide-grip-vertical {
-  color: #718899;
+  color: var(--soft);
   margin-left: -4px;
 }
 .studio .clip-meta {
@@ -572,11 +569,11 @@
 }
 .studio .queue .clip-tools button {
   padding: 0;
-  background: #1c2a41;
+  background: var(--wash);
 }
 .studio .queue .clip-tools .danger {
   margin-left: auto;
-  color: #ffb8ae;
+  color: var(--negative);
 }
 .studio .frame .transport {
   gap: 8px;
@@ -594,8 +591,8 @@
   order: 3;
 }
 .studio .bin form .icon-btn {
-  background: var(--mint);
-  color: #0c2c26;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .studio .workspace button.icon-btn {
   padding: 0;
@@ -669,7 +666,7 @@
   }
 }
 .studio .studio-back {
-  color: #d6e8ed;
+  color: var(--text);
   margin-right: 10px;
 }
 @media (max-width: 500px) {
@@ -686,48 +683,16 @@
   }
 }
 
-/* The evidence library uses the atlas palette. The monitor is the visitor stage. */
-:root {
-  --mint: var(--sky);
-  --rule: #303c52;
-  --soft: #a6b6cf;
-  background: var(--night);
-}
-body {
-  background:
-    radial-gradient(ellipse at 68% 0%, #192942 0%, transparent 46rem),
-    var(--night);
-}
 .studio .logo svg {
-  color: var(--mint);
-}
-.studio
-  :is(button, input, select, textarea):not(.icon-btn, .play, .film button) {
-  background-color: #1c2940;
-  border-color: #33415b;
-}
-.studio
-  :is(button, select):not(.play, .film button, .danger):is(
-    :hover,
-    [aria-pressed="true"]
-  ) {
-  color: var(--mint);
-  background: #293e60;
-  border-color: #4d6992;
-}
-.studio .play:not(:disabled) {
-  background: var(--mint);
-  color: #101c2e;
-  box-shadow: none;
-}
-.studio .play:not(:disabled):hover {
-  filter: brightness(1.1);
+  color: var(--accent);
 }
 .studio .bin > .play {
   margin-block: 3px;
 }
 .studio .frame {
+  --accent: var(--peach);
   --mint: var(--peach);
+  color: #fff4eb;
   --soft: #d4c4b7;
   --rule: #4b3938;
   overflow: hidden;

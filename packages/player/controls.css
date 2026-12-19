@@ -10,20 +10,18 @@
   position: fixed;
   z-index: 100;
   max-width: calc(100vw - 12px);
-  color: #ecf7ff;
-  background: #1d3343;
-  border: 1px solid #395569;
-  box-shadow: 0 5px 20px #0006;
-  font: 500 13px/1.4 system-ui;
+  color: var(--on-accent);
+  background: var(--ink);
+  border: 1px solid var(--text);
+  box-shadow: 0 5px 16px #152d2320;
+  font: 500 13px/1.4 var(--sans);
   border-radius: 8px;
   padding: 7px 10px;
   pointer-events: none;
 }
 .key-hint kbd {
-  font:
-    12px ui-monospace,
-    monospace;
-  background: #0a1925;
+  font: 12px var(--mono);
+  background: var(--text);
   padding: 2px 5px;
   margin-left: 9px;
   border-radius: 4px;
@@ -36,7 +34,7 @@ main :is(button, a, label).icon-btn {
   padding: 0;
   border-radius: 10px;
   line-height: 1;
-  color: #bdcedd;
+  color: var(--text);
   background: transparent;
   border-color: transparent;
   flex: none;
@@ -47,14 +45,14 @@ main .icon-btn[hidden] {
 }
 main
   .icon-btn:not(:disabled):is(:hover, :focus-visible, [aria-pressed="true"]) {
-  color: var(--mint);
-  background: #254243;
-  border-color: #35665e;
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--line);
 }
 main .icon-btn.danger:hover {
-  color: #ffa29d;
-  background: #422530;
-  border-color: #874756;
+  color: var(--negative);
+  background: #fae8e5;
+  border-color: var(--removed);
 }
 main .icon-btn:disabled {
   cursor: not-allowed;
@@ -67,20 +65,18 @@ main .transport .icon-btn {
   border-radius: 50%;
   width: 40px;
   height: 40px;
-  background: #1c3343;
+  background: var(--wash);
 }
 main .transport .play.icon-btn {
   width: 46px;
   height: 46px;
-  background: var(--mint);
-  color: #0d2e2b;
-  box-shadow:
-    0 0 0 4px #8ae2cc0c,
-    0 4px 14px #06131a77;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
 }
 main .transport .play.icon-btn:hover {
-  background: #a6f7df;
-  color: #0b3029;
+  background: var(--accent-hover);
+  color: var(--on-accent);
 }
 .transport .play .lucide {
   fill: currentColor;
@@ -120,11 +116,10 @@ main .studioLink img {
 header .mark {
   width: 20px;
   height: 20px;
-  filter: invert(1);
   opacity: 0.88;
 }
 main .ai .lucide {
-  color: #c6abff;
+  color: var(--accent);
 }
 main .transport {
   gap: 9px;

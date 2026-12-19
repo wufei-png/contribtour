@@ -88,12 +88,7 @@ function Cover({ item }: { item: Activity }) {
         <path d="M270 315H120v30h70M450 89H535V65h114" />
         <circle cx="270" cy="315" r="3" fill="#315d4d" />
         <circle cx="450" cy="89" r="3" fill="#315d4d" />
-        <g
-          stroke="none"
-          fill="#1a4436"
-          fontFamily="Menlo,monospace"
-          fontSize="14"
-        >
+        <g stroke="none" fill="#1a4436" fontFamily="var(--mono)" fontSize="14">
           <text x="649" y="55" textAnchor="end">
             {origin}
           </text>
@@ -170,7 +165,7 @@ export function Portfolio({
             ? MessageSquareText
             : GitPullRequest;
     return (
-      <span className="work-state">
+      <span className="work-state" style={{ color: status(x.state)[0] }}>
         <Icon />
         {status(x.state)[zh ? 2 : 1]}
       </span>
@@ -223,7 +218,17 @@ export function Portfolio({
               </button>
               {state(item)}
               {check && (
-                <span className="work-state">
+                <span
+                  className="work-state"
+                  style={{
+                    color:
+                      check === "SUCCESS"
+                        ? "var(--positive)"
+                        : check === "FAILURE"
+                          ? "var(--negative)"
+                          : undefined,
+                  }}
+                >
                   {check === "SUCCESS" && <CircleCheck />}CI{" "}
                   {check === "SUCCESS" ? t("passed", "通过") : check}
                 </span>

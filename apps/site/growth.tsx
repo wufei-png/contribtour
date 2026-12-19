@@ -1,3 +1,4 @@
+import { canvasTheme } from "./appearance.ts";
 import { Trophy, Download } from "lucide-react";
 import React, { useState } from "react";
 import {
@@ -39,9 +40,10 @@ export function Growth({
     c.width = 1200;
     c.height = 630;
     const g = c.getContext("2d")!;
+    const theme = canvasTheme(document.documentElement);
     const gradient = g.createLinearGradient(0, 0, 1200, 630);
-    gradient.addColorStop(0, "#101c34");
-    gradient.addColorStop(1, "#11393d");
+    gradient.addColorStop(0, theme.paper);
+    gradient.addColorStop(1, theme.tint);
     g.fillStyle = gradient;
     g.fillRect(0, 0, c.width, c.height);
     const write = (
@@ -49,10 +51,10 @@ export function Growth({
       x: number,
       y: number,
       size: number,
-      color = "#e9f4ff",
+      color = theme.ink,
       width = 1070,
     ) => {
-      g.font = "600 " + size + "px system-ui";
+      g.font = "600 " + size + "px " + theme.font;
       g.fillStyle = color;
       g.fillText(text, x, y, width);
     };
@@ -62,13 +64,13 @@ export function Growth({
       60,
       78,
       24,
-      "#68e3c6",
+      theme.accent,
     );
     write("@" + user, 60, 174, 62);
     write(range, 60, 224, 28);
     measures.forEach(([n, label], i) => {
-      write(String(n), 60 + i * 222, 352, 48, "#68e3c6", 202);
-      write(label, 60 + i * 222, 396, 20, "#c3d7e6", 208);
+      write(String(n), 60 + i * 222, 352, 48, theme.accent, 202);
+      write(label, 60 + i * 222, 396, 20, theme.text, 208);
     });
     write(
       t(

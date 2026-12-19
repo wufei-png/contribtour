@@ -1,12 +1,9 @@
 /* One workspace, with a detail column and a larger, navigable graph. */
 main .atlas {
-  --rule: #2a374c;
-  --mint: var(--sky);
-  --soft: #a4b6d0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(340px, 33%);
   gap: 0;
-  background: #101827;
+  background: var(--surface);
   border-radius: 14px;
   border: 1px solid var(--rule);
   overflow: hidden;
@@ -19,42 +16,25 @@ main .atlas {
   border: 0;
   border-radius: 0;
   background: radial-gradient(
-    ellipse at 48% 44%,
-    #1a3251,
-    #101e34 54%,
-    #0c1422 89%
+    ellipse at 44% 50%,
+    var(--tint),
+    var(--paper) 78%
   );
 }
 .atlas article {
   border: 0;
   border-radius: 0;
   border-left: 1px solid var(--rule);
-  background: linear-gradient(132deg, #161f31, #101826);
+  background: var(--surface);
   padding: clamp(16px, 1.8vw, 29px);
 }
-.atlas .canvas > .row > div,
-.atlas button,
-.atlas select,
-.atlas input:not([type="range"]) {
-  background: #1b273b;
-  border-color: #32425b;
-}
 .atlas .canvas > .row > div {
-  background: #111b2b;
+  background: var(--surface);
 }
-.atlas button[aria-pressed="true"],
-.atlas button:not(:disabled):hover {
-  background: #273d60;
-  color: #e1eefe;
-  border-color: #4c6d99;
-}
-.atlas button.play:not(:disabled) {
-  background: #aecfff;
-  color: #152338;
-  box-shadow: none;
-}
-.atlas .play:not(:disabled):hover {
-  background: #cce4ff;
+.atlas .canvas > .row [aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--line);
 }
 .atlas .legend {
   border: 0;
@@ -71,14 +51,14 @@ main .atlas {
   gap: 9px;
   padding: 13px 3px 7px;
   font-size: 13px;
-  color: #a4b9d5;
+  color: var(--soft);
 }
 .graph-picker select {
   min-width: 0;
   flex: 1;
   text-overflow: ellipsis;
   font-size: 13px;
-  color: #d9e9fc;
+  color: var(--ink);
   padding: 6px 8px;
 }
 .evidence-graph {
@@ -91,7 +71,7 @@ main .atlas {
   flex: 1;
   position: relative;
   isolation: isolate;
-  background: radial-gradient(#80b3ff36 0.8px, transparent 1px) center / 22px
+  background: radial-gradient(#264f3830 0.8px, transparent 1px) center / 22px
     22px;
 }
 .orbits:before,
@@ -105,13 +85,13 @@ main .atlas {
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 1px solid #89b4fa18;
+  border: 1px solid #426b5024;
   pointer-events: none;
 }
 .orbits:after {
   width: 40%;
   border-style: dashed;
-  border-color: #89b4fa2b;
+  border-color: #426b5038;
 }
 .edges {
   position: absolute;
@@ -119,15 +99,15 @@ main .atlas {
   width: 100%;
   height: 100%;
   fill: none;
-  stroke: #7aabf3a8;
-  stroke-width: 1.35;
+  stroke: var(--line);
+  stroke-width: 1.5;
   pointer-events: none;
 }
 .edges path {
   vector-effect: non-scaling-stroke;
 }
 .edges path[data-lit="true"] {
-  stroke: #c6e4ff;
+  stroke: var(--accent);
   stroke-width: 2.5;
 }
 .atlas .orbits button {
@@ -142,14 +122,15 @@ main .atlas {
   border-radius: 50%;
   color: var(--tone);
   border-color: color-mix(in srgb, var(--tone) 65%, transparent);
-  background: linear-gradient(
-    155deg,
-    color-mix(in srgb, var(--tone) 22%, #12203a),
-    #101a2b
-  );
+  background: var(--surface);
   box-shadow:
-    0 0 0 5px #101c2e80,
-    0 0 23px #759eff25;
+    0 0 0 5px #f8f8f39c,
+    0 4px 12px #1a3a2b16;
+}
+.atlas .orbits button:not([aria-pressed="true"]):hover {
+  border-color: var(--tone);
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
 }
 .orbits button .lucide {
   width: 48%;
@@ -160,7 +141,7 @@ main .atlas {
   top: calc(100% + 7px);
   padding: 0 2px;
   font-size: clamp(12px, 1.8cqw, 16px);
-  color: #e7f1ff;
+  color: var(--ink);
   font-weight: 550;
   line-height: 1.45;
   width: 20cqw;
@@ -168,12 +149,12 @@ main .atlas {
   text-overflow: ellipsis;
   white-space: nowrap;
   text-shadow:
-    0 1px 4px #0c162a,
-    0 1px 9px #0c162a;
+    0 0 4px var(--paper),
+    0 1px 6px var(--paper);
 }
 .orbits button small {
   display: block;
-  color: #a5bad6;
+  color: var(--soft);
   font-size: 12px;
   line-height: 1.6;
   font-family: inherit;
@@ -185,23 +166,21 @@ main .atlas {
   border-radius: 9px;
 }
 .orbits button[data-child="true"] span {
-  font:
-    12px Menlo,
-    monospace;
+  font: 12px var(--mono);
   line-height: 1.5;
 }
 .orbits button[data-node="center"] {
   --size: clamp(56px, 8cqw, 80px);
 }
 .atlas .orbits button[aria-pressed="true"] {
-  color: #fff;
-  background: linear-gradient(160deg, #90bcff, #397fe8 70%, #215197);
-  border-color: #b3dafd;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
   box-shadow:
-    0 0 0 6px #5998ff27,
-    0 0 0 7px #92bbfb65,
-    0 0 0 16px #478ef31c,
-    0 0 42px #397af68a;
+    0 0 0 5px var(--surface),
+    0 0 0 6px var(--line),
+    0 0 0 14px #105d4610,
+    0 7px 18px #105d4621;
 }
 .orbits button[aria-pressed="true"] span {
   top: calc(100% + 14px);
@@ -221,12 +200,12 @@ main .atlas {
   overflow: auto;
   border-top: 1px solid var(--rule);
   padding: 9px 5px;
-  color: #d1e0f7;
+  color: var(--text);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
 .graph-note b {
-  color: #a5caff;
+  color: var(--accent);
   margin-right: 8px;
 }
 .graph-note a {
@@ -236,6 +215,9 @@ main .atlas {
 .graph-detail > .row {
   font-size: 13px;
 }
+.graph-detail small {
+  font-family: var(--mono);
+}
 .graph-detail h2 {
   font-size: clamp(22px, 1.8vw, 30px);
   margin: 18px 0 12px;
@@ -244,7 +226,7 @@ main .atlas {
 .graph-detail p {
   font-size: 14px;
   line-height: 1.7;
-  color: #b1c4dc;
+  color: var(--text);
 }
 .graph-cta {
   display: flex;
@@ -253,6 +235,7 @@ main .atlas {
   flex-wrap: wrap;
 }
 .graph-cta button {
+  border-radius: 24px;
   flex: 1;
   padding: 10px 6px;
   white-space: nowrap;
@@ -268,7 +251,7 @@ main .atlas {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #c1d1e7;
+  color: var(--text);
   line-height: 1.5;
   font-size: 13px;
   text-decoration: none;
@@ -276,7 +259,7 @@ main .atlas {
   overflow-wrap: anywhere;
 }
 .graph-detail a[href]:hover {
-  color: white;
+  color: var(--accent);
   text-decoration: underline;
 }
 .changes {
@@ -285,9 +268,7 @@ main .atlas {
   scrollbar-width: thin;
 }
 .changes a {
-  font:
-    12px/1.5 Menlo,
-    monospace;
+  font: 12px/1.5 var(--mono);
   align-items: center;
 }
 .changes a span {
@@ -303,17 +284,17 @@ main .atlas {
 .changes a > i {
   display: flex;
   flex: none;
-  background: #2c3750;
+  background: var(--rule);
   height: 5px;
   width: 40px;
   border-radius: 2px;
   overflow: hidden;
 }
 .changes i i:first-child {
-  background: #6dbda6;
+  background: var(--added);
 }
 .changes i i + i {
-  background: #e49696;
+  background: var(--removed);
 }
 .graph-sources a {
   justify-content: space-between;

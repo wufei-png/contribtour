@@ -248,7 +248,7 @@ export function EvidenceGraph({ item, zh }: { item: Activity; zh: boolean }) {
               {
                 left: n.x + "%",
                 top: n.y + "%",
-                "--tone": n.state ? status(n.state)[0] : "#abcaff",
+                "--tone": n.state ? status(n.state)[0] : "var(--accent)",
               } as React.CSSProperties
             }
             aria-pressed={active.id === n.id}

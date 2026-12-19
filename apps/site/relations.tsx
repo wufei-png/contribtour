@@ -65,7 +65,7 @@ export function Network({
                   y(j, items.length)
                 }
                 fill="none"
-                stroke="#5aa494"
+                stroke="var(--line)"
                 strokeWidth="2"
               />
             ),
@@ -80,7 +80,7 @@ export function Network({
           onClick={() => focus(name)}
           onKeyDown={(e) => e.key === "Enter" && focus(name)}
         >
-          <rect width={182} height={34} y={-17} rx="9" fill="#254944" />
+          <rect width={182} height={34} y={-17} rx="9" fill="var(--tint)" />
           <text x={10} y={5}>
             @{name.slice(0, 18)}
           </text>
@@ -101,7 +101,7 @@ export function Network({
             height={34}
             y={-17}
             rx="9"
-            fill="#182736"
+            fill="var(--surface)"
             stroke={status(r.state)[0]}
           />
           <text x={10} y={5}>

@@ -1501,8 +1501,7 @@ function Studio({ data: d }: { data: Snapshot }) {
                 >
                   <small className="clip-top">
                     <GripVertical />
-                    {String(i + 1).padStart(2, "0")}{" "}
-                    <stage.Icon color={stage.tone} />
+                    {String(i + 1).padStart(2, "0")} <stage.Icon />
                     {chapter(s, lookup(s.ref)!, zh)} <time>{s.seconds}s</time>
                   </small>
                   <span>{(zh && s.zh) || s.text}</span>

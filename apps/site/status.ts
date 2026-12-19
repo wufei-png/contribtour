@@ -1,14 +1,14 @@
 // One palette across charts and list badges. A review is never a closed PR.
 export const palette = {
-  MERGED: ["#67d9bd", "Merged", "已合并"],
-  OPEN: ["#78baff", "Open", "开放中"],
-  CLOSED: ["#c19dba", "Closed", "已关闭"],
-  APPROVED: ["#67d9bd", "Approved", "已批准"],
-  CHANGES_REQUESTED: ["#e8b875", "Changes requested", "要求修改"],
-  COMMENTED: ["#a6b3c4", "Commented", "已评论"],
-  DISMISSED: ["#c19dba", "Dismissed", "已撤销"],
-  PENDING: ["#78baff", "Pending", "待提交"],
-  UNKNOWN: ["#a6b3c4", "Other", "其他"],
+  MERGED: ["#137155", "Merged", "已合并"],
+  OPEN: ["#315e92", "Open", "开放中"],
+  CLOSED: ["#845277", "Closed", "已关闭"],
+  APPROVED: ["#137155", "Approved", "已批准"],
+  CHANGES_REQUESTED: ["#895111", "Changes requested", "要求修改"],
+  COMMENTED: ["#52675b", "Commented", "已评论"],
+  DISMISSED: ["#845277", "Dismissed", "已撤销"],
+  PENDING: ["#315e92", "Pending", "待提交"],
+  UNKNOWN: ["#52675b", "Other", "其他"],
 } as const;
 export function status(state: string) {
   return Object.hasOwn(palette, state)

@@ -1124,7 +1124,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 ? "atlas local-graph"
                 : "atlas"
         }
-        style={{ "--phase": scene.tone } as React.CSSProperties}
       >
         <article
           className={

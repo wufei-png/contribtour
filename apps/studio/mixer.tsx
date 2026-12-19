@@ -43,7 +43,7 @@ export function Mixer({
             <div
               style={{
                 overflow: "hidden",
-                background: "#879aad25",
+                background: "var(--wash)",
                 borderRadius: 6,
               }}
             >
@@ -51,7 +51,7 @@ export function Mixer({
                 style={{
                   marginLeft: (100 * clip.start) / duration + "%",
                   width: (100 * clip.length) / duration + "%",
-                  background: clip.muted ? "#879aad" : "#32b59c",
+                  background: clip.muted ? "var(--line)" : "var(--accent)",
                   height: 12,
                 }}
               />
