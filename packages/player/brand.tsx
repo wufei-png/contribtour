@@ -2,22 +2,22 @@ import React from "react";
 export function Brand({ studio = false }: { studio?: boolean }) {
   return (
     <b className="logo">
-      <svg
-        width="26"
-        height="26"
-        viewBox="0 0 28 28"
-        fill="none"
-        aria-hidden="true"
-      >
+      <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
         <path
-          d="M6 5v18M6 17c0-8 16-1 16-12"
-          stroke="currentColor"
-          strokeWidth="2.5"
+          d="M18 2 32 10v16l-14 8L4 26V10Z"
+          fill="#143b40"
+          stroke="#69ddbf"
+          strokeWidth="1.6"
         />
-        <circle cx="6" cy="5" r="4" fill="currentColor" />
-        <circle cx="6" cy="23" r="4" fill="currentColor" />
-        <circle cx="22" cy="5" r="4" fill="currentColor" />
-        <path d="m16 16 10 5-10 5z" fill="currentColor" />
+        <path
+          d="m11 22 7-10 7 10M18 12V6"
+          stroke="#80e7d1"
+          strokeWidth="2"
+          fill="none"
+        />
+        <circle cx="11" cy="22" r="3.2" fill="#8fbafa" />
+        <circle cx="25" cy="22" r="3.2" fill="#c0a6ff" />
+        <circle cx="18" cy="12" r="3.4" fill="#8bf4d3" />
       </svg>
       ContribTour{studio && <small>STUDIO</small>}
     </b>

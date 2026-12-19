@@ -2,8 +2,6 @@
 
 [打开中文演示](https://wufei-png.github.io/contribtour/#lang=zh) · [使用模板](https://github.com/wufei-png/contribtour/generate)
 
-首页六项数字统计当前筛选范围内的全部记录。小图按创建日期分组，显示截至最后一条匹配记录的最多 21 天，状态取采集时点。各图独立缩放。悬停、轻触或用方向键选中日期，六张图会同步高亮当天的数据。点击记录总数可跳到筛选和列表。
-
 ## 直接发布
 
 1. 用模板创建自己的仓库。在 `content/config.json` 把 `user` 改成 GitHub 登录名。组织账号请指定要展示的个人账号。

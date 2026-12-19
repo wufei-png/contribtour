@@ -72,17 +72,17 @@ export function cue(step: Step, item: Activity, zh: boolean) {
   const kind = sceneOf(step, item);
   const source =
     step.source && item.evidence.find((e) => e.url === step.source);
-  const [en, cn] = {
-    record: ["Record", "原始记录"],
-    problem: ["Problem", "问题"],
-    change: ["Change", "改动"],
+  const [en, cn, tone] = {
+    record: ["Record", "原始记录", "#91bfec"],
+    problem: ["Problem", "问题", "#ffbd76"],
+    change: ["Change", "改动", "#86c7ff"],
     test:
       source && source.check
-        ? ["CI checks", "检查汇总"]
+        ? ["CI checks", "检查汇总", "#c2a5ff"]
         : source && source.label.startsWith("Diff · ")
-          ? ["Test file", "测试文件"]
-          : ["Verification", "验证"],
-    result: ["Outcome", "结果"],
+          ? ["Test file", "测试文件", "#c2a5ff"]
+          : ["Verification", "验证", "#c2a5ff"],
+    result: ["Outcome", "结果", "#75e4c1"],
   }[kind];
   return {
     Icon:
@@ -90,6 +90,7 @@ export function cue(step: Step, item: Activity, zh: boolean) {
         ? GitMerge
         : symbols[kind],
     title: zh ? cn : en,
+    tone,
   };
 }
 export function chapter(step: Step, item: Activity, zh: boolean) {
@@ -179,7 +180,10 @@ export function Stage({
   const pct = Math.min(100, elapsed / step.seconds / 10);
   const offset = steps.slice(0, idx).reduce((a, s) => a + s.seconds, 0);
   return (
-    <div className={"storyboard" + (running ? " playing" : "")}>
+    <div
+      className={"storyboard" + (running ? " playing" : "")}
+      style={{ "--cue": scene.tone } as React.CSSProperties}
+    >
       <div className="counter">
         <span>
           {running ? <Play /> : <Pause />}{" "}
@@ -233,33 +237,13 @@ export function Stage({
                   />
                 )}
                 {fact.diff && fact.diff.added + fact.diff.removed > 0 && (
-                  <div
-                    className="diff-meter"
-                    role="img"
-                    aria-label={t(
-                      fact.diff.added +
-                        " lines added, " +
-                        fact.diff.removed +
-                        " removed",
-                      "新增 " +
-                        fact.diff.added +
-                        " 行，删除 " +
-                        fact.diff.removed +
-                        " 行",
-                    )}
-                  >
-                    <span>+{fact.diff.added}</span>
-                    <div className="share">
-                      <div
-                        style={{
-                          width:
-                            (100 * fact.diff.added) /
-                              (fact.diff.added + fact.diff.removed) +
-                            "%",
-                        }}
-                      />
-                    </div>
-                    <span>−{fact.diff.removed}</span>
+                  <div className="diff-meter" aria-hidden="true">
+                    <span style={{ flex: fact.diff.added }}>
+                      +{fact.diff.added}
+                    </span>
+                    <span style={{ flex: fact.diff.removed }}>
+                      −{fact.diff.removed}
+                    </span>
                   </div>
                 )}
                 {fact.share != null && (

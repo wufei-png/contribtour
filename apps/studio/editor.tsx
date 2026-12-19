@@ -217,21 +217,13 @@ function Studio({ data: d }: { data: Snapshot }) {
       );
     }
   }
-  // Focus the newly mounted preview in the same commit. A later animation
-  // frame can otherwise take focus back from a newly selected text field.
-  const revealPreview = useRef(false);
-  React.useLayoutEffect(() => {
-    if (!revealPreview.current) return;
-    revealPreview.current = false;
-    navigate("preview");
-  }, [tour]);
   function edit(next: Tour, i = index) {
     if (
       next.steps.length &&
       (next.id !== tour.id || next.steps.length > tour.steps.length) &&
       matchMedia("(max-width:1060px)").matches
     )
-      revealPreview.current = true;
+      requestAnimationFrame(() => navigate("preview"));
     undo.current = [...undo.current.slice(-59), { tour, index }];
     redo.current = [];
     apply({
@@ -1503,7 +1495,8 @@ function Studio({ data: d }: { data: Snapshot }) {
                 >
                   <small className="clip-top">
                     <GripVertical />
-                    {String(i + 1).padStart(2, "0")} <stage.Icon />
+                    {String(i + 1).padStart(2, "0")}{" "}
+                    <stage.Icon color={stage.tone} />
                     {chapter(s, lookup(s.ref)!, zh)} <time>{s.seconds}s</time>
                   </small>
                   <span>{(zh && s.zh) || s.text}</span>
