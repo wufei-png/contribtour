@@ -78,7 +78,7 @@
 .frame,
 .inspector {
   padding: 18px;
-  background: #101e29;
+  background: #151e30;
   border-radius: 15px;
   border: 1px solid var(--rule);
 }
@@ -124,7 +124,7 @@
 }
 .frame {
   padding: 12px 18px 18px;
-  background: radial-gradient(ellipse at top, #1a3042, #0a1422 80%);
+  background: #191619;
 }
 .frame .storyboard {
   height: clamp(315px, 38vh, 450px);
@@ -157,7 +157,7 @@
   display: block;
   width: 100%;
   resize: vertical;
-  background: #0b1620;
+  background: #11192a;
   border: 1px solid #324958;
   border-radius: 8px;
   padding: 10px;
@@ -180,8 +180,8 @@
   margin-top: 6px;
 }
 .clips button[aria-current="true"] {
-  background: #163d3c;
-  border-color: #54b9a3;
+  background: #1e3151;
+  border-color: #5278ab;
 }
 .clips button {
   cursor: grab;
@@ -304,7 +304,7 @@
 .studio details textarea {
   min-height: 9em;
   padding: 10px;
-  background: #0b1620;
+  background: #11192a;
   border: 1px solid #324958;
   color: white;
   font: 14px/1.5 monospace;
@@ -327,10 +327,10 @@
   padding: 12px;
   border: 1px solid var(--rule);
   border-radius: 14px;
-  background: #101e29ab;
+  background: #151e30ab;
 }
 .studio .toolbar input:first-child {
-  background: #0b1823;
+  background: #101727;
 }
 .studio .toolbar span {
   color: #a8c5d6;
@@ -340,7 +340,7 @@
   outline: none;
 }
 .studio :is(.bin, .queue, .inspector) {
-  background: linear-gradient(160deg, #142733, #0d1a26 65%);
+  background: linear-gradient(160deg, #19253a, #121b2a 65%);
 }
 .bin > .original {
   display: block;
@@ -393,8 +393,8 @@
   padding: 11px 13px 12px;
 }
 .studio .clips button[aria-current="true"] {
-  box-shadow: inset 3px 0 #70e8c7;
-  background: linear-gradient(100deg, #174540, #102e34);
+  box-shadow: inset 3px 0 var(--sky);
+  background: linear-gradient(100deg, #223b60, #192b45);
 }
 .clip-meta {
   display: block;
@@ -417,7 +417,7 @@
 }
 .studio .load:hover {
   color: var(--mint);
-  background: #163137;
+  background: #213652;
 }
 @media (max-width: 1060px) {
   .studio-nav {
@@ -425,7 +425,7 @@
     position: sticky;
     top: 0;
     z-index: 5;
-    background: #09131cf7;
+    background: #0e1523f7;
     padding: 9px 0;
     gap: 5px;
     margin: 0 0 9px;
@@ -513,7 +513,7 @@
   border: 1px solid transparent;
 }
 .studio .file-tools .icon-btn {
-  background: #192e3b;
+  background: #1c2a41;
 }
 .studio .toolbar span {
   font-size: 12px;
@@ -572,7 +572,7 @@
 }
 .studio .queue .clip-tools button {
   padding: 0;
-  background: #1a303e;
+  background: #1c2a41;
 }
 .studio .queue .clip-tools .danger {
   margin-left: auto;
@@ -683,5 +683,110 @@
   .studio header .preview-link svg {
     width: 19px;
     height: 19px;
+  }
+}
+
+/* The evidence library uses the atlas palette. The monitor is the visitor stage. */
+:root {
+  --mint: var(--sky);
+  --rule: #303c52;
+  --soft: #a6b6cf;
+  background: var(--night);
+}
+body {
+  background:
+    radial-gradient(ellipse at 68% 0%, #192942 0%, transparent 46rem),
+    var(--night);
+}
+.studio .logo svg {
+  color: var(--mint);
+}
+.studio
+  :is(button, input, select, textarea):not(.icon-btn, .play, .film button) {
+  background-color: #1c2940;
+  border-color: #33415b;
+}
+.studio
+  :is(button, select):not(.play, .film button, .danger):is(
+    :hover,
+    [aria-pressed="true"]
+  ) {
+  color: var(--mint);
+  background: #293e60;
+  border-color: #4d6992;
+}
+.studio .play:not(:disabled) {
+  background: var(--mint);
+  color: #101c2e;
+  box-shadow: none;
+}
+.studio .play:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+.studio .bin > .play {
+  margin-block: 3px;
+}
+.studio .frame {
+  --mint: var(--peach);
+  --soft: #d4c4b7;
+  --rule: #4b3938;
+  overflow: hidden;
+  padding: 15px;
+}
+.studio .frame .film {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: clamp(420px, 54svh, 660px);
+  gap: 10px;
+}
+.studio .frame .scene-art {
+  border-radius: 10px;
+}
+.studio .frame .subtitles.caption {
+  color: #ebdbd3;
+  font-size: 15px;
+  padding: 0;
+  text-align: left;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+}
+.studio .film .path {
+  margin: 0;
+  padding: 4px 1px;
+}
+.studio .film .path button {
+  flex-basis: 135px;
+  padding: 9px;
+  gap: 7px;
+}
+.studio .film .path button span {
+  font-size: 13px;
+}
+.studio .frame .transport {
+  margin-top: 12px;
+}
+.studio .frame .transport .icon-btn {
+  background: #302628;
+}
+.studio .frame .transport .start-case {
+  background: #302628;
+  border-color: #513c34;
+}
+.studio .frame .play:not(:disabled) {
+  color: #352117;
+}
+@media (max-width: 680px) {
+  .studio .frame {
+    padding: 10px;
+  }
+  .studio .frame .film {
+    height: clamp(355px, 49svh, 475px);
+  }
+  .studio .film .path button {
+    flex-basis: 108px;
+    padding: 7px;
+  }
+  .studio .frame .subtitles.caption {
+    font-size: 14px;
   }
 }

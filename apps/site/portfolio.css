@@ -1,15 +1,11 @@
 /* Paper is the default surface. Graphs and presentations own their dark palettes. */
 :root {
   color-scheme: light;
-  --paper: #f8f8f3;
-  --ink: #162c24;
-  --green: #105d46;
   --rule: #ccd5cc;
   --soft: #596b60;
   --mint: var(--green);
   color: var(--ink);
   background: var(--paper);
-  -webkit-font-smoothing: antialiased;
 }
 body {
   background: var(--paper);

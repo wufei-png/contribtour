@@ -2,6 +2,12 @@
 
 [打开中文演示](https://wufei-png.github.io/contribtour/#lang=zh) · [使用模板](https://github.com/wufei-png/contribtour/generate)
 
+## 先看一条贡献
+
+- 从首页点击 **阅读案例**，查看章节和可用的原始证据。封面是示意插画。
+- 进入 [工程图](https://wufei-png.github.io/contribtour/#lang=zh&view=focus)，切换当前贡献，点击问题、作者、提交或检查等节点查看记录。小屏会合并文件节点。点击 **核验** 查看已采集的完整证据列表。
+- 点击 **播放个人导览** 看整体贡献，或从一条记录进入 **播放讲解**。拖动滑块调整当前章节进度，点击下方章节跳转。按空格暂停，按 Esc 逐层退出。
+
 ## 直接发布
 
 1. 用模板创建自己的仓库。在 `content/config.json` 把 `user` 改成 GitHub 登录名。组织账号请指定要展示的个人账号。

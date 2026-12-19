@@ -133,9 +133,9 @@ export function chapter(step: Step, item: Activity, zh: boolean) {
   return title;
 }
 type Props = {
-  film?: {
+  film: {
     caption: React.ReactNode;
-    transport: React.ReactNode;
+    transport?: React.ReactNode;
     source?: string;
   };
   slides?: Map<string, Slide>;
@@ -206,13 +206,8 @@ export function Stage({
   const pct = Math.min(100, elapsed / step.seconds / 10);
   const offset = steps.slice(0, idx).reduce((a, s) => a + s.seconds, 0);
   return (
-    <div
-      className={
-        "storyboard" + (running ? " playing" : "") + (film ? " film" : "")
-      }
-      style={{ "--cue": scene.tone } as React.CSSProperties}
-    >
-      {!film && (
+    <div className={"storyboard film" + (running ? " playing" : "")}>
+      {!film.transport && (
         <div className="counter">
           <span>
             {running ? <Play /> : <Pause />}{" "}
@@ -230,12 +225,12 @@ export function Stage({
         data-scene={data.scene}
         key={step.id}
       >
-        {film && <Contours />}
+        <Contours />
         <div className="story-copy">
           <div className="story-heading">
             <div className="cue-heading">
               <Icon />{" "}
-              {film && !slide?.summary && (
+              {!slide?.summary && (
                 <span className="film-ref">
                   {item.repo} #{item.number}
                 </span>
@@ -252,8 +247,8 @@ export function Stage({
                   ? prompts[data.scene]
                   : data.headline)}
             </strong>
-            {film?.caption}
-            {film?.source && (
+            {film.caption}
+            {film.source && (
               <a
                 className="film-source"
                 target="_blank"
@@ -349,12 +344,8 @@ export function Stage({
             )}
           </div>
         </div>
-        <div
-          className="shot-progress"
-          style={{ transform: "scaleX(" + pct / 100 + ")" }}
-        />
       </div>
-      {film?.transport}
+      {film.transport}
       <div className="path" ref={track}>
         {steps.map((s, i) => {
           const record = lookup(s.ref);
@@ -374,21 +365,16 @@ export function Stage({
               aria-current={idx === i}
               data-past={i < idx}
               style={
-                film && idx === i
+                idx === i
                   ? ({ "--elapsed": pct + "%" } as React.CSSProperties)
                   : undefined
               }
               aria-label={`${i + 1} · ${title} · ${record.repo} #${record.number} · ${s.seconds}s`}
               onClick={() => onJump(i)}
             >
-              {film && <Symbol />}
+              <Symbol />
               <span>
-                {film ? (
-                  <small>{String(i + 1).padStart(2, "0")}</small>
-                ) : (
-                  <Symbol />
-                )}{" "}
-                {title}
+                <small>{String(i + 1).padStart(2, "0")}</small> {title}
               </span>
             </button>
           );

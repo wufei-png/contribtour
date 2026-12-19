@@ -50,10 +50,6 @@ export function useShot(
             { transform: "translateY(0px)" },
           ],
     );
-    animate(".shot-progress", [
-      { transform: "scaleX(0)" },
-      { transform: "scaleX(1)" },
-    ]);
     return () => {
       for (const a of tracks.current) a.cancel();
       tracks.current = [];

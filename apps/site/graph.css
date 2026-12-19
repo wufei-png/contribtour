@@ -1,7 +1,7 @@
 /* One workspace, with a detail column and a larger, navigable graph. */
 main .atlas {
   --rule: #2a374c;
-  --mint: #aacfff;
+  --mint: var(--sky);
   --soft: #a4b6d0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(340px, 33%);
@@ -399,5 +399,41 @@ main .atlas {
   }
   .canvas > .row > div {
     gap: 1px;
+  }
+}
+
+/* Keep names available on small screens, even for icon-only actions. */
+@container (max-width:670px) {
+  .canvas > .row {
+    align-items: center;
+  }
+  .canvas > .row > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex: 1;
+  }
+  .canvas > .row > div [data-view].with-icon {
+    font-size: 12px;
+    gap: 4px;
+    min-width: 0;
+    min-height: 31px;
+    padding: 4px 2px;
+    line-height: 1.15;
+  }
+  .canvas > .row > div [data-view].with-icon span {
+    display: inline;
+    white-space: normal;
+    word-break: normal;
+  }
+  .canvas > .row > div [data-view].with-icon svg {
+    width: 14px;
+  }
+}
+@container (max-width:440px) {
+  .canvas > .row > div [data-view].with-icon svg {
+    display: none;
+  }
+  .canvas > .row > div [data-view].with-icon span {
+    overflow-wrap: normal;
   }
 }

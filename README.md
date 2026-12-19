@@ -38,9 +38,13 @@ ATLAS_SNAPSHOT=.atlas/profile.json npm run studio
 
 This last example uses a POSIX shell. On Windows, set the same environment variables in PowerShell. Build the site at least once before starting Studio.
 
+## Explore a portfolio
+
+Start with the featured case and read its chapters, or play the portfolio for an overview. Open [Graph](https://wufei-png.github.io/contribtour/#lang=en&view=focus) to inspect one contribution. Pick a node to see its source, then switch to Network, 3D, Sunburst or People for the wider context. The selected graph shows a subset of the captured evidence. Use Evidence for the full recorded list. The cover artwork is illustrative.
+
 ## Present a tour
 
-Hover over an icon or focus it with Tab for its name and available shortcut. Use **Present** to hide portfolio navigation and bring the current evidence into focus. The stage shows the current source, record state, step clock and elapsed time across the tour. Use the seek bar, speed control or numbered clips. With focus outside form controls, Space toggles playback, left/right move between steps and Escape closes the evidence panel or leaves presentation mode. Switching browser tabs pauses playback. Reduced motion keeps the static cues and timing controls.
+Hover over an icon or focus it with Tab for its name and available shortcut. Use **Present** to hide portfolio navigation and bring the current evidence into focus. The stage shows the current source, record state, step clock and elapsed time across the tour. Use the chapter seek bar, speed control or named chapter strip. In fullscreen, the controls stay with the scene. With focus outside form controls, Space toggles playback, left/right move between steps and Escape closes the evidence panel or leaves presentation mode. Switching browser tabs pauses playback. Reduced motion keeps the static cues and timing controls.
 
 ## Write and share a tour
 

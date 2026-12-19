@@ -79,6 +79,7 @@ import {
 } from "../../packages/player/index.ts";
 import { Stage, clock, cue, chapter } from "../../packages/player/stage.tsx";
 import "../site/style.css";
+import "../../packages/player/film.css";
 import "./studio.css";
 
 declare const __PORTABLE__: boolean;
@@ -1007,6 +1008,14 @@ function Studio({ data: d }: { data: Snapshot }) {
           <div className="frame">
             {current && (
               <Stage
+                film={{
+                  caption: (
+                    <p className="subtitles caption">
+                      {captionAt(current, elapsed, zh).text}
+                    </p>
+                  ),
+                  source: current.source,
+                }}
                 steps={preview}
                 idx={cursor}
                 lookup={lookup}
@@ -1083,9 +1092,6 @@ function Studio({ data: d }: { data: Snapshot }) {
                 />
               </>
             )}
-            <p className="subtitles">
-              {current ? captionAt(current, elapsed, zh).text : ""}
-            </p>
             {current && <Excerpt step={current} elapsed={elapsed} zh={zh} />}
             <div className="row transport">
               <button

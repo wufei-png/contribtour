@@ -1,4 +1,11 @@
 :root {
+  --paper: #f8f8f3;
+  --green: #105d46;
+  --ink: #162c24;
+  --night: #0e1523;
+  --sky: #aacfff;
+  --peach: #ffc29d;
+  -webkit-font-smoothing: antialiased;
   color-scheme: dark;
   --mint: #86ebcf;
   --rule: #273843;
@@ -227,7 +234,6 @@ progress {
 }
 .stats strong {
   display: block;
-  color: #fff;
   font-size: 23px;
 }
 .filters {
