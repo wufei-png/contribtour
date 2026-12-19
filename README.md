@@ -6,6 +6,8 @@
 
 **0.1.0-alpha.6.** The live demo uses fictional examples. The site runs without a model, account system or hosted database. No hosted AI is enabled in this repository.
 
+The six summary counts cover all matching records. The small charts show up to 21 days ending on the last matching date. Hover, tap or use the arrow keys to inspect a day across all six charts. Each chart has its own scale. Records are grouped by creation date and show their status at collection.
+
 ## Make a portfolio
 
 1. Create a repository from this template. Edit `content/config.json` before publishing. Set `user` to your GitHub login. In Actions, `auto` uses the repository owner except in the upstream demo. For an organization, choose a specific user. Local `auto` builds use the demo unless you set `ATLAS_USER`.

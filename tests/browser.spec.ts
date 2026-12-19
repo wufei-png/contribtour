@@ -1208,3 +1208,58 @@ test("version one overview remains readable", async ({ page }) => {
   );
   await expect(page.locator(".path button")).toHaveCount(12);
 });
+
+test("daily metrics track the same date without navigating the tour", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  const bar = page.locator(".trend").first();
+  await bar.focus();
+  await expect(bar).toHaveAttribute("aria-valuetext", /2026-11-28/);
+  await bar.press("ArrowLeft");
+  await expect(page.locator(".trend [data-active=true]")).toHaveCount(6);
+  await expect(page.locator(".period")).toHaveCount(1);
+  await expect(page.locator(".period").last()).toContainText("11-27");
+  await bar.press("Home");
+  await expect(bar).toHaveAttribute("aria-valuetext", /2026-11-24/);
+  await bar.press("Escape");
+  await expect(page.locator(".period")).toHaveCount(0);
+  expect(page.url()).toMatch(/#lang=en$/);
+  await page.locator(".jump-list").click();
+  await expect(page.locator("#explore")).toBeInViewport();
+  await page.locator("input[type=search]").fill("relay/river");
+  await expect(page.locator(".stats strong").first()).toHaveText("1");
+  await expect(page.locator(".trend")).toHaveCount(0);
+});
+test("compact portfolio keeps navigation, charts and metrics inside small screens", async ({
+  page,
+}) => {
+  for (const width of [320, 390, 840, 1280]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.goto("/preview/#lang=en");
+    await expect(page.locator(".hero .play")).toBeVisible();
+    const result = await page.evaluate(() => ({
+      fits: document.documentElement.scrollWidth === innerWidth,
+      header:
+        Math.abs(
+          document.querySelector(".logo")!.getBoundingClientRect().y -
+            document.querySelector("header .mark")!.getBoundingClientRect().y,
+        ) < 15,
+      controls: [
+        ...document.querySelectorAll(".controls button,.controls select"),
+      ].every(
+        (x) =>
+          Math.abs(
+            x.getBoundingClientRect().y -
+              document.querySelector(".controls .play")!.getBoundingClientRect()
+                .y,
+          ) < 10,
+      ),
+    }));
+    expect(result, String(width)).toEqual({
+      fits: true,
+      header: true,
+      controls: true,
+    });
+  }
+});

@@ -49,7 +49,7 @@ export function evidenceRows(item: Activity, step: Step, zh: boolean): Fact[] {
       check?.check === "FAILURE"
         ? "#ff9689"
         : check?.check === "SUCCESS"
-          ? "#79dcbc"
+          ? "#87c7a1"
           : undefined,
   };
   const state = {
@@ -103,12 +103,12 @@ export function evidenceRows(item: Activity, step: Step, zh: boolean): Fact[] {
     const old = {
       label: t("Before", "修复前"),
       value: before[i],
-      accent: "#ffc283",
+      accent: "#b5b5b5",
     };
     const fixed = {
       label: t("After", "修复后"),
       value: after[i],
-      accent: "#80e4ca",
+      accent: "#ffffff",
     };
     if (phase === "problem")
       return [sample, old, { label: t("Risk", "影响"), value: risk[i] }];

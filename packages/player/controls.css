@@ -10,20 +10,18 @@
   position: fixed;
   z-index: 100;
   max-width: calc(100vw - 12px);
-  color: #ecf7ff;
-  background: #1d3343;
-  border: 1px solid #395569;
-  box-shadow: 0 5px 20px #0006;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--edge);
+
   font: 500 13px/1.4 system-ui;
-  border-radius: 8px;
+  border-radius: 5px;
   padding: 7px 10px;
   pointer-events: none;
 }
 .key-hint kbd {
-  font:
-    12px ui-monospace,
-    monospace;
-  background: #0a1925;
+  font: 12px var(--mono);
+  background: var(--page);
   padding: 2px 5px;
   margin-left: 9px;
   border-radius: 4px;
@@ -34,9 +32,9 @@ main :is(button, a, label).icon-btn {
   min-width: 36px;
   min-height: 36px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   line-height: 1;
-  color: #bdcedd;
+  color: #bdbdbd;
   background: transparent;
   border-color: transparent;
   flex: none;
@@ -47,9 +45,9 @@ main .icon-btn[hidden] {
 }
 main
   .icon-btn:not(:disabled):is(:hover, :focus-visible, [aria-pressed="true"]) {
-  color: var(--mint);
-  background: #254243;
-  border-color: #35665e;
+  color: var(--bright);
+  background: var(--hover);
+  border-color: var(--edge);
 }
 main .icon-btn.danger:hover {
   color: #ffa29d;
@@ -64,23 +62,20 @@ main .icon-btn .lucide {
   height: 18px;
 }
 main .transport .icon-btn {
-  border-radius: 50%;
-  width: 40px;
-  height: 40px;
-  background: #1c3343;
+  border-radius: 5px;
+  width: 36px;
+  height: 36px;
+  background: var(--raised);
 }
 main .transport .play.icon-btn {
-  width: 46px;
-  height: 46px;
-  background: var(--mint);
-  color: #0d2e2b;
-  box-shadow:
-    0 0 0 4px #8ae2cc0c,
-    0 4px 14px #06131a77;
+  width: 38px;
+  height: 38px;
+  background: var(--bright);
+  color: #090909;
 }
 main .transport .play.icon-btn:hover {
-  background: #a6f7df;
-  color: #0b3029;
+  background: var(--bright);
+  color: #090909;
 }
 .transport .play .lucide {
   fill: currentColor;
@@ -124,7 +119,7 @@ header .mark {
   opacity: 0.88;
 }
 main .ai .lucide {
-  color: #c6abff;
+  color: var(--ink);
 }
 main .transport {
   gap: 9px;

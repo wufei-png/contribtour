@@ -39,17 +39,14 @@ export function Growth({
     c.width = 1200;
     c.height = 630;
     const g = c.getContext("2d")!;
-    const gradient = g.createLinearGradient(0, 0, 1200, 630);
-    gradient.addColorStop(0, "#101c34");
-    gradient.addColorStop(1, "#11393d");
-    g.fillStyle = gradient;
+    g.fillStyle = "#0a0a0a";
     g.fillRect(0, 0, c.width, c.height);
     const write = (
       text: string,
       x: number,
       y: number,
       size: number,
-      color = "#e9f4ff",
+      color = "#ededed",
       width = 1070,
     ) => {
       g.font = "600 " + size + "px system-ui";
@@ -62,13 +59,13 @@ export function Growth({
       60,
       78,
       24,
-      "#68e3c6",
+      "#ffffff",
     );
     write("@" + user, 60, 174, 62);
     write(range, 60, 224, 28);
     measures.forEach(([n, label], i) => {
-      write(String(n), 60 + i * 222, 352, 48, "#68e3c6", 202);
-      write(label, 60 + i * 222, 396, 20, "#c3d7e6", 208);
+      write(String(n), 60 + i * 222, 352, 48, "#ffffff", 202);
+      write(label, 60 + i * 222, 396, 20, "#aaaaaa", 208);
     });
     write(
       t(

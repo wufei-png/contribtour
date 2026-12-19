@@ -1,3 +1,5 @@
+import { Metrics } from "./metrics-row.tsx";
+import { activitySeries } from "./metrics.ts";
 import { highlights, portfolio, beatAt } from "../../packages/player/guide.ts";
 import { PatchPanel } from "../../packages/player/patch-panel.tsx";
 import { useFullscreen } from "./fullscreen.ts";
@@ -41,6 +43,9 @@ import {
   CircleDot,
   MessageSquareText,
   BookOpen,
+  ArrowUpRight,
+  ArrowDown,
+  CalendarDays,
   Compass,
   BarChart3,
   X,
@@ -75,6 +80,7 @@ import {
 import { outdated, facts, timeline } from "../../packages/player/index.ts";
 import { engines, render } from "./charts.js";
 import "./style.css";
+import "./metrics.css";
 
 const viewIcons = [Graph, Orbit, ChartPie, Route, Users];
 const query = () => new URLSearchParams(location.hash.slice(1));
@@ -235,6 +241,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   const [turns, follow] = useState<Turn[]>([]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('[role="slider"]')) return;
       if (e.key === "Escape") {
         if (screen.full || document.fullscreenElement) {
           void screen.toggle();
@@ -335,6 +342,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     groups.get(r.repo)!.push(r);
   }
   const totals = stats(filtered);
+  const series = useMemo(() => activitySeries(filtered), [filtered]);
   const reviews = filtered.filter((i) => i.kind === "review");
   const reviewPRs = new Set(reviews.map(key));
   const externalReviews = new Set(
@@ -815,8 +823,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       <Hints />
       <header>
         <Brand />
-        <span>
-          @{d.user}　{d.demo ? t("Fictional demo", "合成数据演示") : ""}
+        <span className="owner">
+          @{d.user}
+          {d.demo && <small>{t("Demo", "合成演示")}</small>}
         </span>
         <button
           className="icon-btn"
@@ -870,20 +879,31 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           />
         </a>
       </header>
-      <div className="hero">
+      <div className="hero overview-heading">
         <div>
-          <small className="eyebrow">
-            {t("GUIDED PORTFOLIO", "个人技术作品集")}　/　{all.length}{" "}
-            {t("records", "条贡献记录")}
-          </small>
-          <h1>{t("Follow the evidence.", "从贡献到证据。")}</h1>
-          <p className="intro">
-            {t(
-              "Watch the highlights or open a case to read the evidence.",
-              "先看贡献概览，或点开下方案例查看证据。",
-            )}
-          </p>
+          <h1>{t("Contributions", "开源贡献")}</h1>
+          <button
+            className="jump-list"
+            onClick={() => {
+              document.querySelector("#explore")?.scrollIntoView();
+              document
+                .getElementById("explore")
+                ?.focus({ preventScroll: true });
+            }}
+          >
+            {filtered.length === all.length
+              ? all.length
+              : filtered.length + " / " + all.length}{" "}
+            {t("records", "条记录")} <ArrowDown />
+          </button>
         </div>
+        {series.length > 0 && (
+          <small className="range">
+            <CalendarDays /> {series.length > 1 && t("Daily trend", "每日趋势")}{" "}
+            {series[0].date}
+            {series.length > 1 && " — " + series.at(-1)!.date}
+          </small>
+        )}
         <button
           className="play with-icon"
           onClick={() => jump(overview, 0, true)}
@@ -893,21 +913,37 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           <span>{tourTime(overview)}</span>
         </button>
       </div>
-      <div className="cases">
+      <Metrics labels={labels} totals={totals} series={series} zh={zh} />
+      <div className="cases" aria-label={t("Featured cases", "精选案例")}>
         {primary.map((tour, i) => (
           <button
             className="card"
-            key={tour.id}
-            aria-pressed={tour.id === doc.id}
+            aria-label={
+              t("Read case", "阅读案例") +
+              " · " +
+              key(picks[i]) +
+              " · " +
+              picks[i].title
+            }
+            key={picks[i].id}
+            aria-pressed={tour.id === doc.id && picks[i].id === item.id}
             onClick={() => openCase(picks[i])}
           >
             <small>
+              {picks[i].kind === "pr" ? (
+                <GitPullRequest />
+              ) : picks[i].kind === "review" ? (
+                <MessageSquareText />
+              ) : (
+                <CircleDot />
+              )}
               <span>{picks[i].repo}</span>
-              <time>
-                <BookOpen /> {t("Read case", "阅读案例")}
-              </time>
+              <b>#{picks[i].number}</b>
+              <ArrowUpRight className="open-case" />
             </small>
-            <strong>{tour.title}</strong>
+            <strong>
+              {tour.steps[0].ref === picks[i].id ? tour.title : picks[i].title}
+            </strong>
           </button>
         ))}
       </div>
@@ -960,7 +996,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         className={
           reading ? "story-view reading" : view === "path" ? "story-view" : ""
         }
-        style={{ "--phase": scene.tone } as React.CSSProperties}
       >
         <article
           className={
@@ -1129,31 +1164,33 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               {step.text}
             </details>
           )}
-          {step.source && (
-            <a rel="noreferrer" target="_blank" href={step.source}>
-              {t("Source", "原始证据")} <ExternalLink />
-            </a>
-          )}
-          {step.provenance && (
-            <small>
-              {" "}
-              ·{" "}
-              {zh
-                ? {
-                    author: "作者自述",
-                    analysis: "分析推断",
-                    record: "来源记录",
-                    unknown: "尚未核验",
-                  }[step.provenance]
-                : step.provenance}
-            </small>
-          )}
-          {step.citations?.map((href, i) => (
-            <a key={href} target="_blank" rel="noreferrer" href={href}>
-              {" "}
-              [{i + 1}] <ExternalLink />{" "}
-            </a>
-          ))}
+          <div className="citation-line">
+            {step.source && (
+              <a rel="noreferrer" target="_blank" href={step.source}>
+                {t("Source", "原始证据")} <ExternalLink />
+              </a>
+            )}
+            {step.provenance && (
+              <small>
+                {" "}
+                ·{" "}
+                {zh
+                  ? {
+                      author: "作者自述",
+                      analysis: "分析推断",
+                      record: "来源记录",
+                      unknown: "尚未核验",
+                    }[step.provenance]
+                  : step.provenance}
+              </small>
+            )}
+            {step.citations?.map((href, i) => (
+              <a key={href} target="_blank" rel="noreferrer" href={href}>
+                {" "}
+                [{i + 1}] <ExternalLink />{" "}
+              </a>
+            ))}
+          </div>
           {slide && !slide.summary && (
             <button onClick={() => openCase(item)}>
               <BookOpen /> {t("Read full case", "深入案例")}
@@ -1895,7 +1932,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               ? null
               : view === "people"
                 ? t(
-                    "Shared activity · 6 accounts / 8 records",
+                    "Shared activity · up to 6 accounts and 8 records",
                     "公开共同活动 · 最多 6 个账号和 8 条记录",
                   )
                 : t(
@@ -1910,7 +1947,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         </div>
       </section>
       <div className="hero">
-        <h2 id="explore">
+        <h2 id="explore" tabIndex={-1}>
           <Compass />
           {t("Explore contributions", "贡献探索")}{" "}
           <small>
@@ -1924,6 +1961,15 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             : ""}
         </small>
       </div>
+      {filtered.length !== all.length && (
+        <div className="scope-stats">
+          {totals.map((value, i) => (
+            <span key={labels[i]}>
+              {labels[i]} <b>{value}</b>
+            </span>
+          ))}
+        </div>
+      )}
       <History
         network={d.network}
         user={d.user}
@@ -1939,14 +1985,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           change({ day, year }, !!read("day") && year === read("year"));
         }}
       />
-      <div className="stats">
-        {totals.map((v, i) => (
-          <div key={i}>
-            <strong>{v}</strong>
-            {labels[i]}
-          </div>
-        ))}
-      </div>
       <div className="filters">
         {reviews.length > 0 && (
           <small>
@@ -2088,6 +2126,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           >
             <small>{x.repo}</small>
             <span>{x.title}</span>
+            <time dateTime={x.date}>{x.date}</time>
             {badge(x)}
           </button>
         ))}

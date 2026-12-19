@@ -35,8 +35,8 @@ export function Excerpt({
           position: "relative",
           overflow: "auto",
           maxHeight: "12em",
-          background: "#101b30",
-          color: "#e0eafe",
+          background: "#111111",
+          color: "#ededed",
           padding: "1em",
           borderRadius: 10,
         }}

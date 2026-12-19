@@ -72,17 +72,17 @@ export function cue(step: Step, item: Activity, zh: boolean) {
   const kind = sceneOf(step, item);
   const source =
     step.source && item.evidence.find((e) => e.url === step.source);
-  const [en, cn, tone] = {
-    record: ["Record", "原始记录", "#91bfec"],
-    problem: ["Problem", "问题", "#ffbd76"],
-    change: ["Change", "改动", "#86c7ff"],
+  const [en, cn] = {
+    record: ["Record", "原始记录"],
+    problem: ["Problem", "问题"],
+    change: ["Change", "改动"],
     test:
       source && source.check
-        ? ["CI checks", "检查汇总", "#c2a5ff"]
+        ? ["CI checks", "检查汇总"]
         : source && source.label.startsWith("Diff · ")
-          ? ["Test file", "测试文件", "#c2a5ff"]
-          : ["Verification", "验证", "#c2a5ff"],
-    result: ["Outcome", "结果", "#75e4c1"],
+          ? ["Test file", "测试文件"]
+          : ["Verification", "验证"],
+    result: ["Outcome", "结果"],
   }[kind];
   return {
     Icon:
@@ -90,7 +90,6 @@ export function cue(step: Step, item: Activity, zh: boolean) {
         ? GitMerge
         : symbols[kind],
     title: zh ? cn : en,
-    tone,
   };
 }
 export function chapter(step: Step, item: Activity, zh: boolean) {
@@ -180,10 +179,7 @@ export function Stage({
   const pct = Math.min(100, elapsed / step.seconds / 10);
   const offset = steps.slice(0, idx).reduce((a, s) => a + s.seconds, 0);
   return (
-    <div
-      className={"storyboard" + (running ? " playing" : "")}
-      style={{ "--cue": scene.tone } as React.CSSProperties}
-    >
+    <div className={"storyboard" + (running ? " playing" : "")}>
       <div className="counter">
         <span>
           {running ? <Play /> : <Pause />}{" "}
