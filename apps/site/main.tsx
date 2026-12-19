@@ -1,3 +1,4 @@
+import { EvidenceGraph, GraphDetail } from "./evidence-graph.tsx";
 import { Portfolio, caseTitle } from "./portfolio.tsx";
 import { highlights, portfolio, beatAt } from "../../packages/player/guide.ts";
 import { PatchPanel } from "../../packages/player/patch-panel.tsx";
@@ -8,6 +9,7 @@ import { Claims } from "../../packages/player/inspector.tsx";
 import { contributions } from "../../packages/core/attribution.ts";
 import { hint, Hints } from "../../packages/player/controls.tsx";
 import {
+  Waypoints,
   Share2,
   Check,
   Languages,
@@ -77,8 +79,9 @@ import { outdated, facts, timeline } from "../../packages/player/index.ts";
 import { engines, render } from "./charts.js";
 import "./style.css";
 import "./portfolio.css";
+import "./graph.css";
 
-const viewIcons = [Graph, Orbit, ChartPie, Route, Users];
+const viewIcons = [Waypoints, Graph, Orbit, ChartPie, Route, Users];
 const query = () => new URLSearchParams(location.hash.slice(1));
 function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   const screen = useFullscreen();
@@ -190,6 +193,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   const changed = !!(item && step && outdated(step, item));
   const view =
     Object.hasOwn(engines, read("view")) ||
+    read("view") === "focus" ||
     read("view") === "path" ||
     (d.network && read("view") === "people")
       ? read("view")
@@ -204,6 +208,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       return;
     }
     if (
+      view === "focus" ||
       current.id !== item?.id ||
       (slide && panel === "proof" && read("item"))
     ) {
@@ -276,7 +281,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     document.addEventListener("visibilitychange", pause);
     return () => document.removeEventListener("visibilitychange", pause);
   }, []);
-  const current = get(read("item")) || item!;
+
   // Store only a position in browser history. Questions and transient selections
   // stay in memory and never enter a shared URL or serialized history state.
   const position = useRef(0);
@@ -334,6 +339,15 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       ),
     [all, q, repo, actor, kind, url],
   );
+  const graphRows =
+    view === "focus" && pins.length
+      ? filtered.filter((r) => pins.includes(r.id))
+      : filtered;
+  const selected = get(read("item")) || item!;
+  const current =
+    view === "focus" && !graphRows.includes(selected)
+      ? (graphRows[0] ?? selected)
+      : selected;
   const groups = new Map<string, Activity[]>();
   for (const r of filtered) {
     if (!groups.has(r.repo)) groups.set(r.repo, []);
@@ -426,7 +440,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       tour.steps.findIndex((s) => s.ref === record.id),
       false,
       false,
-      true,
+      "read",
     );
     requestAnimationFrame(() =>
       document.querySelector("section")?.scrollIntoView({ block: "start" }),
@@ -437,7 +451,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     i = 0,
     start = false,
     auto = false,
-    readCase = false,
+    target?: "read" | "stage",
   ) {
     pin([]);
     if (tour.id !== doc?.id || tour.version !== doc?.version) trail([]);
@@ -458,8 +472,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     change(
       {
         item: "",
-        read: readCase ? "1" : "",
-        ...((start && !auto) || readCase ? { view: "path" } : {}),
+        read: target === "read" ? "1" : "",
+        ...((start && !auto) || target ? { view: "path" } : {}),
         tour: tour.id,
         version: String(tour.version),
         step: tour.steps[i].id,
@@ -579,7 +593,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             .filter(([, rows]) => rows.length),
         )
       : groups;
-    if (!visible.size || view === "path" || view === "people") return;
+    if (
+      !visible.size ||
+      view === "path" ||
+      view === "people" ||
+      view === "focus"
+    )
+      return;
     const focus = repo || (visible.size === 1 ? [...visible.keys()][0] : "");
     const entries = [...visible].sort(
       (a, b) =>
@@ -787,7 +807,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     );
   const scene = cue(step, item, zh);
   const beat = slide?.rows[beatAt(elapsed, step.seconds, slide.rows.length)];
-  const summary = slide?.summary && !read("item");
+  const summary = view !== "focus" && slide?.summary && !read("item");
   const caption =
     beat?.note ??
     (beat
@@ -809,7 +829,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       trail([]);
       seek(0);
       change({ ...clear, view: "", tour: "", version: "", step: "", read: "" });
-    } else change({ view: "map", read: "" });
+    } else change({ view: "focus", read: "" });
     window.scrollTo(0, 0);
   }
   const shownStates = new Set(
@@ -975,364 +995,408 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       )}
       <section
         className={
-          reading ? "story-view reading" : view === "path" ? "story-view" : ""
+          reading
+            ? "story-view reading"
+            : view === "path"
+              ? "story-view"
+              : view === "focus"
+                ? "atlas local-graph"
+                : "atlas"
         }
         style={{ "--phase": scene.tone } as React.CSSProperties}
       >
         <article
           className={
-            panel === "proof" && current.id !== item.id ? "record-focus" : ""
+            panel === "proof" && current.id !== item.id && view !== "focus"
+              ? "record-focus"
+              : ""
           }
         >
-          <div className="row">
-            {slide?.summary ? <small>@{d.user}</small> : badge(item)}{" "}
-            {theater && (
-              <button
-                className="icon-btn"
-                {...hint(zh ? "Switch to English" : "切换至中文")}
-                onClick={() => change({ lang: zh ? "en" : "zh" }, true)}
-              >
-                <Languages />
-              </button>
-            )}
-            <button
-              className="icon-btn"
-              {...hint(
-                theater
-                  ? t("Exit presentation", "退出演示")
-                  : t("Present", "演示"),
-                theater ? "Esc" : undefined,
-              )}
-              onClick={() => {
-                focusMode(!theater);
-                if (!theater) {
-                  change({ view: "path", read: "" });
-                  window.scrollTo(0, 0);
-                }
-              }}
-            >
-              {theater ? <PanelTopClose /> : <Presentation />}
-            </button>{" "}
-            <button
-              className="icon-btn"
-              {...hint(t("Download Markdown outline", "下载 Markdown 提纲"))}
-              onClick={download}
-            >
-              <FileDown />
-            </button>
-          </div>
-          {!(
-            view === "path" &&
-            !reading &&
-            step.generated?.slot === "record"
-          ) && (
-            <h2>
-              {slide
-                ? slide.summary
-                  ? slide.title
-                  : item.repo + " #" + item.number
-                : doc.id === "overview"
-                  ? item.title
-                  : caseTitle(doc, zh)}
-            </h2>
-          )}
-          <small className="repository">{item.repo}</small>
-          <div className="row shot-clock">
-            <small>
-              <b className="phase">
-                {view === "path" ? (
-                  zh ? null : (
-                    "Chapter"
-                  )
-                ) : (
-                  <>
-                    <scene.Icon /> {scene.title}
-                  </>
-                )}
-              </b>{" "}
-              {zh
-                ? `第 ${idx + 1} 章，共 ${doc.steps.length} 章`
-                : `${idx + 1} of ${doc.steps.length}`}
-            </small>
-            <small>
-              {hasVoice
-                ? t("Voice", "配音")
-                : step.music || doc.mixClips?.length
-                  ? t("Music", "配乐")
-                  : t("Silent", "无声")}{" "}
-              · {clock(elapsed / 1000)} / {clock(step.seconds)}
-            </small>
-          </div>
-          {!changed && (
+          {view === "focus" ? (
+            graphRows.length > 0 &&
+            !panel && (
+              <GraphDetail
+                item={current}
+                zh={zh}
+                disabled={changed && current.id === item.id}
+                onPlay={togglePlay}
+                onRead={() => openCase(current)}
+              />
+            )
+          ) : (
             <>
-              <Mix
-                tour={doc}
-                index={idx}
-                running={running}
-                elapsed={elapsed}
-                speed={speed}
-                zh={zh}
-                root="./audio/"
+              <div className="row">
+                {slide?.summary ? <small>@{d.user}</small> : badge(item)}{" "}
+                {theater && (
+                  <button
+                    className="icon-btn"
+                    {...hint(zh ? "Switch to English" : "切换至中文")}
+                    onClick={() => change({ lang: zh ? "en" : "zh" }, true)}
+                  >
+                    <Languages />
+                  </button>
+                )}
+                <button
+                  className="icon-btn"
+                  {...hint(
+                    theater
+                      ? t("Exit presentation", "退出演示")
+                      : t("Present", "演示"),
+                    theater ? "Esc" : undefined,
+                  )}
+                  onClick={() => {
+                    focusMode(!theater);
+                    if (!theater) {
+                      change({ view: "path", read: "" });
+                      window.scrollTo(0, 0);
+                    }
+                  }}
+                >
+                  {theater ? <PanelTopClose /> : <Presentation />}
+                </button>{" "}
+                <button
+                  className="icon-btn"
+                  {...hint(
+                    t("Download Markdown outline", "下载 Markdown 提纲"),
+                  )}
+                  onClick={download}
+                >
+                  <FileDown />
+                </button>
+              </div>
+              {!(
+                view === "path" &&
+                !reading &&
+                step.generated?.slot === "record"
+              ) && (
+                <h2>
+                  {slide
+                    ? slide.summary
+                      ? slide.title
+                      : item.repo + " #" + item.number
+                    : doc.id === "overview"
+                      ? item.title
+                      : caseTitle(doc, zh)}
+                </h2>
+              )}
+              <small className="repository">{item.repo}</small>
+              <div className="row shot-clock">
+                <small>
+                  <b className="phase">
+                    {view === "path" ? (
+                      zh ? null : (
+                        "Chapter"
+                      )
+                    ) : (
+                      <>
+                        <scene.Icon /> {scene.title}
+                      </>
+                    )}
+                  </b>{" "}
+                  {zh
+                    ? `第 ${idx + 1} 章，共 ${doc.steps.length} 章`
+                    : `${idx + 1} of ${doc.steps.length}`}
+                </small>
+                <small>
+                  {hasVoice
+                    ? t("Voice", "配音")
+                    : step.music || doc.mixClips?.length
+                      ? t("Music", "配乐")
+                      : t("Silent", "无声")}{" "}
+                  · {clock(elapsed / 1000)} / {clock(step.seconds)}
+                </small>
+              </div>
+              {!changed && (
+                <>
+                  <Mix
+                    tour={doc}
+                    index={idx}
+                    running={running}
+                    elapsed={elapsed}
+                    speed={speed}
+                    zh={zh}
+                    root="./audio/"
+                  />
+                  <AudioTrack
+                    file={zh ? step.audioZh : step.audioEn}
+                    root="./audio/"
+                    gain={step.voiceGain}
+                    running={running}
+                    elapsed={elapsed}
+                    speed={speed}
+                    zh={zh}
+                  />
+                  <AudioTrack
+                    file={step.music}
+                    root="./audio/"
+                    running={
+                      running && elapsed >= (step.musicStart ?? 0) * 1000
+                    }
+                    elapsed={Math.max(
+                      0,
+                      elapsed - (step.musicStart ?? 0) * 1000,
+                    )}
+                    speed={speed}
+                    gain={step.musicGain ?? 0.2}
+                    zh={zh}
+                  />
+                </>
+              )}
+              <progress value={elapsed} max={step.seconds * 1000} />
+              <input
+                className="scrub"
+                aria-label={t("Seek step", "调整进度")}
+                type="range"
+                min={0}
+                max={step.seconds * 1000}
+                step="100"
+                value={Math.round(elapsed / 100) * 100}
+                onChange={(e) => {
+                  seek(+e.target.value);
+                  resetClock((n) => n + 1);
+                }}
               />
-              <AudioTrack
-                file={zh ? step.audioZh : step.audioEn}
-                root="./audio/"
-                gain={step.voiceGain}
-                running={running}
-                elapsed={elapsed}
-                speed={speed}
-                zh={zh}
-              />
-              <AudioTrack
-                file={step.music}
-                root="./audio/"
-                running={running && elapsed >= (step.musicStart ?? 0) * 1000}
-                elapsed={Math.max(0, elapsed - (step.musicStart ?? 0) * 1000)}
-                speed={speed}
-                gain={step.musicGain ?? 0.2}
-                zh={zh}
-              />
+              <p key={step.id} className="caption">
+                {changed
+                  ? t(
+                      "Historical text · evidence changed. Review before continuing.",
+                      "历史讲解 · 证据已变化，需复核。",
+                    )
+                  : step.generated?.slot === "record" &&
+                      (reading || view !== "path") &&
+                      !running
+                    ? t(
+                        "Recorded on " +
+                          item.date +
+                          " · " +
+                          item.evidence.length +
+                          " evidence links",
+                        item.date +
+                          " · 已采集 " +
+                          item.evidence.length +
+                          " 条证据",
+                      )
+                    : caption}
+              </p>
+              {!changed &&
+                local &&
+                !d.demo &&
+                item.kind === "pr" &&
+                step.source &&
+                item.evidence.some(
+                  (e) => e.url === step.source && e.type === "change",
+                ) && (
+                  <PatchPanel
+                    key={step.id + step.source}
+                    id={item.id}
+                    version={d.version}
+                    zh={zh}
+                    source={step.source}
+                    pause={() => play(false)}
+                  />
+                )}
+              <Claims step={step} item={item} zh={zh} stale={changed} />
+              {!changed && <Excerpt step={step} elapsed={elapsed} zh={zh} />}
+              {changed && (
+                <details>
+                  <summary>{t("Historical text", "查看旧稿")}</summary>
+                  {step.text}
+                </details>
+              )}
+              {step.source && (
+                <a rel="noreferrer" target="_blank" href={step.source}>
+                  {t("Source", "原始证据")} <ExternalLink />
+                </a>
+              )}
+              {step.provenance && (
+                <small>
+                  {" "}
+                  ·{" "}
+                  {zh
+                    ? {
+                        author: "作者自述",
+                        analysis: "分析推断",
+                        record: "来源记录",
+                        unknown: "尚未核验",
+                      }[step.provenance]
+                    : step.provenance}
+                </small>
+              )}
+              {step.citations?.map((href, i) => (
+                <a key={href} target="_blank" rel="noreferrer" href={href}>
+                  {" "}
+                  [{i + 1}] <ExternalLink />{" "}
+                </a>
+              ))}
+              {slide && !slide.summary && (
+                <button onClick={() => openCase(item)}>
+                  <BookOpen /> {t("Read full case", "深入案例")}
+                </button>
+              )}
+              {!panel && (
+                <div className="row">
+                  {step.branch && stack.length < 8 && (
+                    <button
+                      onClick={() => {
+                        const i = doc.steps.findIndex(
+                          (x) => x.id === step.branch,
+                        );
+                        if (i < 0) return;
+                        jump(doc, i);
+                        trail([...stack, { idx, elapsed, view }]);
+                      }}
+                    >
+                      <GitBranch /> {t("Explore branch", "探索分支")}
+                    </button>
+                  )}
+                  {stack.length > 0 && (
+                    <button
+                      onClick={() => {
+                        const point = stack.at(-1)!;
+                        play(false);
+                        seek(point.elapsed);
+                        resetClock((n) => n + 1);
+                        change({
+                          step: doc.steps[point.idx].id,
+                          view: point.view,
+                        });
+                        trail(stack.slice(0, -1));
+                      }}
+                    >
+                      <Undo2 /> {t("Return to step", "返回步骤")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {(reading || view !== "path") && doc.steps.length > 1 && (
+                <label className="chapter-picker">
+                  {t("Chapters", "章节目录")}
+                  <select
+                    aria-label={t("Chapters", "章节目录")}
+                    value={idx}
+                    onChange={(e) => jump(doc, Number(e.target.value))}
+                  >
+                    {doc.steps.map((s, i) => {
+                      const r = get(s.ref)!;
+                      return (
+                        <option key={s.id} value={i}>
+                          {doc === overview
+                            ? slides.get(s.id)?.title
+                            : chapter(s, r, zh) +
+                              " · " +
+                              r.repo.split("/").at(-1) +
+                              " #" +
+                              r.number}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
+              )}
+              <div className="controls transport">
+                <button
+                  className="icon-btn"
+                  {...hint(t("Previous step", "上一步"), "←")}
+                  disabled={!idx}
+                  onClick={() => jump(doc, idx - 1)}
+                >
+                  <SkipBack />
+                </button>
+                <button
+                  disabled={changed && current.id === item.id}
+                  className="play with-icon playback"
+                  {...hint(
+                    running
+                      ? t("Pause", "暂停")
+                      : complete
+                        ? t("Replay tour", "重播导览")
+                        : t("Play", "播放"),
+                  )}
+                  data-hint={t("Shortcut · Space", "快捷键 · 空格")}
+                  onClick={togglePlay}
+                >
+                  {running ? <Pause /> : complete ? <RotateCcw /> : <Play />}
+                  {running
+                    ? t("Pause", "暂停")
+                    : complete
+                      ? t("Replay", "重播")
+                      : t("Play", "播放")}
+                </button>
+                <button
+                  className="icon-btn"
+                  {...hint(t("Next step", "下一步"), "→")}
+                  disabled={idx === doc.steps.length - 1}
+                  onClick={() => jump(doc, idx + 1)}
+                >
+                  <SkipForward />
+                </button>
+                {!changed && (
+                  <Narrate
+                    zh={zh}
+                    rate={speed}
+                    pause={() => play(false)}
+                    text={(zh && step.zh) || step.text}
+                  />
+                )}
+                <select
+                  {...hint(t("Speed", "播放速度"))}
+                  value={speed}
+                  onChange={(e) => rate(Number(e.target.value))}
+                >
+                  {[0.5, 1, 1.5, 2].map((s) => (
+                    <option value={s} key={s}>
+                      {s}×
+                    </option>
+                  ))}
+                </select>
+              </div>
             </>
           )}
-          <progress value={elapsed} max={step.seconds * 1000} />
-          <input
-            className="scrub"
-            aria-label={t("Seek step", "调整进度")}
-            type="range"
-            min={0}
-            max={step.seconds * 1000}
-            step="100"
-            value={Math.round(elapsed / 100) * 100}
-            onChange={(e) => {
-              seek(+e.target.value);
-              resetClock((n) => n + 1);
-            }}
-          />
-          <p key={step.id} className="caption">
-            {changed
-              ? t(
-                  "Historical text · evidence changed. Review before continuing.",
-                  "历史讲解 · 证据已变化，需复核。",
-                )
-              : step.generated?.slot === "record" &&
-                  (reading || view !== "path") &&
-                  !running
-                ? t(
-                    "Recorded on " +
-                      item.date +
-                      " · " +
-                      item.evidence.length +
-                      " evidence links",
-                    item.date + " · 已采集 " + item.evidence.length + " 条证据",
-                  )
-                : caption}
-          </p>
-          {!changed &&
-            local &&
-            !d.demo &&
-            item.kind === "pr" &&
-            step.source &&
-            item.evidence.some(
-              (e) => e.url === step.source && e.type === "change",
-            ) && (
-              <PatchPanel
-                key={step.id + step.source}
-                id={item.id}
-                version={d.version}
-                zh={zh}
-                source={step.source}
-                pause={() => play(false)}
-              />
-            )}
-          <Claims step={step} item={item} zh={zh} stale={changed} />
-          {!changed && <Excerpt step={step} elapsed={elapsed} zh={zh} />}
-          {changed && (
-            <details>
-              <summary>{t("Historical text", "查看旧稿")}</summary>
-              {step.text}
-            </details>
-          )}
-          {step.source && (
-            <a rel="noreferrer" target="_blank" href={step.source}>
-              {t("Source", "原始证据")} <ExternalLink />
-            </a>
-          )}
-          {step.provenance && (
-            <small>
-              {" "}
-              ·{" "}
-              {zh
-                ? {
-                    author: "作者自述",
-                    analysis: "分析推断",
-                    record: "来源记录",
-                    unknown: "尚未核验",
-                  }[step.provenance]
-                : step.provenance}
-            </small>
-          )}
-          {step.citations?.map((href, i) => (
-            <a key={href} target="_blank" rel="noreferrer" href={href}>
-              {" "}
-              [{i + 1}] <ExternalLink />{" "}
-            </a>
-          ))}
-          {slide && !slide.summary && (
-            <button onClick={() => openCase(item)}>
-              <BookOpen /> {t("Read full case", "深入案例")}
-            </button>
-          )}
-          {!panel && (
-            <div className="row">
-              {step.branch && stack.length < 8 && (
-                <button
-                  onClick={() => {
-                    const i = doc.steps.findIndex((x) => x.id === step.branch);
-                    if (i < 0) return;
-                    jump(doc, i);
-                    trail([...stack, { idx, elapsed, view }]);
-                  }}
-                >
-                  <GitBranch /> {t("Explore branch", "探索分支")}
-                </button>
-              )}
-              {stack.length > 0 && (
-                <button
-                  onClick={() => {
-                    const point = stack.at(-1)!;
-                    play(false);
-                    seek(point.elapsed);
-                    resetClock((n) => n + 1);
-                    change({ step: doc.steps[point.idx].id, view: point.view });
-                    trail(stack.slice(0, -1));
-                  }}
-                >
-                  <Undo2 /> {t("Return to step", "返回步骤")}
-                </button>
-              )}
+          {(view !== "focus" || !!graphRows.length) && (
+            <div className="row actions">
+              <button
+                className="with-icon"
+                aria-pressed={panel === "proof"}
+                onClick={() => show("proof")}
+              >
+                {" "}
+                <FileSearch />
+                {t("Evidence", "核验")}
+              </button>
+              <button
+                className="with-icon"
+                aria-pressed={panel === "ask"}
+                onClick={() => {
+                  if (summary) lock(false);
+                  show("ask");
+                }}
+              >
+                {" "}
+                {device || d.ask ? <MessageCircle /> : <Search />}
+                {device || d.ask ? t("Ask AI", "AI 问答") : t("Search", "搜索")}
+              </button>
+              <button
+                className="with-icon"
+                aria-pressed={panel === "compare"}
+                onClick={() => show("compare")}
+              >
+                {" "}
+                <Columns2 />
+                {t("Compare", "对比")}
+              </button>
             </div>
           )}
-          {(reading || view !== "path") && doc.steps.length > 1 && (
-            <label className="chapter-picker">
-              {t("Chapters", "章节目录")}
-              <select
-                aria-label={t("Chapters", "章节目录")}
-                value={idx}
-                onChange={(e) => jump(doc, Number(e.target.value))}
-              >
-                {doc.steps.map((s, i) => {
-                  const r = get(s.ref)!;
-                  return (
-                    <option key={s.id} value={i}>
-                      {doc === overview
-                        ? slides.get(s.id)?.title
-                        : chapter(s, r, zh) +
-                          " · " +
-                          r.repo.split("/").at(-1) +
-                          " #" +
-                          r.number}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
-          )}
-          <div className="controls transport">
-            <button
-              className="icon-btn"
-              {...hint(t("Previous step", "上一步"), "←")}
-              disabled={!idx}
-              onClick={() => jump(doc, idx - 1)}
-            >
-              <SkipBack />
-            </button>
-            <button
-              disabled={changed && current.id === item.id}
-              className="play with-icon playback"
-              {...hint(
-                running
-                  ? t("Pause", "暂停")
-                  : complete
-                    ? t("Replay tour", "重播导览")
-                    : t("Play", "播放"),
-              )}
-              data-hint={t("Shortcut · Space", "快捷键 · 空格")}
-              onClick={togglePlay}
-            >
-              {running ? <Pause /> : complete ? <RotateCcw /> : <Play />}
-              {running
-                ? t("Pause", "暂停")
-                : complete
-                  ? t("Replay", "重播")
-                  : t("Play", "播放")}
-            </button>
-            <button
-              className="icon-btn"
-              {...hint(t("Next step", "下一步"), "→")}
-              disabled={idx === doc.steps.length - 1}
-              onClick={() => jump(doc, idx + 1)}
-            >
-              <SkipForward />
-            </button>
-            {!changed && (
-              <Narrate
-                zh={zh}
-                rate={speed}
-                pause={() => play(false)}
-                text={(zh && step.zh) || step.text}
-              />
-            )}
-            <select
-              {...hint(t("Speed", "播放速度"))}
-              value={speed}
-              onChange={(e) => rate(Number(e.target.value))}
-            >
-              {[0.5, 1, 1.5, 2].map((s) => (
-                <option value={s} key={s}>
-                  {s}×
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="row actions">
-            <button
-              className="with-icon"
-              aria-pressed={panel === "proof"}
-              onClick={() => show("proof")}
-            >
-              {" "}
-              <FileSearch />
-              {t("Evidence", "核验")}
-            </button>
-            <button
-              className="with-icon"
-              aria-pressed={panel === "ask"}
-              onClick={() => {
-                if (summary) lock(false);
-                show("ask");
-              }}
-            >
-              {" "}
-              {device || d.ask ? <MessageCircle /> : <Search />}
-              {device || d.ask ? t("Ask AI", "AI 问答") : t("Search", "搜索")}
-            </button>
-            <button
-              className="with-icon"
-              aria-pressed={panel === "compare"}
-              onClick={() => show("compare")}
-            >
-              {" "}
-              <Columns2 />
-              {t("Compare", "对比")}
-            </button>
-          </div>
-          {panel && (
+          {panel && (view !== "focus" || !!graphRows.length) && (
             <aside>
-              {(panel !== "proof" ||
+              {(view === "focus" ||
+                panel !== "proof" ||
                 current.id === item.id ||
                 saved.current !== position.current - 1) && (
                 <button onClick={resume}>
-                  <ArrowLeft /> {t("Back to tour", "返回讲解")}
+                  <ArrowLeft />{" "}
+                  {view === "focus"
+                    ? t("Back to graph", "返回图谱")
+                    : t("Back to tour", "返回讲解")}
                 </button>
               )}
               {panel === "proof" && summary && (
@@ -1676,6 +1740,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           <div className="row">
             <div>
               {[
+                "focus",
                 "map",
                 "space",
                 "sun",
@@ -1685,8 +1750,15 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 const Icon = viewIcons[i];
                 const label = (
                   zh
-                    ? ["关系图", "3D 星图", "旭日图", "讲解", "协作"]
-                    : ["Network", "3D", "Sunburst", "Tour", "People"]
+                    ? ["工程图", "关系图", "3D 星图", "旭日图", "讲解", "协作"]
+                    : [
+                        "Evidence map",
+                        "Network",
+                        "3D",
+                        "Sunburst",
+                        "Tour",
+                        "People",
+                      ]
                 )[i];
                 return (
                   <button
@@ -1697,6 +1769,21 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     data-view={v}
                     onClick={() => {
                       play(false);
+                      if (
+                        view === "focus" &&
+                        v === "path" &&
+                        graphRows.length
+                      ) {
+                        const tour = cases.get(current.id)!;
+                        jump(
+                          tour,
+                          tour.steps.findIndex((s) => s.ref === current.id),
+                          false,
+                          false,
+                          "stage",
+                        );
+                        return;
+                      }
                       change({ view: v, read: "" });
                     }}
                   >
@@ -1818,8 +1905,33 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               )}
             </div>
           )}
+          {view === "focus" && !!graphRows.length && (
+            <label className="graph-picker">
+              <Waypoints />
+              {t("Focus", "当前贡献")}
+              <select
+                aria-label={t("Contribution in focus", "当前贡献")}
+                value={current.id}
+                onChange={(e) => {
+                  setPanel("");
+                  saved.current = null;
+                  play(false);
+                  change({ item: e.target.value });
+                }}
+              >
+                {graphRows.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {key(r)} · {r.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div id="scene">
             <div ref={mount} id="stage" />
+            {view === "focus" && !!graphRows.length && (
+              <EvidenceGraph key={current.id} item={current} zh={zh} />
+            )}
             {view === "path" &&
               (reading ? (
                 <div className="case-reader" key={doc.id}>
@@ -1905,7 +2017,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             )}
             <div id="tip" hidden />
             {(error ||
-              (!filtered.length && view !== "people" && view !== "path")) && (
+              (!graphRows.length && view !== "people" && view !== "path")) && (
               <p className="empty">
                 {error
                   ? t(
@@ -1914,9 +2026,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     )
                   : t("No results", "暂无结果")}
                 <button
-                  onClick={() =>
-                    error ? setUrl(new URLSearchParams(url)) : change(clear)
-                  }
+                  onClick={() => {
+                    if (error) setUrl(new URLSearchParams(url));
+                    else {
+                      pin([]);
+                      change(clear);
+                    }
+                  }}
                 >
                   {error ? t("Retry", "重试") : t("Reset filters", "重置筛选")}
                 </button>
@@ -1940,19 +2056,24 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           <small>
             {view === "path"
               ? null
-              : view === "people"
+              : view === "focus"
                 ? t(
-                    "Shared activity · 6 accounts / 8 records",
-                    "公开共同活动 · 最多 6 个账号和 8 条记录",
+                    "Select a node to see its source. The graph shows selected evidence.",
+                    "点击节点查看来源。图中仅展示部分证据。",
                   )
-                : t(
-                    view === "sun"
-                      ? "Inner ring filters repos. Select an outer segment to inspect."
-                      : "Select a repo to filter, or a record to explore.",
-                    view === "sun"
-                      ? "点内圈筛选仓库，点外圈查看具体贡献。"
-                      : "点仓库缩小范围，点贡献节点查看证据或播放。",
-                  )}
+                : view === "people"
+                  ? t(
+                      "Shared activity · 6 accounts / 8 records",
+                      "公开共同活动 · 最多 6 个账号和 8 条记录",
+                    )
+                  : t(
+                      view === "sun"
+                        ? "Inner ring filters repos. Select an outer segment to inspect."
+                        : "Select a repo to filter, or a record to explore.",
+                      view === "sun"
+                        ? "点内圈筛选仓库，点外圈查看具体贡献。"
+                        : "点仓库缩小范围，点贡献节点查看证据或播放。",
+                    )}
           </small>
         </div>
       </section>

@@ -1229,3 +1229,67 @@ test("portfolio presents the selected record, totals and a direct path to the li
     ),
   ).toBeTruthy();
 });
+
+test("engineering graph follows the selected source, filter, and tour", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en");
+  await page.locator(".site-nav").getByText("Graph").click();
+  await expect(page.locator("[data-node=center]")).toContainText("PR #101");
+  await page.locator("[data-node=issue]").click();
+  await expect(page.locator(".graph-note")).toContainText("Closed by PR");
+  await page.getByLabel("Contribution in focus").selectOption("pr121");
+  await page.locator("[data-node=issue]").click();
+  await expect(page.locator(".graph-note")).toContainText("Linked issue");
+  await expect(page.locator(".graph-note")).not.toContainText("Closed by PR");
+  await page.locator("[data-view=path]").click();
+  await expect(page).toHaveURL(/tour=pr121/);
+  await page.goBack();
+  await expect(page.locator("[data-node=center]")).toContainText("PR #121");
+  await page.locator("input[type=search]").fill("#111");
+  await expect(page.locator("[data-node=center]")).toContainText("PR #111");
+  await page.getByRole("button", { name: "Play this case" }).click();
+  await expect(page).toHaveURL(/tour=pr111/);
+});
+test("graph distinguishes CI failure and the recorded diff from a successful merge", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (r) => {
+    const data = await (await r.fetch()).json();
+    const row = data.items.find((x: { id: string }) => x.id === "pr101");
+    row.url = "https://github.com/relay/river/pull/101";
+    row.evidence = [
+      {
+        type: "change",
+        path: "src/main.ts",
+        label: "Diff · src/main.ts",
+        url: row.url + "/files",
+        additions: 4,
+        deletions: 1,
+      },
+      {
+        type: "check",
+        label: "Run failed",
+        check: "FAILURE",
+        url: row.url + "/checks",
+      },
+    ];
+    await r.fulfill({ json: data });
+  });
+  await page.goto("/preview/#lang=en&view=focus");
+  await expect(page.locator(".changes")).toContainText("+4 −1");
+  await page.locator("[data-node=check]").click();
+  await expect(page.locator(".graph-note")).toContainText("Run failed");
+  await expect(page.locator(".graph-note a")).toHaveAttribute(
+    "href",
+    /checks$/,
+  );
+  await expect(page.locator("[data-node=center]")).toContainText("Merged");
+  await page.locator("[data-node=files]").click();
+  await expect(page.locator(".graph-note")).toContainText("src/main.ts");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+});
