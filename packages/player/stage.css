@@ -302,8 +302,7 @@
     }
   }
 }
-.example-diagram,
-.diff-meter {
+.example-diagram {
   display: flex;
   gap: 6px;
   margin: 8px 0;
@@ -311,8 +310,7 @@
     600 clamp(12px, 2.15cqw, 20px)/1.25 ui-monospace,
     monospace;
 }
-.example-diagram span,
-.diff-meter span {
+.example-diagram span {
   padding: 6px 10px;
   border: 1px solid #587284;
   border-radius: 6px;
@@ -321,13 +319,11 @@
   text-align: center;
   min-width: 2em;
 }
-.example-diagram span[data-affected="true"],
-.diff-meter span:last-child {
+.example-diagram span[data-affected="true"] {
   color: #ffc389;
   border-color: currentColor;
 }
-.example-diagram[data-fixed="true"] span,
-.diff-meter span:first-child {
+.example-diagram[data-fixed="true"] span {
   color: #80e4ca;
   border-color: currentColor;
 }
@@ -356,13 +352,11 @@
   }
 }
 @container (max-width:480px) {
-  .example-diagram,
-  .diff-meter {
+  .example-diagram {
     gap: 4px;
     margin: 2px 0;
   }
-  .example-diagram span,
-  .diff-meter span {
+  .example-diagram span {
     padding: 4px;
   }
 }
@@ -374,7 +368,38 @@
     gap: 3px;
     padding-block: 4px;
   }
-  .story-copy:has(.diff-meter) .beat-nav {
+  .story-copy:has(.line-delta) .beat-nav {
     margin-top: 3px;
   }
+}
+.line-delta {
+  min-width: 68px;
+  width: 100%;
+  font:
+    500 clamp(13px, 2cqw, 22px)/1.4 Menlo,
+    monospace;
+}
+.line-delta > div {
+  display: flex;
+  justify-content: space-between;
+  color: #82e6c6;
+}
+.line-delta span:last-child {
+  color: #ffaf97;
+}
+.line-delta .line-bar {
+  background: #dd886d;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 4px;
+  margin-top: 6px;
+}
+.line-bar i {
+  background: #74d4b5;
+}
+.evidence-rows > div[data-focus="next"] .line-delta {
+  visibility: hidden;
+}
+.evidence-rows > div > .line-delta {
+  grid-column: 2;
 }

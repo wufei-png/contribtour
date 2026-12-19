@@ -17,7 +17,30 @@ export const symbols = {
   result: Flag,
 };
 
-type Fact = { label: string; value: string; url?: string; accent?: string };
+type Delta = { added: number; removed: number };
+export function LineDelta({ added, removed }: Delta) {
+  const total = added + removed;
+  return (
+    <div className="line-delta">
+      <div>
+        <span>+{added}</span>
+        <span>−{removed}</span>
+      </div>
+      {total > 0 && (
+        <div className="line-bar" aria-hidden="true">
+          <i style={{ width: (added / total) * 100 + "%" }} />
+        </div>
+      )}
+    </div>
+  );
+}
+type Fact = {
+  diff?: Delta;
+  label: string;
+  value: string;
+  url?: string;
+  accent?: string;
+};
 export function evidenceRows(item: Activity, step: Step, zh: boolean): Fact[] {
   const t = (en: string, cn: string) => (zh ? cn : en);
   const phase = sceneOf(step, item);
@@ -84,10 +107,11 @@ export function evidenceRows(item: Activity, step: Step, zh: boolean): Fact[] {
     url: item.url,
   };
   const fileRow = (e: Activity["evidence"][number]) => ({
-    label:
+    label: t("File", "文件"),
+    diff:
       e.additions != null && e.deletions != null
-        ? "+" + e.additions + "  −" + e.deletions
-        : t("File", "文件"),
+        ? { added: e.additions, removed: e.deletions }
+        : undefined,
     value: e.path || e.label.replace(/^Diff · /, ""),
     url: e.url,
   });
@@ -126,7 +150,17 @@ export function evidenceRows(item: Activity, step: Step, zh: boolean): Fact[] {
       : [state, { label: t("Subject", "主题"), value: item.title }];
   if (phase === "problem" && issue && item.kind === "pr")
     return [
-      { label: t("Reported", "问题描述"), value: issue.title, url: issue.url },
+      step.generated?.slot?.startsWith("issue:")
+        ? {
+            label: t("Issue status", "问题状态"),
+            value: issue.state,
+            url: issue.url,
+          }
+        : {
+            label: t("Reported", "问题描述"),
+            value: issue.title,
+            url: issue.url,
+          },
       {
         label: t("Reporter", "报告人"),
         value: issue.reporter ? "@" + issue.reporter : t("Unknown", "未记录"),
@@ -251,6 +285,7 @@ export function EvidenceRows({
           ) : (
             <span>{row.value}</span>
           )}
+          {row.diff && <LineDelta {...row.diff} />}
         </div>
       ))}
     </div>

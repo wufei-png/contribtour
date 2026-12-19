@@ -10,7 +10,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { sceneOf, story } from "./story.ts";
-import { EvidenceRows, evidenceRows, symbols } from "./evidence.tsx";
+import { LineDelta, EvidenceRows, evidenceRows, symbols } from "./evidence.tsx";
 import React, { useEffect, useRef } from "react";
 import type { Activity, Step } from "../core/index.ts";
 
@@ -60,6 +60,26 @@ function ExampleDiagram({
     </div>
   );
 }
+// A single static contour print. Only evidence moves with the playhead.
+const Contours = React.memo(function Contours() {
+  return (
+    <svg
+      className="contours"
+      viewBox="0 0 1200 300"
+      preserveAspectRatio="none"
+      fill="none"
+      aria-hidden="true"
+    >
+      {Array.from({ length: 45 }, (_, i) => (
+        <path
+          key={i}
+          opacity={0.52 - i * 0.01}
+          d={`M0 ${210 + i * 2} C340 ${400 - i * 2},360 ${30 + i * 3},575 ${166 + i * 3} S875 ${-80 + i * 7},1200 ${80 + i * 3}`}
+        />
+      ))}
+    </svg>
+  );
+});
 export function clock(seconds: number) {
   const n = Math.max(0, Math.floor(seconds));
   return (
@@ -113,6 +133,11 @@ export function chapter(step: Step, item: Activity, zh: boolean) {
   return title;
 }
 type Props = {
+  film?: {
+    caption: React.ReactNode;
+    transport: React.ReactNode;
+    source?: string;
+  };
   slides?: Map<string, Slide>;
   onSeek?: (ms: number) => void;
   onRead?: (id: string) => void;
@@ -126,6 +151,7 @@ type Props = {
   elapsed: number;
 };
 export function Stage({
+  film,
   steps,
   slides,
   onSeek,
@@ -181,126 +207,154 @@ export function Stage({
   const offset = steps.slice(0, idx).reduce((a, s) => a + s.seconds, 0);
   return (
     <div
-      className={"storyboard" + (running ? " playing" : "")}
+      className={
+        "storyboard" + (running ? " playing" : "") + (film ? " film" : "")
+      }
       style={{ "--cue": scene.tone } as React.CSSProperties}
     >
-      <div className="counter">
-        <span>
-          {running ? <Play /> : <Pause />}{" "}
-          {slide?.summary ? t("Portfolio", "个人导览") : item.repo}
-        </span>
-        <span>
-          {clock(offset + elapsed / 1000)} /{" "}
-          {clock(steps.reduce((a, s) => a + s.seconds, 0))}
-        </span>
-      </div>
+      {!film && (
+        <div className="counter">
+          <span>
+            {running ? <Play /> : <Pause />}{" "}
+            {slide?.summary ? t("Portfolio", "个人导览") : item.repo}
+          </span>
+          <span>
+            {clock(offset + elapsed / 1000)} /{" "}
+            {clock(steps.reduce((a, s) => a + s.seconds, 0))}
+          </span>
+        </div>
+      )}
       <div
         ref={frame}
         className="scene-art"
         data-scene={data.scene}
         key={step.id}
       >
+        {film && <Contours />}
         <div className="story-copy">
-          <div className="cue-heading">
-            <Icon /> {slide?.title ?? scene.title}
-          </div>
-          <strong className="cue-name lens" style={{ zoom: step.zoom || 1 }}>
-            {slide?.headline ??
-              (!item.url && item.example ? prompts[data.scene] : data.headline)}
-          </strong>
-          {slide ? (
-            <>
-              <div
-                className="spotlight"
-                key={active}
-                data-beat={active}
-                data-number={/^\d+( \/ \d+)?$/.test(fact.value)}
+          <div className="story-heading">
+            <div className="cue-heading">
+              <Icon />{" "}
+              {film && !slide?.summary && (
+                <span className="film-ref">
+                  {item.repo} #{item.number}
+                </span>
+              )}{" "}
+              {slide?.title ?? scene.title}
+            </div>
+            <strong
+              className="cue-name lens"
+              data-long={(slide?.headline ?? data.headline).length > 28}
+              style={{ zoom: step.zoom || 1 }}
+            >
+              {slide?.headline ??
+                (!item.url && item.example
+                  ? prompts[data.scene]
+                  : data.headline)}
+            </strong>
+            {film?.caption}
+            {film?.source && (
+              <a
+                className="film-source"
+                target="_blank"
+                rel="noreferrer"
+                href={film.source}
               >
-                <small>{fact.label}</small>
-                {slide &&
-                  !item.url &&
-                  item.example &&
-                  !slide.summary &&
-                  active === 1 && <del>{rows[0].value}</del>}
-                {fact.url ? (
-                  <a href={fact.url} target="_blank" rel="noreferrer">
-                    {fact.value} <ExternalLink />
-                  </a>
+                {t("Original evidence", "原始证据")}
+                <ExternalLink />
+              </a>
+            )}
+          </div>
+          <div className="story-visual">
+            {slide ? (
+              <>
+                <div
+                  className="spotlight"
+                  key={active}
+                  data-beat={active}
+                  data-number={/^\d+( \/ \d+)?$/.test(fact.value)}
+                >
+                  <small>{fact.label}</small>
+                  {slide &&
+                    !item.url &&
+                    item.example &&
+                    !slide.summary &&
+                    active === 1 && <del>{rows[0].value}</del>}
+                  {fact.url ? (
+                    <a href={fact.url} target="_blank" rel="noreferrer">
+                      {fact.value} <ExternalLink />
+                    </a>
+                  ) : (
+                    <strong>{fact.value}</strong>
+                  )}
+                  {!item.url &&
+                    item.example &&
+                    !slide.summary &&
+                    active < 2 && (
+                      <ExampleDiagram
+                        kind={item.example.diagram}
+                        fixed={active === 1}
+                        zh={zh}
+                      />
+                    )}
+                  {fact.diff && <LineDelta {...fact.diff} />}
+                  {fact.share != null && (
+                    <div className="share">
+                      <div style={{ width: fact.share * 100 + "%" }} />
+                    </div>
+                  )}
+                </div>
+                {step.id === "outcomes" && active === rows.length - 1 ? (
+                  <div className="beat-nav">
+                    {steps
+                      .filter((x) => !slides?.get(x.id)?.summary)
+                      .map((x) => (
+                        <button key={x.id} onClick={() => onRead?.(x.ref)}>
+                          <BookOpen /> {slides?.get(x.id)?.title}
+                        </button>
+                      ))}
+                  </div>
                 ) : (
-                  <strong>{fact.value}</strong>
-                )}
-                {!item.url && item.example && !slide.summary && active < 2 && (
-                  <ExampleDiagram
-                    kind={item.example.diagram}
-                    fixed={active === 1}
-                    zh={zh}
-                  />
-                )}
-                {fact.diff && fact.diff.added + fact.diff.removed > 0 && (
-                  <div className="diff-meter" aria-hidden="true">
-                    <span style={{ flex: fact.diff.added }}>
-                      +{fact.diff.added}
-                    </span>
-                    <span style={{ flex: fact.diff.removed }}>
-                      −{fact.diff.removed}
-                    </span>
-                  </div>
-                )}
-                {fact.share != null && (
-                  <div className="share">
-                    <div style={{ width: fact.share * 100 + "%" }} />
-                  </div>
-                )}
-              </div>
-              {step.id === "outcomes" && active === rows.length - 1 ? (
-                <div className="beat-nav">
-                  {steps
-                    .filter((x) => !slides?.get(x.id)?.summary)
-                    .map((x) => (
-                      <button key={x.id} onClick={() => onRead?.(x.ref)}>
-                        <BookOpen /> {slides?.get(x.id)?.title}
+                  <div className="beat-nav">
+                    {rows.map((r, i) => (
+                      <button
+                        key={i}
+                        aria-current={active === i}
+                        onClick={() =>
+                          onSeek?.(
+                            Math.ceil((i * step.seconds * 1000) / rows.length),
+                          )
+                        }
+                      >
+                        {r.label}
                       </button>
                     ))}
-                </div>
-              ) : (
-                <div className="beat-nav">
-                  {rows.map((r, i) => (
-                    <button
-                      key={i}
-                      aria-current={active === i}
-                      onClick={() =>
-                        onSeek?.(
-                          Math.ceil((i * step.seconds * 1000) / rows.length),
-                        )
-                      }
-                    >
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              {!item.url && item.example && data.scene === "change" && (
-                <ExampleDiagram
-                  kind={item.example.diagram}
-                  zh={zh}
-                  fixed={active === rows.length - 1 || (!running && !elapsed)}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                {!item.url && item.example && data.scene === "change" && (
+                  <ExampleDiagram
+                    kind={item.example.diagram}
+                    zh={zh}
+                    fixed={active === rows.length - 1 || (!running && !elapsed)}
+                  />
+                )}
+                <EvidenceRows
+                  rows={rows}
+                  active={running || elapsed > 0 ? active : undefined}
                 />
-              )}
-              <EvidenceRows
-                rows={rows}
-                active={running || elapsed > 0 ? active : undefined}
-              />
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
         <div
           className="shot-progress"
           style={{ transform: "scaleX(" + pct / 100 + ")" }}
         />
       </div>
+      {film?.transport}
       <div className="path" ref={track}>
         {steps.map((s, i) => {
           const record = lookup(s.ref);
@@ -319,11 +373,22 @@ export function Stage({
               type="button"
               aria-current={idx === i}
               data-past={i < idx}
+              style={
+                film && idx === i
+                  ? ({ "--elapsed": pct + "%" } as React.CSSProperties)
+                  : undefined
+              }
               aria-label={`${i + 1} · ${title} · ${record.repo} #${record.number} · ${s.seconds}s`}
               onClick={() => onJump(i)}
             >
+              {film && <Symbol />}
               <span>
-                <Symbol /> {title}
+                {film ? (
+                  <small>{String(i + 1).padStart(2, "0")}</small>
+                ) : (
+                  <Symbol />
+                )}{" "}
+                {title}
               </span>
             </button>
           );

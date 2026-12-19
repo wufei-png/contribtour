@@ -1293,3 +1293,44 @@ test("graph distinguishes CI failure and the recorded diff from a successful mer
     ),
   ).toBeTruthy();
 });
+
+test("film keeps controls with the scene and shows sourced changes as the playhead moves", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (r) => {
+    const d = await (await r.fetch()).json();
+    const row = d.items.find((x: { id: string }) => x.id === "pr101");
+    row.url = "https://github.com/relay/river/pull/101";
+    row.evidence = [
+      {
+        type: "change",
+        path: "src/stream.ts",
+        label: "Diff · src/stream.ts",
+        sha: "abcd123456789",
+        url: row.url + "/files",
+        additions: 12,
+        deletions: 4,
+      },
+    ];
+    d.tours = [];
+    await r.fulfill({ json: d });
+  });
+  await page.goto("/preview/#lang=en&view=focus&item=pr101");
+  await page.locator(".graph-cta .play").click();
+  await page.locator(".film .controls .play").click();
+  await page.locator(".path button").filter({ hasText: "stream.ts" }).click();
+  const seek = page.getByLabel("Seek step");
+  await seek.fill("200");
+  await expect(page.locator(".film .line-delta")).toContainText("+12");
+  await expect(page.locator(".line-delta i")).toHaveAttribute("style", /75%/);
+  await expect(page.locator(".film-source")).toHaveAttribute("href", /files$/);
+  await expect(page.locator(".film .caption")).toBeInViewport();
+  await seek.fill(String(+(await seek.getAttribute("max"))! - 100));
+  await expect(page.locator(".evidence-rows [data-focus=now]")).toContainText(
+    "No CI result",
+  );
+  await expect(page.locator(".controls .play")).toHaveAccessibleName("Play");
+  await expect(
+    page.locator(".film .path [aria-current=true]"),
+  ).toBeInViewport();
+});

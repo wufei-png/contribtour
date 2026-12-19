@@ -80,6 +80,7 @@ import { engines, render } from "./charts.js";
 import "./style.css";
 import "./portfolio.css";
 import "./graph.css";
+import "./cinema.css";
 
 const viewIcons = [Waypoints, Graph, Orbit, ChartPie, Route, Users];
 const query = () => new URLSearchParams(location.hash.slice(1));
@@ -367,6 +368,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     ? ["仓库", "PR", "已合并", "Issue", "评审", "关闭他人问题"]
     : ["Repos", "PRs", "Merged", "Issues", "Reviews", "Community fixes"];
   function change(obj: Record<string, string>, replace = false) {
+    if (theater && obj.view != null && obj.view !== "path") focusMode(false);
     abort.current?.abort();
     if (reply === "…" || /^(Model download|模型下载) /.test(reply)) respond("");
     if (
@@ -854,6 +856,125 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       {r.kind.toUpperCase()} #{r.number} · {r.state}
     </small>
   );
+  const watching = view === "path" && !reading;
+  const sound = hasVoice
+    ? t("Voice", "配音")
+    : step.music || doc.mixClips?.length
+      ? t("Music", "配乐")
+      : t("Silent", "无声");
+  const slider = (
+    <input
+      className="scrub"
+      aria-label={t("Seek step", "调整进度")}
+      type="range"
+      min={0}
+      max={step.seconds * 1000}
+      step="100"
+      value={Math.round(elapsed / 100) * 100}
+      onChange={(e) => {
+        seek(+e.target.value);
+        resetClock((n) => n + 1);
+      }}
+    />
+  );
+  const narration = (
+    <p key={step.id} className="caption">
+      {changed
+        ? t(
+            "Historical text · evidence changed. Review before continuing.",
+            "历史讲解 · 证据已变化，需复核。",
+          )
+        : step.generated?.slot === "record" &&
+            (reading || view !== "path") &&
+            !running
+          ? t(
+              "Recorded on " +
+                item.date +
+                " · " +
+                item.evidence.length +
+                " evidence links",
+              item.date + " · 已采集 " + item.evidence.length + " 条证据",
+            )
+          : caption}
+    </p>
+  );
+  const transport = (
+    <div className="controls transport">
+      <button
+        className="icon-btn"
+        {...hint(t("Previous step", "上一步"), "←")}
+        disabled={!idx}
+        onClick={() => jump(doc, idx - 1)}
+      >
+        <SkipBack />
+      </button>
+      <button
+        disabled={changed && current.id === item.id}
+        className="play with-icon playback"
+        {...hint(
+          running
+            ? t("Pause", "暂停")
+            : complete
+              ? t("Replay tour", "重播导览")
+              : t("Play", "播放"),
+        )}
+        data-hint={t("Shortcut · Space", "快捷键 · 空格")}
+        onClick={togglePlay}
+      >
+        {running ? <Pause /> : complete ? <RotateCcw /> : <Play />}
+        {running
+          ? t("Pause", "暂停")
+          : complete
+            ? t("Replay", "重播")
+            : t("Play", "播放")}
+      </button>
+      <button
+        className="icon-btn"
+        {...hint(t("Next step", "下一步"), "→")}
+        disabled={idx === doc.steps.length - 1}
+        onClick={() => jump(doc, idx + 1)}
+      >
+        <SkipForward />
+      </button>
+      {watching && (
+        <>
+          <small className="film-clock">
+            <span>{t("Chapter", "本章")} </span>
+            {clock(elapsed / 1000)} / {clock(step.seconds)}
+          </small>
+          {slider}
+          <small className="total-clock">
+            {t("Total", "全程")}{" "}
+            {clock(
+              doc.steps.slice(0, idx).reduce((sum, s) => sum + s.seconds, 0) +
+                elapsed / 1000,
+            )}{" "}
+            / {clock(doc.steps.reduce((sum, s) => sum + s.seconds, 0))}
+          </small>
+          <small className="sound-mode">{sound}</small>
+        </>
+      )}
+      {!changed && (
+        <Narrate
+          zh={zh}
+          rate={speed}
+          pause={() => play(false)}
+          text={(zh && step.zh) || step.text}
+        />
+      )}
+      <select
+        {...hint(t("Speed", "播放速度"))}
+        value={speed}
+        onChange={(e) => rate(Number(e.target.value))}
+      >
+        {[0.5, 1, 1.5, 2].map((s) => (
+          <option value={s} key={s}>
+            {s}×
+          </option>
+        ))}
+      </select>
+    </div>
+  );
   return (
     <main className={theater ? "theater" : ""}>
       <Hints />
@@ -982,7 +1103,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 : panel === "compare"
                   ? t("Compare", "对比")
                   : theater
-                    ? doc.title
+                    ? caseTitle(doc, zh)
                     : repo || q || t("Explore", "贡献探索")}
           </span>
           {position.current > 0 && (
@@ -998,7 +1119,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           reading
             ? "story-view reading"
             : view === "path"
-              ? "story-view"
+              ? "story-view cinema"
               : view === "focus"
                 ? "atlas local-graph"
                 : "atlas"
@@ -1069,7 +1190,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 !reading &&
                 step.generated?.slot === "record"
               ) && (
-                <h2>
+                <h2 hidden={watching}>
                   {slide
                     ? slide.summary
                       ? slide.title
@@ -1080,32 +1201,29 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 </h2>
               )}
               <small className="repository">{item.repo}</small>
-              <div className="row shot-clock">
-                <small>
-                  <b className="phase">
-                    {view === "path" ? (
-                      zh ? null : (
-                        "Chapter"
-                      )
-                    ) : (
-                      <>
-                        <scene.Icon /> {scene.title}
-                      </>
-                    )}
-                  </b>{" "}
-                  {zh
-                    ? `第 ${idx + 1} 章，共 ${doc.steps.length} 章`
-                    : `${idx + 1} of ${doc.steps.length}`}
-                </small>
-                <small>
-                  {hasVoice
-                    ? t("Voice", "配音")
-                    : step.music || doc.mixClips?.length
-                      ? t("Music", "配乐")
-                      : t("Silent", "无声")}{" "}
-                  · {clock(elapsed / 1000)} / {clock(step.seconds)}
-                </small>
-              </div>
+              {!watching && (
+                <div className="row shot-clock">
+                  <small>
+                    <b className="phase">
+                      {view === "path" ? (
+                        zh ? null : (
+                          "Chapter"
+                        )
+                      ) : (
+                        <>
+                          <scene.Icon /> {scene.title}
+                        </>
+                      )}
+                    </b>{" "}
+                    {zh
+                      ? `第 ${idx + 1} 章，共 ${doc.steps.length} 章`
+                      : `${idx + 1} of ${doc.steps.length}`}
+                  </small>
+                  <small>
+                    {sound} · {clock(elapsed / 1000)} / {clock(step.seconds)}
+                  </small>
+                </div>
+              )}
               {!changed && (
                 <>
                   <Mix
@@ -1142,42 +1260,17 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   />
                 </>
               )}
-              <progress value={elapsed} max={step.seconds * 1000} />
-              <input
-                className="scrub"
-                aria-label={t("Seek step", "调整进度")}
-                type="range"
-                min={0}
+              <progress
+                hidden={watching}
+                value={elapsed}
                 max={step.seconds * 1000}
-                step="100"
-                value={Math.round(elapsed / 100) * 100}
-                onChange={(e) => {
-                  seek(+e.target.value);
-                  resetClock((n) => n + 1);
-                }}
               />
-              <p key={step.id} className="caption">
-                {changed
-                  ? t(
-                      "Historical text · evidence changed. Review before continuing.",
-                      "历史讲解 · 证据已变化，需复核。",
-                    )
-                  : step.generated?.slot === "record" &&
-                      (reading || view !== "path") &&
-                      !running
-                    ? t(
-                        "Recorded on " +
-                          item.date +
-                          " · " +
-                          item.evidence.length +
-                          " evidence links",
-                        item.date +
-                          " · 已采集 " +
-                          item.evidence.length +
-                          " 条证据",
-                      )
-                    : caption}
-              </p>
+              {!watching && (
+                <>
+                  {slider}
+                  {narration}
+                </>
+              )}
               {!changed &&
                 local &&
                 !d.demo &&
@@ -1203,15 +1296,14 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   {step.text}
                 </details>
               )}
-              {step.source && (
+              {!watching && step.source && (
                 <a rel="noreferrer" target="_blank" href={step.source}>
                   {t("Source", "原始证据")} <ExternalLink />
                 </a>
               )}
               {step.provenance && (
                 <small>
-                  {" "}
-                  ·{" "}
+                  {!watching && " · "}
                   {zh
                     ? {
                         author: "作者自述",
@@ -1234,7 +1326,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 </button>
               )}
               {!panel && (
-                <div className="row">
+                <div className="row branch-actions">
                   {step.branch && stack.length < 8 && (
                     <button
                       onClick={() => {
@@ -1293,63 +1385,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   </select>
                 </label>
               )}
-              <div className="controls transport">
-                <button
-                  className="icon-btn"
-                  {...hint(t("Previous step", "上一步"), "←")}
-                  disabled={!idx}
-                  onClick={() => jump(doc, idx - 1)}
-                >
-                  <SkipBack />
-                </button>
-                <button
-                  disabled={changed && current.id === item.id}
-                  className="play with-icon playback"
-                  {...hint(
-                    running
-                      ? t("Pause", "暂停")
-                      : complete
-                        ? t("Replay tour", "重播导览")
-                        : t("Play", "播放"),
-                  )}
-                  data-hint={t("Shortcut · Space", "快捷键 · 空格")}
-                  onClick={togglePlay}
-                >
-                  {running ? <Pause /> : complete ? <RotateCcw /> : <Play />}
-                  {running
-                    ? t("Pause", "暂停")
-                    : complete
-                      ? t("Replay", "重播")
-                      : t("Play", "播放")}
-                </button>
-                <button
-                  className="icon-btn"
-                  {...hint(t("Next step", "下一步"), "→")}
-                  disabled={idx === doc.steps.length - 1}
-                  onClick={() => jump(doc, idx + 1)}
-                >
-                  <SkipForward />
-                </button>
-                {!changed && (
-                  <Narrate
-                    zh={zh}
-                    rate={speed}
-                    pause={() => play(false)}
-                    text={(zh && step.zh) || step.text}
-                  />
-                )}
-                <select
-                  {...hint(t("Speed", "播放速度"))}
-                  value={speed}
-                  onChange={(e) => rate(Number(e.target.value))}
-                >
-                  {[0.5, 1, 1.5, 2].map((s) => (
-                    <option value={s} key={s}>
-                      {s}×
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {!watching && transport}
             </>
           )}
           {(view !== "focus" || !!graphRows.length) && (
@@ -1990,6 +2026,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 </div>
               ) : (
                 <Stage
+                  film={{ caption: narration, transport, source: step.source }}
                   slides={doc === overview ? slides : undefined}
                   onSeek={(ms) => {
                     seek(ms);
@@ -2039,7 +2076,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               </p>
             )}
           </div>
-          {screen.full && view === "path" && (
+          {screen.full && reading && (
             <div className="screen-info">
               <button className="play" disabled={changed} onClick={togglePlay}>
                 {running
