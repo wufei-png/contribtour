@@ -38,7 +38,7 @@ export const engines = {
     "Apache ECharts",
     "echarts",
     "apache/echarts",
-    "内圈选仓库 · 外圈选 PR 或 Issue · 每格一条贡献",
+    "内圈分组 · 外圈状态 · 列表查看详情",
   ),
 };
 const chinese = () => document.documentElement.lang.startsWith("zh");
@@ -209,7 +209,9 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
       node.type === "author"
         ? theme.ink
         : node.type === "repo"
-          ? theme.soft
+          ? node.active
+            ? theme.accent
+            : theme.soft
           : status(node.state)[0];
   }
   return { nodes, links, aggregate };
@@ -356,80 +358,201 @@ function mapChart(mount, graph, pick, repo, theme, camera) {
 }
 
 function sunChart(mount, groups, pick, selected, theme) {
-  const chart = window.echarts.init(mount);
-  const count = groups.reduce((sum, [, rows]) => sum + rows.length, 0);
+  const zh = chinese(),
+    single = groups.length === 1;
+  const all = groups.flatMap(([, rows]) => rows);
+  const count = all.length;
+  const wrap = document.createElement("div"),
+    plot = document.createElement("div"),
+    list = document.createElement("div");
+  wrap.className = "sun-layout";
+  plot.className = "sun-plot";
+  list.className = "sun-list";
+  wrap.append(plot, list);
+  mount.append(wrap);
+  const chart = window.echarts.init(plot);
+  const center = document.createElement("div");
+  center.className = "sun-count";
+  const value = document.createElement("b"),
+    caption = document.createElement("span");
+  center.append(value, caption);
+  plot.append(center);
+  const format = new Intl.NumberFormat(zh ? "zh" : "en", {
+    style: "percent",
+    maximumFractionDigits: 1,
+  });
+  const percent = (n) => format.format(n / count);
+  function show(
+    n = count,
+    label = single
+      ? zh
+        ? "条记录"
+        : "records"
+      : groups.length + (zh ? " 个仓库" : " repos"),
+  ) {
+    value.textContent = String(n);
+    caption.textContent = label;
+  }
+  show();
+  const kind = (r) =>
+    r.kind === "review"
+      ? zh
+        ? "评审"
+        : "Review"
+      : r.kind === "issue"
+        ? "Issue"
+        : "PR";
+  function bucket(rows, by) {
+    const map = new Map();
+    for (const r of rows) {
+      const k = by(r);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(r);
+    }
+    return [...map].sort((a, b) => b[1].length - a[1].length);
+  }
+  const limit = 10;
+  const parts = single ? bucket(all, kind) : groups.slice(0, limit);
+  if (!single && groups.length > limit)
+    parts.push([
+      zh ? "其他" : "Other",
+      groups.slice(limit).flatMap(([, rows]) => rows),
+    ]);
+  const detail = count <= 36;
+  const data = parts.map(([name, rows], i) => {
+    const parent = {
+      name,
+      info: name + " · " + rows.length + " · " + percent(rows.length),
+      repo: single || i === limit ? null : name,
+      first: rows[0].id,
+      amount: rows.length,
+    };
+    return {
+      ...parent,
+      itemStyle: { color: i % 2 ? theme.tint : theme.rule },
+      label: {
+        show: rows.length / count >= 0.055,
+        formatter: single
+          ? name
+          : i === limit
+            ? "…"
+            : String(i + 1).padStart(2, "0"),
+        color: theme.ink,
+        rotate: 0,
+        fontSize: 12,
+      },
+      children: (detail
+        ? rows.map((r) => [r.state, [r]])
+        : bucket(rows, (r) => r.state)
+      ).map(([state, items]) => {
+        const r = items[0],
+          [color, en, cn] = status(state);
+        const individual = items.length === 1;
+        return {
+          name: name + "/" + r.id,
+          value: items.length,
+          amount: items.length,
+          first: r.id,
+          repo: parent.repo,
+          record: individual ? r.id : null,
+          info: individual
+            ? describe(r, zh)
+            : name +
+              " · " +
+              (zh ? cn : en) +
+              " · " +
+              items.length +
+              " · " +
+              percent(items.length),
+          itemStyle: {
+            color,
+            borderColor:
+              individual && r.id === selected ? theme.ink : theme.paper,
+            borderWidth: individual && r.id === selected ? 2 : 1,
+          },
+        };
+      }),
+    };
+  });
   chart.setOption({
     animation: !reduce,
+    animationDuration: 230,
+    animationEasing: "cubicOut",
     textStyle: { fontFamily: theme.font },
     series: [
       {
         type: "sunburst",
-        radius: ["31%", "92%"],
         sort: null,
         nodeClick: false,
+        label: { show: false },
         emphasis: { focus: "ancestor" },
-        itemStyle: { borderColor: theme.paper, borderWidth: 1 },
-        levels: [{}, { radius: ["31%", "69%"] }, { radius: ["69%", "92%"] }],
-        data: groups.map(([repo, rows]) => ({
-          id: repo,
-          name: repo.split("/")[1],
-          info: repo + " · " + rows.length,
-          itemStyle: { color: theme.tint },
-          label: {
-            show: groups.length > 1 && rows.length / count > 0.018,
-            rotate: "radial",
-            color: theme.ink,
-            width: Math.min(
-              132,
-              mount.clientWidth * 0.15,
-              mount.clientHeight * 0.15,
-            ),
-            overflow: "truncate",
-          },
-          children: rows.map((item) => ({
-            id: item.id,
-            name:
-              (item.kind === "issue"
-                ? "◆"
-                : item.kind === "review"
-                  ? "■"
-                  : "●") +
-              (count <= 32 && mount.clientWidth > 450
-                ? " #" + item.number
-                : ""),
-            value: 1,
-            info: describe(item, chinese()),
-            itemStyle: {
-              color: status(item.state)[0],
-              borderColor: item.id === selected ? theme.ink : theme.paper,
-              borderWidth: item.id === selected ? 4 : 1,
-            },
-            label: {
-              show: true,
-              color: theme.onAccent,
-              rotate: "radial",
-              fontSize: count > 36 ? 8 : 11,
-            },
-          })),
-        })),
+        blur: { itemStyle: { opacity: 0.4 } },
+        itemStyle: { borderColor: theme.paper, borderWidth: 2 },
+        levels: [{}, { radius: ["42%", "70%"] }, { radius: ["70%", "95%"] }],
+        data,
       },
     ],
   });
-  const center = document.createElement("div");
-  center.className = "sun-count";
-  const value = document.createElement("b");
-  value.textContent = String(count);
-  center.append(value, groups.length + (chinese() ? " 个仓库" : " repos"));
-  mount.append(center);
-  chart.on("click", (e) => {
-    if (e.data?.id) pick(e.data.id);
+  const buttons = new Map();
+  const entries = single ? all.map((r) => [r.id, [r]]) : groups;
+  entries.forEach(([id, rows], i) => {
+    const row = rows[0],
+      button = document.createElement("button");
+    const rank = document.createElement("small"),
+      name = document.createElement("span"),
+      num = document.createElement("b");
+    rank.textContent = single ? kind(row) : String(i + 1).padStart(2, "0");
+    name.textContent = single ? "#" + row.number + " · " + row.title : id;
+    num.textContent = single
+      ? status(row.state)[zh ? 2 : 1]
+      : String(rows.length);
+    if (single) num.style.color = status(row.state)[0];
+    else
+      button.style.setProperty("--fraction", rows.length / groups[0][1].length);
+    button.title = single
+      ? describe(row, zh)
+      : id + " · " + percent(rows.length);
+    button.append(rank, name, num);
+    button.setAttribute(
+      "aria-current",
+      String(rows.some((r) => r.id === selected)),
+    );
+    button.onclick = () => pick(id);
+    const group = single ? kind(row) : parts[Math.min(i, limit)][0];
+    function highlight(on) {
+      chart.dispatchAction({
+        type: on ? "highlight" : "downplay",
+        seriesIndex: 0,
+        name: group,
+      });
+      if (on) show(rows.length, percent(rows.length));
+      else show();
+    }
+    button.onmouseenter = button.onfocus = () => highlight(true);
+    button.onmouseleave = button.onblur = () => highlight(false);
+    buttons.set(id, button);
+    list.append(button);
   });
-  chart.on("mousemove", (e) => {
-    if (e.data) tooltip(e.data.info, e.event.offsetX, e.event.offsetY);
+  chart.on("click", ({ data: d }) => {
+    if (!d) return;
+    if (d.record || d.repo) pick(d.record || d.repo);
+    else buttons.get(single ? d.first : groups[limit]?.[0])?.focus();
   });
-  chart.on("mouseout", () => tooltip());
+  chart.on("mousemove", ({ data: d, event }) => {
+    if (!d) return;
+    show(d.amount, percent(d.amount));
+    tooltip(
+      d.info,
+      plot.offsetLeft + event.offsetX,
+      plot.offsetTop + event.offsetY,
+    );
+  });
+  chart.on("mouseout", () => {
+    tooltip();
+    show();
+  });
   const observer = new ResizeObserver(() => chart.resize());
-  observer.observe(mount);
+  observer.observe(plot);
   return () => {
     observer.disconnect();
     chart.dispose();

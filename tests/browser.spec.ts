@@ -1509,3 +1509,31 @@ test("a selected contribution survives a detour through the repository map", asy
   await page.locator("[data-view=focus]").click();
   await expect(page.getByLabel("Contribution in focus")).toHaveValue("pr121");
 });
+
+test("sunburst totals include the long tail and expose every repository by keyboard", async ({
+  page,
+}) => {
+  await page.route("**/data.json", async (route) => {
+    const data = await (await route.fetch()).json();
+    for (let i = 0; i < 45; i++)
+      data.items.push({
+        ...data.items[0],
+        id: "extra" + i,
+        repo: "extra/project-" + i,
+      });
+    await route.fulfill({ json: data });
+  });
+  await page.goto("/preview/#lang=en&view=sun");
+  await expect(page.locator(".sun-count b")).toHaveText("70");
+  const rows = page.locator(".sun-list button");
+  await expect(rows).toHaveCount(50);
+  await rows.last().focus();
+  await expect(page.locator(".sun-count b")).toHaveText("1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".scope-label")).toContainText("extra/project-44");
+  await expect(rows).toHaveCount(1);
+  await rows.first().click();
+  await expect(page.locator(".selected-record")).toContainText(
+    "extra/project-44",
+  );
+});

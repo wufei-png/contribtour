@@ -651,36 +651,39 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       repoLimit = read("dense") ? 24 : 12;
     let left = cap;
     const aggregate = overviewMap;
-    const graph = sample(
-      entries,
-      repoLimit,
-      ([name]) => name === current?.repo,
-    ).map(([name, rows], i) => {
-      const limit = focus
-        ? cap
-        : Math.min(
-            15,
-            Math.max(
-              1,
-              Math.floor(left / (Math.min(entries.length, repoLimit) - i)),
-            ),
+    const graph =
+      view === "sun"
+        ? entries
+        : sample(entries, repoLimit, ([name]) => name === current?.repo).map(
+            ([name, rows], i) => {
+              const limit = focus
+                ? cap
+                : Math.min(
+                    15,
+                    Math.max(
+                      1,
+                      Math.floor(
+                        left / (Math.min(entries.length, repoLimit) - i),
+                      ),
+                    ),
+                  );
+              const members = sample(rows, limit, (x) => x.id === current?.id);
+              left -= members.length;
+              return [
+                name,
+                aggregate
+                  ? rows
+                  : members.map((x) => ({
+                      ...x,
+                      related: [],
+                      targets: x.issues
+                        .filter((e) => e.direct)
+                        .map((e) => all.find((a) => key(a) === e.name)?.id)
+                        .filter(Boolean),
+                    })),
+              ];
+            },
           );
-      const members = sample(rows, limit, (x) => x.id === current?.id);
-      left -= members.length;
-      return [
-        name,
-        aggregate
-          ? rows
-          : members.map((x) => ({
-              ...x,
-              related: [],
-              targets: x.issues
-                .filter((e) => e.direct)
-                .map((e) => all.find((a) => key(a) === e.name)?.id)
-                .filter(Boolean),
-            })),
-      ];
-    });
     target.setAttribute("aria-busy", "true");
     engines[view]
       .load()
@@ -2181,7 +2184,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 )}
                 {view === "people" && (
                   <Network
-                    rows={filtered}
+                    rows={graphRows}
                     user={d.user}
                     pick={inspect}
                     focus={(actor) => change({ actor })}
@@ -2237,18 +2240,16 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                           </span>
                         ))}
                     </div>
-                    {view !== "people" && (
+                    {view !== "people" && view !== "sun" && (
                       <div className="legend-line">
                         <b>{t("Shape", "形状")}</b>
                         <span>● PR</span>
                         <span>◆ Issue</span>
                         <span>■ {t("Review", "评审")}</span>
                         <span>
-                          {view === "sun"
-                            ? t("Inner ring · repos", "内圈为仓库")
-                            : view === "map"
-                              ? t("⬢ Repo", "⬢ 仓库")
-                              : t("Gray · repos", "灰色为仓库")}
+                          {view === "map"
+                            ? t("⬢ Repo", "⬢ 仓库")
+                            : t("Gray · repos", "灰色为仓库")}
                         </span>
                         {(view === "map" && !repo && groups.size > 1) ||
                         filtered.length > 36 ||
@@ -2282,10 +2283,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                         )
                       : t(
                           view === "sun"
-                            ? "Inner ring filters repos. Select an outer segment to inspect."
+                            ? "Inner ring groups contributions. Outer ring shows status. Select a row for details."
                             : "Select a repo to filter, or a record to explore.",
                           view === "sun"
-                            ? "点内圈筛选仓库，点外圈查看具体贡献。"
+                            ? "内圈看分组，外圈看状态。点列表逐层查看详情。"
                             : "点仓库缩小范围，点贡献节点查看证据或播放。",
                         )}
               </small>

@@ -423,3 +423,101 @@ main .atlas {
     overflow-wrap: normal;
   }
 }
+.sun-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(228px, 1fr);
+  height: 100%;
+  align-items: center;
+  gap: 16px;
+}
+.sun-plot {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  container-type: size;
+}
+.sun-list {
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.sun-list button {
+  border: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border-radius: 6px;
+  background: transparent;
+  padding: 0 10px;
+  min-height: 44px;
+  font-size: 13px;
+}
+.sun-list button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sun-list button small,
+.sun-list button b {
+  font: 12px var(--mono);
+  color: var(--soft);
+}
+.sun-list button b {
+  color: var(--ink);
+}
+.sun-list button[aria-current="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.sun-list button:is(:hover, :focus-visible) {
+  background: var(--rule);
+}
+@container (max-width:600px) {
+  .sun-layout {
+    grid-template-columns: 100%;
+    grid-template-rows: 62% minmax(0, 1fr);
+    gap: 8px;
+  }
+  .sun-list {
+    border-top: 1px solid var(--rule);
+  }
+}
+.distribution progress {
+  appearance: none;
+  background: var(--tint);
+  border: none;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.distribution progress::-webkit-progress-bar {
+  background: var(--tint);
+}
+.distribution progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 4px;
+}
+.distribution progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .distribution progress::-webkit-progress-value {
+    transition: width 220ms var(--ease-out);
+  }
+}
+.sun-list button::after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  left: 10px;
+  width: calc((100% - 20px) * var(--fraction, 0));
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.26;
+  border-radius: 1px;
+}
