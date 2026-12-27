@@ -1,14 +1,14 @@
 /* Both entry points use this palette. Views change composition, never the theme. */
 :root {
   color-scheme: light;
-  --paper: #f8f8f3;
-  --surface: #fffefa;
-  --wash: #eef2eb;
+  --paper: #fcfcfa;
+  --surface: #ffffff;
+  --wash: #f4f5f2;
   --tint: #dfede3;
-  --ink: #162c24;
-  --text: #364f44;
-  --soft: #52675b;
-  --rule: #ccd6cc;
+  --ink: #1c201e;
+  --text: #393e3b;
+  --soft: #606762;
+  --rule: #e1e4df;
   --line: #93ad9d;
   --accent: #105d46;
   --accent-hover: #093f30;

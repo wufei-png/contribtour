@@ -199,6 +199,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     (d.network && read("view") === "people")
       ? read("view")
       : "map";
+  const records = read("view") === "records";
+  const home = !read("view") && !read("tour") && !read("item") &&
+    !["q","kind","actor","year","day","repo","fix","dense"].some(read);
   const [scrubVersion, resetClock] = useState(0);
   const [theater, focusMode] = useState(false);
   const complete =
@@ -263,7 +266,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         e.altKey
       )
         return;
-      if (!step || panel) return;
+      if (!step || panel || home || records || reading) return;
       if (e.key === " " && !changed) {
         e.preventDefault();
         if (!e.repeat) togglePlay();
@@ -816,12 +819,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       ? beat.label + " · " + beat.value
       : captionAt(step, elapsed, zh).text);
   const hasVoice = zh ? step.audioZh : step.audioEn;
-  const home = !read("view") && !read("tour") && !read("item");
+
   function navigate(dest: "home" | "map" | "records") {
-    if (dest === "records") {
-      document.getElementById("explore")?.scrollIntoView({ block: "start" });
-      return;
-    }
     play(false);
     focusMode(false);
     saved.current = null;
@@ -831,7 +830,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       trail([]);
       seek(0);
       change({ ...clear, view: "", tour: "", version: "", step: "", read: "" });
-    } else change({ view: "focus", read: "" });
+    } else change({ view: dest === "map" ? "focus" : "records", read: "" });
     window.scrollTo(0, 0);
   }
   const shownStates = new Set(
@@ -976,7 +975,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     </div>
   );
   return (
-    <main className={theater ? "theater" : ""}>
+    <main className={theater ? "theater" : home ? "overview" : records ? "records" : reading ? "reader" : "workspace"}>
       <Hints />
       <header>
         <Brand />
@@ -991,12 +990,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             {t("Portfolio", "作品集")}
           </button>
           <button
-            aria-current={!home && view !== "path" ? "page" : undefined}
+            aria-current={!records && !home && view !== "path" ? "page" : undefined}
             onClick={() => navigate("map")}
           >
             {t("Graph", "贡献图谱")}
           </button>
-          <button onClick={() => navigate("records")}>
+          <button aria-current={records ? "page" : undefined} onClick={() => navigate("records")}>
             {t("All records", "全部记录")}
           </button>
         </nav>
@@ -1035,14 +1034,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         >
           <Languages />
         </button>
-        <a
-          className="studioLink with-icon"
-          referrerPolicy="same-origin"
-          href={local ? "/" : "./studio/"}
-        >
-          <PanelsTopLeft />
-          {t("Studio", "创作")}
-        </a>
         <a
           className="icon-btn"
           {...hint(t("GitHub repository", "GitHub 仓库"))}
@@ -1114,7 +1105,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           )}
         </nav>
       )}
-      <section
+      {!home && !records && <section
         className={
           reading
             ? "story-view reading"
@@ -2112,7 +2103,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     )}
           </small>
         </div>
-      </section>
+      </section>}
+      {!home && (records || view !== "path") && <>
       <div className="hero">
         <h2 id="explore">
           <Compass />
@@ -2304,7 +2296,18 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         {filtered.length} ·{" "}
         {t("Topic suggestions are rule-based.", "主题由规则推荐。")}{" "}
         {d.demo ? t("All records are fictional.", "当前全部为虚构示例。") : ""}
-      </footer>
+      </footer></>}
+      {!theater && <footer className="site-end">
+      {d.demo ? <a href="https://wufei-png.github.io/wufei-png/contributions/">{t("Explore Wu Fei’s real contributions ↗","查看吴非的真实贡献 ↗")}</a> : <a href="https://wufei-png.github.io/contribtour/">Powered by ContribTour</a>}
+              <a
+          className="studioLink with-icon"
+          referrerPolicy="same-origin"
+          href={local ? "/" : "./studio/"}
+        >
+          <PanelsTopLeft />
+          {t("Studio", "创作")}
+        </a>
+</footer>}
     </main>
   );
 }

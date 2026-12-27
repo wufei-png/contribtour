@@ -18,98 +18,6 @@ import {
 import { clock } from "../../packages/player/stage.tsx";
 import { status } from "./status.ts";
 
-function Landscape({ front }: { front: boolean }) {
-  return (
-    <svg viewBox="0 0 400 244" aria-hidden="true">
-      <rect width="400" height="244" fill="#dde9d7" />
-      <circle cx="276" cy="69" r="39" fill="#ed7745" />
-      <path
-        fill="#adcbb6"
-        d="M0 107 24 93 31 95 68 71 77 74 89 69 130 105 187 131 240 113 274 119 317 95 353 104 400 72V244H0Z"
-      />
-      <path
-        fill="#83b59b"
-        d="M0 91 32 103 55 98 76 109 131 112 176 127 206 110 227 123 248 120 283 137 349 87 363 95 400 85V244H0Z"
-      />
-      <path
-        fill="#549b81"
-        d="M0 163 28 152 64 144 89 119 98 118 129 72 139 70 146 56 187 94 200 97 232 134 261 139 288 155 341 126 400 138V244H0Z"
-      />
-      {front && (
-        <>
-          <path
-            fill="#226f60"
-            d="M0 148 34 172 73 158 124 173 168 153 201 165 256 155 286 119 298 121 350 76 363 92 386 102 400 91V244H0Z"
-          />
-          <path
-            fill="#194f44"
-            d="M0 120 37 137 75 140 115 164 155 177 186 164 243 184 278 172 311 175 358 139 400 147V244H0Z"
-          />
-          <path fill="#143e36" d="M0 184Q93 170 175 211T400 166V244H0Z" />
-          {Array.from({ length: 110 }, (_, i) => {
-            const x = i * 3.75;
-            const y = 193 - 19 * Math.cos(x / 62) + Math.sin(i) * 6;
-            const h = 8 + (((i * 31) % 29) * Math.abs(200 - x)) / 195;
-            return (
-              <path
-                key={i}
-                fill="#143e36"
-                d={`M${x} ${y - h}l${h * 0.18} ${h + 10}h-${h * 0.36}z`}
-              />
-            );
-          })}
-        </>
-      )}
-      <path stroke="#204f43" d="M20 22h14m-7 -7v14m12 -7h23" />
-    </svg>
-  );
-}
-
-// The prints are illustrations. The two annotations identify actual records.
-function Cover({ item }: { item: Activity }) {
-  const linked = item.issues[0]?.name.split("#").at(-1);
-  const origin =
-    linked && /^\d+$/.test(linked) ? "Issue #" + linked : item.date;
-  return (
-    <div className="cover" aria-hidden="true">
-      <div className="print">
-        <Landscape front={false} />
-      </div>
-      <div className="print front">
-        <Landscape front />
-      </div>
-      <svg
-        viewBox="0 0 700 414"
-        className="callouts"
-        fill="none"
-        stroke="#315d4d"
-      >
-        <path d="M13 23h18M22 14v18M667 379h18M676 370v18M667 23h18M676 14v18M13 379h18M22 370v18" />
-        <path d="M270 315H120v30h70M450 89H535V65h114" />
-        <circle cx="270" cy="315" r="3" fill="#315d4d" />
-        <circle cx="450" cy="89" r="3" fill="#315d4d" />
-        <g stroke="none" fill="#1a4436" fontFamily="var(--mono)" fontSize="14">
-          <text x="649" y="55" textAnchor="end">
-            {origin}
-          </text>
-          <text x="199" y="350">
-            {item.kind.toUpperCase()} #{item.number}
-          </text>
-          <text
-            x="650"
-            y="386"
-            textAnchor="end"
-            fontSize="11"
-            letterSpacing="1.2"
-          >
-            FIG. 01 / {item.state}
-          </text>
-        </g>
-      </svg>
-    </div>
-  );
-}
-
 export function caseTitle(tour: Tour, zh: boolean) {
   return zh && typeof tour.titleZh === "string" && tour.titleZh.trim()
     ? tour.titleZh
@@ -174,9 +82,6 @@ export function Portfolio({
   return (
     <div className="portfolio">
       <div className="hero identity">
-        <div className="monogram" aria-hidden="true">
-          {data.user.at(0)?.toLowerCase()}.
-        </div>
         <div className="byline">
           <h1>{data.user}</h1>
           <span>
@@ -184,6 +89,14 @@ export function Portfolio({
               ? t("Fictional demo", "合成数据演示")
               : t("Open source contributor", "开源贡献者")}
           </span>
+          {data.demo && (
+            <a
+              className="real-link"
+              href="https://wufei-png.github.io/wufei-png/contributions/"
+            >
+              {t("View real portfolio", "查看真实作品集")} ↗
+            </a>
+          )}
           <div className="totals">
             {metrics.map(([n, label]) => (
               <span key={label}>
@@ -211,12 +124,34 @@ export function Portfolio({
             </div>
             <h2 className={title.length > 50 ? "long-title" : ""}>{title}</h2>
             <p>{summary}</p>
+            <div className="cover">
+              {item.issues[0] && (
+                <>
+                  {item.issues[0].url ? (
+                    <a href={item.issues[0].url}>{item.issues[0].name}</a>
+                  ) : (
+                    <span>{item.issues[0].name}</span>
+                  )}
+                  <i />
+                </>
+              )}
+              {item.url ? (
+                <a href={item.url}>
+                  {item.kind.toUpperCase()} #{item.number}
+                </a>
+              ) : (
+                <span>
+                  {item.kind.toUpperCase()} #{item.number}
+                </span>
+              )}
+              <i />
+              {state(item)}
+            </div>
             <div className="row">
               <button className="card with-icon" onClick={() => onOpen(item)}>
                 {t("Read case", "阅读案例")}
                 <ArrowUpRight />
               </button>
-              {state(item)}
               {check && (
                 <span
                   className="work-state"
@@ -235,13 +170,12 @@ export function Portfolio({
               )}
             </div>
           </div>
-          <Cover item={item} />
         </div>
         <div className="other-title">
           <h2>{t("More contributions", "更多贡献")}</h2>
           <small>/ {data.items.length}</small>
           <a
-            href="#explore"
+            href="#view=records"
             onClick={(e) => {
               e.preventDefault();
               onList();
@@ -250,13 +184,21 @@ export function Portfolio({
             {t("See all", "查看全部")} <ArrowRight />
           </a>
         </div>
-        {others.map((x, i) => (
+        {[
+          ...others,
+          ...data.items
+            .filter((x) => !picks.includes(x))
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .slice(0, 4),
+        ].map((x, i) => (
           <button key={x.id} className="card work" onClick={() => onOpen(x)}>
-            <i>0{i + 2}</i>
+            <i>{i < others.length ? "0" + (i + 2) : "·"}</i>
             <small>
               {x.repo} #{x.number}
             </small>
-            <b>{caseTitle(cases.get(x.id)!, zh)}</b>
+            <b>
+              {i < others.length ? caseTitle(cases.get(x.id)!, zh) : x.title}
+            </b>
             {state(x)}
             <time>{x.date}</time>
             <ArrowUpRight />

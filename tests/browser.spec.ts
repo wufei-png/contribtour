@@ -30,7 +30,7 @@ test("pause, inspect, return and share an exact step", async ({ page }) => {
   ).toBeTruthy();
 });
 test("filter by actor and query, then open the network", async ({ page }) => {
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.locator("[data-view=people]").click();
   await page.locator(".people g").first().click();
   await expect(page.locator("[aria-label=Collaborators]")).not.toHaveValue("");
@@ -263,7 +263,7 @@ test("visitor returns from an authored branch to the same time", async ({
     d.tours[0].steps[0].branch = d.tours[0].steps[2].id;
     await r.fulfill({ json: d });
   });
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.getByLabel("Seek step").fill("3300");
   await page.getByText(/Explore branch/).click();
   await expect(page.getByLabel("Chapters", { exact: true })).toHaveValue("2");
@@ -273,7 +273,7 @@ test("visitor returns from an authored branch to the same time", async ({
 test("historical slice keeps current status and exports scoped rows", async ({
   page,
 }) => {
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.locator(".history > summary").click();
   await page.getByLabel("Activity date").fill("0");
   await expect(page.locator(".stats strong").first()).toHaveText("1");
@@ -290,7 +290,7 @@ test("narration falls back when there is no local voice", async ({ page }) => {
       value: { getVoices: () => [], cancel: () => {} },
     }),
   );
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.getByRole("button", { name: "Read step", exact: true }).click();
   await expect(page.getByText("No matching local voice")).toBeVisible();
 });
@@ -313,7 +313,7 @@ test("visitor can check multiple claims against a selected record", async ({
       },
     });
   });
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.getByText("Ask AI").click();
   await page.getByText("Check claims").click();
   await page.locator("aside form button").click();
@@ -371,7 +371,7 @@ test("recorded narration follows seek, pause, speed and language", async ({
     });
     await r.fulfill({ json: d });
   });
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   const track = page.locator("audio").first();
   const music = page.locator("audio").last();
   await page.getByLabel("Seek step").fill("3000");
@@ -400,7 +400,7 @@ test("recorded narration follows seek, pause, speed and language", async ({
 test("filtered result keeps its scope across steps, with a working local Studio link", async ({
   page,
 }) => {
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await expect(page.getByRole("link", { name: "Studio" })).toHaveAttribute(
     "href",
     "/",
@@ -410,17 +410,19 @@ test("filtered result keeps its scope across steps, with a working local Studio 
   await select.selectOption({ label: repo });
   await page.locator(".list .entry").first().click();
   await page.getByLabel("Chapters", { exact: true }).selectOption("1");
+  await expect(page).toHaveURL(/repo=/);
+  await page.locator(".site-nav button").last().click();
   await expect(select).toHaveValue(repo);
   await expect(page.locator(".list .entry").first()).toContainText(repo);
   await page.locator("input[type=search]").fill("nonexistent-input");
   await expect(page.locator("main > .empty")).toBeVisible();
-  await page.getByRole("button", { name: "Reset filters" }).click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(select).toHaveValue("");
 });
 test("changing a filter clears previously scoped evidence", async ({
   page,
 }) => {
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.locator(".actions button").nth(1).click();
   await page.locator("aside form input").fill("/facts");
   await page.locator("aside form button").click();
@@ -512,7 +514,7 @@ test("mixer requires a real filename before inserting a track", async ({
 test("guided research respects selected evidence and can return to the tour", async ({
   page,
 }) => {
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.locator(".actions button").nth(1).click();
   await page.getByLabel("Selected item only").uncheck();
   await page.getByText(/Guided research/).click();
@@ -581,7 +583,7 @@ test("browser AI remains opt-in and never sends the question to the configured s
     sent++;
     await r.abort();
   });
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.getByText("Ask AI", { exact: true }).click();
   const opt = page.getByLabel(/Use on-device AI/);
   await expect(opt).not.toBeChecked();
@@ -594,7 +596,7 @@ test("browser AI remains opt-in and never sends the question to the configured s
   expect(sent).toBe(0);
 });
 test("filtered milestone card downloads a nonempty PNG", async ({ page }) => {
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.locator(".history>summary").click();
   await page.locator(".history details").first().locator("summary").click();
   const file = page.waitForEvent("download");
@@ -660,7 +662,7 @@ test("Studio icon toolbar supports keyboard undo and redo without intercepting t
 });
 
 test("view tabs and story labels do not repeat on hover", async ({ page }) => {
-  await page.goto("/preview/#lang=zh");
+  await page.goto("/preview/#lang=zh&view=map");
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     for (const tab of await page.locator("[data-view]").all()) {
@@ -852,7 +854,7 @@ test("historical close and reopen are separate from current practice metrics", a
     d.items[0].date = "2025-01-01";
     await route.fulfill({ json: d });
   });
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.locator(".history>summary").click();
   await page.getByText("Recorded state transitions").click();
   await page.locator("input[type=date]").fill("2025-01-05");
@@ -973,7 +975,7 @@ test("play opens the active case stage, Back restores the filtered map and playh
 test("play from a selected graph record narrates the selection, not the previous case", async ({
   page,
 }) => {
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.locator("[data-view=people]").click();
   const row = page.locator(".people g[aria-label]").nth(1);
   const name = (await row.getAttribute("aria-label"))!.split(" · ")[0];
@@ -1013,6 +1015,9 @@ test("a direct deep link always has a route home, Escape steps back from explora
 }) => {
   await page.goto("/preview/#lang=en&view=sun&repo=relay%2Friver");
   await page.getByRole("button", { name: "Portfolio home" }).click();
+  await expect(page.locator(".identity")).toBeVisible();
+  await page.locator(".site-nav button").nth(1).click();
+  await page.locator("[data-view=map]").click();
   await expect(page.locator("[data-view=map]")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -1044,7 +1049,7 @@ test("charts use the browser fullscreen element and exit without losing the sele
   page,
   browserName,
 }) => {
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   const button = page.locator(".fullscreen-toggle");
   await button.click();
   if (
@@ -1080,7 +1085,7 @@ test("a denied fullscreen request explains the limit, keeping the original chart
       throw Error("denied");
     };
   });
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.locator(".fullscreen-toggle").click();
   await expect(page.locator(".canvas [role=status]")).toContainText(
     "Fullscreen unavailable",
@@ -1090,7 +1095,7 @@ test("a denied fullscreen request explains the limit, keeping the original chart
 test("chapter names replace numeric controls and demo playback compares the change to its test", async ({
   page,
 }) => {
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   const menu = page.getByLabel("Chapters", { exact: true });
   await expect(menu.locator("option").first()).toContainText("Problem");
   await menu.selectOption("1");
@@ -1136,7 +1141,7 @@ test("local file chapters pause for an explicit revision check and show the patc
       json: { base: "before", head: "after", patch: "-return\n+throw error" },
     });
   });
-  await page.goto("/preview/#lang=en");
+  await page.goto("/preview/#lang=en&view=map");
   await page.getByLabel("Chapters", { exact: true }).selectOption("1");
   await page.locator(".controls .play").click();
   expect(calls).toBe(0);
@@ -1217,12 +1222,20 @@ test("portfolio presents the selected record, totals and a direct path to the li
 }) => {
   await page.goto("/preview/#lang=zh");
   await expect(page.locator(".identity")).toContainText("合成数据演示");
+  await expect(page.locator("#stage, .list, .controls")).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .some((r) => r.name.includes("/vendor/")),
+    ),
+  ).toBe(false);
   await expect(page.locator(".feature h2")).toContainText("连接中断");
   await expect(page.locator(".cover")).toContainText("PR #101");
   await expect(page.locator(".totals")).toContainText("18 个 PR");
   await page.locator(".other-title a").click();
   await expect(page.locator("#explore")).toBeInViewport();
-  await page.locator(".cases button").first().click();
+  await page.locator(".list .entry").first().click();
   await expect(page.locator(".reader-meta")).toContainText("relay/river #101");
   await page.locator(".site-nav button").first().click();
   await expect(page.locator(".identity")).toBeInViewport();
