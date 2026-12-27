@@ -10,4 +10,5 @@ export function render(
   selected: string,
   pick: (id: string) => void,
   aggregate?: boolean,
+  camera?: object,
 ): () => void;

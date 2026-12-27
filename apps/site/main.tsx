@@ -358,13 +358,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       ),
     [all, q, repo, actor, kind, url],
   );
-  const graphRows =
-    view === "focus" && pins.length
-      ? filtered.filter((r) => pins.includes(r.id))
-      : filtered;
+  const graphRows = pins.length
+    ? filtered.filter((r) => pins.includes(r.id))
+    : filtered;
   const selected = get(read("item")) || item!;
   const current =
-    view === "focus" && !graphRows.includes(selected)
+    view !== "path" && !graphRows.includes(selected)
       ? (graphRows[0] ?? selected)
       : selected;
   const groups = new Map<string, Activity[]>();
@@ -525,7 +524,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     if (get(id)) inspect(id);
     else {
       play(false);
-      change({ repo: id === "author" ? "" : id, item: "" });
+      change({
+        repo: id === "author" ? "" : id,
+        item: current?.repo === id ? current.id : "",
+      });
     }
   }
   function show(name: string) {
@@ -598,6 +600,15 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     }, 100);
     return () => clearInterval(timer);
   }, [running, step?.id, speed, url, scrubVersion]);
+  // A return to the same filtered scene restores its viewport, never another scope's.
+  const cameras = useRef(new Map<string, object>());
+  const sceneKey = JSON.stringify([
+    view,
+    ...Object.keys(clear)
+      .filter((k) => k !== "item")
+      .map(read),
+    pins,
+  ]);
   useEffect(() => {
     const target = mount.current;
     if (!target) return;
@@ -626,16 +637,25 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     )
       return;
     const focus = repo || (visible.size === 1 ? [...visible.keys()][0] : "");
-    const entries = [...visible].sort(
-      (a, b) =>
-        Number(b[0] === current?.repo) - Number(a[0] === current?.repo) ||
-        b[1].length - a[1].length,
-    );
+    const entries = [...visible].sort((a, b) => b[1].length - a[1].length);
+    // Keep scene geometry stable when inspecting a different record.
+    function sample<T>(list: T[], limit: number, match: (entry: T) => boolean) {
+      const slice = list.slice(0, limit);
+      if (list.length > limit && !slice.some(match)) {
+        const wanted = list.find(match);
+        if (wanted) slice[limit - 1] = wanted;
+      }
+      return slice;
+    }
     const cap = read("dense") ? 80 : 36,
       repoLimit = read("dense") ? 24 : 12;
     let left = cap;
     const aggregate = overviewMap;
-    const graph = entries.slice(0, repoLimit).map(([name, rows], i) => {
+    const graph = sample(
+      entries,
+      repoLimit,
+      ([name]) => name === current?.repo,
+    ).map(([name, rows], i) => {
       const limit = focus
         ? cap
         : Math.min(
@@ -645,11 +665,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               Math.floor(left / (Math.min(entries.length, repoLimit) - i)),
             ),
           );
-      const members = [...rows]
-        .sort(
-          (a, b) => Number(b.id === current?.id) - Number(a.id === current?.id),
-        )
-        .slice(0, limit);
+      const members = sample(rows, limit, (x) => x.id === current?.id);
       left -= members.length;
       return [
         name,
@@ -671,6 +687,10 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       .then(() => {
         if (closed) return;
         target.removeAttribute("aria-busy");
+        const camera = cameras.current.get(sceneKey) ?? {};
+        cameras.current.set(sceneKey, camera);
+        if (cameras.current.size > 16)
+          cameras.current.delete(cameras.current.keys().next().value!);
         cleanup = render(
           view,
           target,
@@ -679,6 +699,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           current?.id || "",
           pick,
           aggregate,
+          camera,
         );
         if (motionAllowed())
           target.animate([{ opacity: 0.18 }, { opacity: 1 }], {
@@ -1981,7 +2002,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                           void switchTo(v, () => {
                             if (v === view) return;
                             if (
-                              view === "focus" &&
+                              (view === "focus" ||
+                                (read("item") && current?.id !== item?.id)) &&
                               v === "path" &&
                               graphRows.length
                             ) {
@@ -2013,6 +2035,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     {...hint(t("Reset graph", "重置图谱"))}
                     onClick={() => {
                       pin([]);
+                      cameras.current.clear();
                       selectNode(new Map());
                       change(clear);
                     }}

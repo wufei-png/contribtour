@@ -162,7 +162,10 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
       info: id + " · " + rows.length,
     });
     if (!repo) links.push({ source: "author", target: id, main: true });
-    if (aggregate) return;
+    if (aggregate) {
+      if (rows.some((row) => row.id === selected)) active.add(id);
+      return;
+    }
     // Place connected pairs next to each other in the focused view.
     const sorted = [];
     for (const item of rows) {
@@ -212,12 +215,13 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
   return { nodes, links, aggregate };
 }
 
-function mapChart(mount, graph, pick, repo, theme) {
+function mapChart(mount, graph, pick, repo, theme, camera) {
   const cy = window.cytoscape({
     container: mount,
     minZoom: 0.08,
     maxZoom: 6,
     userPanningEnabled: true,
+    autoungrabify: true,
     boxSelectionEnabled: false,
     elements: [
       ...graph.nodes.map((n) => ({
@@ -308,7 +312,15 @@ function mapChart(mount, graph, pick, repo, theme) {
       },
     ],
   });
+  let size;
   const fit = () => {
+    const next = [mount.clientWidth, mount.clientHeight].join("/");
+    if (size === next) return;
+    size = next;
+    if (camera.size === size) {
+      cy.viewport(camera.viewport);
+      return;
+    }
     cy.resize();
     cy.fit(undefined, graph.aggregate ? 12 : repo ? 48 : 26);
     if (cy.zoom() > 1.65) {
@@ -337,6 +349,8 @@ function mapChart(mount, graph, pick, repo, theme) {
   });
   return () => {
     observer.disconnect();
+    camera.size = size;
+    camera.viewport = { zoom: cy.zoom(), pan: { ...cy.pan() } };
     cy.destroy();
   };
 }
@@ -578,6 +592,7 @@ export function render(
   selected,
   pick,
   aggregate = false,
+  camera = {},
 ) {
   tip = document.querySelector("#tip");
   tip.hidden = true;
@@ -593,6 +608,6 @@ export function render(
     aggregate,
   );
   return view === "map"
-    ? mapChart(mount, data, pick, repo, theme)
+    ? mapChart(mount, data, pick, repo, theme, camera)
     : spaceChart(mount, data, pick, repo, theme);
 }

@@ -1495,3 +1495,17 @@ test("chart switching keeps the canvas anchored and ignores superseded requests"
       .evaluate((el) => getComputedStyle(el, "::before").transitionDuration),
   ).toBe("0s");
 });
+
+test("a selected contribution survives a detour through the repository map", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en&view=focus");
+  await page.getByLabel("Contribution in focus").selectOption("pr121");
+  await page.locator("[data-view=map]").click();
+  await expect(page.locator("#stage canvas").first()).toBeAttached();
+  await page.locator("[data-view=path]").click();
+  await expect(page).toHaveURL(/tour=pr121/);
+  await page.goBack();
+  await page.locator("[data-view=focus]").click();
+  await expect(page.getByLabel("Contribution in focus")).toHaveValue("pr121");
+});
