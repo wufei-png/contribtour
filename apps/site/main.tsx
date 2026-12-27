@@ -104,6 +104,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     [question, ask] = useState(""),
     [reply, respond] = useState(""),
     [scope, lock] = useState(true);
+  const [nodes, selectNode] = useState(() => new Map<string, string>());
   const [pins, pin] = useState<string[]>([]);
   const [refs, cite] = useState<string[]>([]);
   const [copied, copy] = useState(false),
@@ -852,6 +853,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     );
   const feature =
     item.kind === "pr" && d.profile?.featured.find((f) => f.ref === key(item));
+  const node = nodes.get(current.id) ?? "center";
   const scene = cue(step, item, zh);
   const beat = slide?.rows[beatAt(elapsed, step.seconds, slide.rows.length)];
   const summary = view !== "focus" && slide?.summary && !read("item");
@@ -1285,6 +1287,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               graphRows.length > 0 &&
               !panel && (
                 <GraphDetail
+                  focus={node}
                   item={current}
                   zh={zh}
                   disabled={changed && current.id === item.id}
@@ -2010,6 +2013,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     {...hint(t("Reset graph", "重置图谱"))}
                     onClick={() => {
                       pin([]);
+                      selectNode(new Map());
                       change(clear);
                     }}
                   >
@@ -2119,7 +2123,15 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 )}
                 <div ref={mount} id="stage" />
                 {view === "focus" && !!graphRows.length && (
-                  <EvidenceGraph key={current.id} item={current} zh={zh} />
+                  <EvidenceGraph
+                    key={current.id}
+                    item={current}
+                    zh={zh}
+                    focus={node}
+                    select={(id) =>
+                      selectNode((prev) => new Map(prev).set(current.id, id))
+                    }
+                  />
                 )}
                 {view === "path" && (
                   <Stage

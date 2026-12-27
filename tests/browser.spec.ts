@@ -1257,6 +1257,14 @@ test("engineering graph follows the selected source, filter, and tour", async ({
   await expect(page.locator("[data-node=center]")).toContainText("PR #101");
   await page.locator("[data-node=issue]").click();
   await expect(page.locator(".graph-note")).toContainText("Closed by PR");
+  await page.locator("[data-view=map]").click();
+  await expect(page.locator(".map-summary")).toBeVisible();
+  await page.locator("[data-view=focus]").click();
+  await expect(page.locator("[data-node=issue]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator(".selected-fact")).toContainText("Closed by PR");
   await page.getByLabel("Contribution in focus").selectOption("pr121");
   await page.locator("[data-node=issue]").click();
   await expect(page.locator(".graph-note")).toContainText("Linked issue");

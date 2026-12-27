@@ -15,11 +15,7 @@ main .atlas {
   padding: 18px;
   border: 0;
   border-radius: 0;
-  background: radial-gradient(
-    ellipse at 44% 50%,
-    var(--tint),
-    var(--paper) 78%
-  );
+  background: var(--paper);
 }
 .atlas article {
   border: 0;
@@ -71,27 +67,11 @@ main .atlas {
   flex: 1;
   position: relative;
   isolation: isolate;
-  background: radial-gradient(#264f3830 0.8px, transparent 1px) center / 22px
-    22px;
-}
-.orbits:before,
-.orbits:after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 43%;
-  left: 43%;
-  width: 66%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1px solid #426b5024;
-  pointer-events: none;
-}
-.orbits:after {
-  width: 40%;
-  border-style: dashed;
-  border-color: #426b5038;
+  background: radial-gradient(
+      color-mix(in srgb, var(--line) 30%, transparent) 0.7px,
+      transparent 1px
+    )
+    center/20px 20px;
 }
 .edges {
   position: absolute;
@@ -100,7 +80,7 @@ main .atlas {
   height: 100%;
   fill: none;
   stroke: var(--line);
-  stroke-width: 1.5;
+  stroke-width: 1.4;
   pointer-events: none;
 }
 .edges path {
@@ -108,101 +88,166 @@ main .atlas {
 }
 .edges path[data-lit="true"] {
   stroke: var(--accent);
-  stroke-width: 2.5;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 .atlas .orbits button {
-  --size: clamp(39px, 5cqw, 62px);
-  display: grid;
-  place-items: center;
   position: absolute;
   transform: translate(-50%, -50%);
-  width: var(--size);
-  height: var(--size);
-  padding: 0;
-  border-radius: 50%;
-  color: var(--tone);
-  border-color: color-mix(in srgb, var(--tone) 65%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: min(27cqw, 155px);
+  min-height: 82px;
+  padding: 9px 5px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   background: var(--surface);
-  box-shadow:
-    0 0 0 5px #f8f8f39c,
-    0 4px 12px #1a3a2b16;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: 0 2px 4px #162c2406;
 }
-.atlas .orbits button:not([aria-pressed="true"]):hover {
-  border-color: var(--tone);
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
+.orbits[data-branches="true"] button {
+  width: min(19cqw, 153px);
 }
 .orbits button .lucide {
-  width: 48%;
-  height: 48%;
+  color: var(--tone);
+  width: 18px;
+  height: 18px;
 }
-.orbits button span {
-  position: absolute;
-  top: calc(100% + 7px);
-  padding: 0 2px;
-  font-size: clamp(12px, 1.8cqw, 16px);
-  color: var(--ink);
-  font-weight: 550;
-  line-height: 1.45;
-  width: 20cqw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-shadow:
-    0 0 4px var(--paper),
-    0 1px 6px var(--paper);
-}
+.orbits button span,
 .orbits button small {
   display: block;
-  color: var(--soft);
-  font-size: 12px;
-  line-height: 1.6;
-  font-family: inherit;
-  text-overflow: ellipsis;
+  width: 100%;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
-.orbits button[data-child="true"] {
-  --size: clamp(34px, 4cqw, 46px);
-  border-radius: 9px;
+.orbits button span {
+  font-weight: 560;
+  font-size: clamp(12px, 1.7cqw, 15px);
+}
+.orbits button small {
+  color: var(--soft);
+  font: 12px/1.45 var(--sans);
+  margin-top: 3px;
+}
+.atlas .orbits button[data-child="true"] {
+  min-height: 64px;
+  border-radius: 7px;
 }
 .orbits button[data-child="true"] span {
   font: 12px var(--mono);
-  line-height: 1.5;
 }
-.orbits button[data-node="center"] {
-  --size: clamp(56px, 8cqw, 80px);
+.atlas .orbits button[data-node="center"] {
+  min-height: 102px;
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
 }
-.atlas .orbits button[aria-pressed="true"] {
-  color: var(--on-accent);
-  background: var(--accent);
-  border-color: var(--accent);
-  box-shadow:
-    0 0 0 5px var(--surface),
-    0 0 0 6px var(--line),
-    0 0 0 14px #105d4610,
-    0 7px 18px #105d4621;
-}
-.orbits button[aria-pressed="true"] span {
-  top: calc(100% + 14px);
+.orbits button[data-node="center"] :is(.lucide, small) {
+  color: var(--surface);
 }
 .orbits button[data-node="center"] span {
-  font-size: clamp(14px, 2.2cqw, 20px);
+  font-size: clamp(13px, 2cqw, 18px);
 }
-.orbits button[data-node="center"] small {
-  color: var(--tone);
+.atlas .orbits button:is([aria-pressed="true"], [data-hot="true"]) {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 12%, transparent);
+}
+.atlas .orbits button[data-node="center"][aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.orbits button[data-muted="true"] {
+  color: var(--soft);
+  background: var(--paper);
+  box-shadow: none;
+}
+.orbits button[data-muted="true"] svg {
+  opacity: 0.68;
+}
+.orbits button[data-node="issue"] span,
+.orbits button[data-node="center"] span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.orbits button[data-node="issue"] small {
+  white-space: nowrap;
+}
+.orbits path[data-muted="true"] {
+  opacity: 0.34;
+}
+.graph-detail .selected-fact {
+  overflow-wrap: anywhere;
+}
+.graph-detail .selected-fact b {
+  color: var(--accent);
+  margin-right: 6px;
+}
+.graph-detail a[data-related="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .edges path[data-lit="true"] {
+    stroke-dasharray: 1;
+    animation: trace 0.26s var(--ease-out);
+  }
+  @keyframes trace {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  .atlas .orbits button,
+  .edges path {
+    transition:
+      opacity 0.16s,
+      box-shadow 0.16s,
+      border-color 0.16s,
+      background 0.16s;
+  }
+  .graph-note > div,
+  .selected-fact {
+    animation: enter-view 0.18s var(--ease-out);
+  }
+}
+@container (max-width:440px) {
+  .atlas .orbits button {
+    width: 28cqw;
+    min-height: 76px;
+    padding: 8px 3px;
+  }
+  .orbits button small {
+    font-size: 11px;
+  }
+  .orbits button span {
+    font-size: 12px;
+  }
+  .atlas .orbits button[data-node="center"] {
+    min-height: 88px;
+  }
 }
 .graph-note {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 54px;
-  max-height: 88px;
+  height: 76px;
+  flex: none;
   overflow: auto;
   border-top: 1px solid var(--rule);
   padding: 9px 5px;
   color: var(--text);
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+.graph-note > div {
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 .graph-note b {
   color: var(--accent);
@@ -235,7 +280,7 @@ main .atlas {
   flex-wrap: wrap;
 }
 .graph-cta button {
-  border-radius: 24px;
+  border-radius: 7px;
   flex: 1;
   padding: 10px 6px;
   white-space: nowrap;
@@ -307,46 +352,6 @@ main .atlas {
 }
 .local-graph:has(article:empty) {
   grid-template-columns: 1fr;
-}
-@container (max-width:680px) {
-  .orbits button[data-child="true"],
-  .edges path[data-child="true"] {
-    display: none;
-  }
-  .orbits button span {
-    width: 24cqw;
-  }
-  .orbits button[data-node="check"] span {
-    width: 30cqw;
-  }
-
-  .orbits button small {
-    font-size: 11px;
-  }
-}
-@container (max-width:475px) {
-  .orbits button[data-node="center"] {
-    --size: 46px;
-  }
-  .orbits button span {
-    width: 25cqw;
-    font-size: 11px;
-  }
-  .orbits button[data-node="center"] span {
-    font-size: 12px;
-    width: 30cqw;
-  }
-
-  .orbits button[data-node="actor"] span {
-    width: 26cqw;
-  }
-  .orbits button[data-node="commit"] span {
-    width: 30cqw;
-  }
-  .orbits button[data-node="example"] span,
-  .orbits button[data-node="result"] span {
-    width: 31cqw;
-  }
 }
 @media (max-width: 960px) {
   main .atlas {
