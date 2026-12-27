@@ -1616,3 +1616,40 @@ test("opening and closing evidence leaves the map mounted", async ({
   await expect(page.locator("aside")).toHaveCount(0);
   expect(await canvas!.evaluate((el) => el.isConnected)).toBe(true);
 });
+
+test("a standalone portfolio renders another account and palette without requesting the example site", async ({
+  page,
+}) => {
+  const upstream: string[] = [];
+  page.on("request", (req) => {
+    if (new URL(req.url()).hostname === "wufei-png.github.io")
+      upstream.push(req.url());
+  });
+  await page.route("**/data.json", async (route) => {
+    const data = await (await route.fetch()).json();
+    await route.fulfill({
+      json: { ...data, user: "another-developer", demo: false },
+    });
+  });
+  await page.goto("/preview/#lang=en");
+  await expect(page.locator(".identity h1")).toHaveText("another-developer");
+  await expect(
+    page.locator('a[href*="/wufei-png/contributions/"]'),
+  ).toHaveCount(0);
+  await page.addStyleTag({
+    content: "html:root{--accent:#803780;--paper:#fffaf8;--sans:Georgia,serif}",
+  });
+  await page.locator(".site-nav button").last().click();
+  await page.locator(".chart-links button").first().click();
+  await expect(page.locator("#stage canvas").first()).toBeVisible();
+  expect(
+    await page
+      .locator("#stage")
+      .evaluate((el) =>
+        getComputedStyle(el).getPropertyValue("--accent").trim(),
+      ),
+  ).toBe("#803780");
+  await page.locator("[data-view=sun]").click();
+  await expect(page.locator(".sun-count b")).toHaveText("25");
+  expect(upstream).toEqual([]);
+});

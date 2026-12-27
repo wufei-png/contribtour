@@ -13,6 +13,12 @@
 3. Enable **Settings → Pages → GitHub Actions**, allow Actions and run **ContribTour Pages**. It also runs on pushes to main and every six hours. Check the displayed snapshot time. Scheduling can be delayed or disabled for inactive public repositories. Rerun manually after correcting failed or incomplete data.
 4. Only the static `apps/site/dist` directory is deployed. The job does not commit your snapshot or use any model. The generated repository has its own code history. Review upstream changes and back up content before upgrades.
 
+## Use your own site design
+
+Publish the visitor build at its own URL and link to it from your site. It loads its snapshot and chart libraries from that directory. The fictional demo links to an example portfolio. A real deployment uses the configured account and includes a ContribTour credit.
+
+For a custom palette, add a stylesheet after the visitor CSS and override the properties in [theme.css](packages/player/theme.css). Use resolved hex colors for the canvas palette. The visitor styles include document-wide rules for headings, buttons and layout. Use a separate page or an iframe to isolate them from a host application. An iframe needs fullscreen permission for the fullscreen control.
+
 ## Edit in a browser
 
 [Open portable Studio](https://wufei-png.github.io/contribtour/studio/) or follow **Studio** on your own site. It loads that portfolio’s public records. You can import an existing single-tour draft, edit, preview and download without installing software. Changes stay in memory until download. There is no server-side save, automatic publication or model connection in this mode. Import drafts only on a site you trust. Private extension fields are preserved in a draft; reviewed exports use a separate allow-list.

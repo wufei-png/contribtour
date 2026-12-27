@@ -16,6 +16,24 @@
 3. 在 GitHub 的 Settings → Pages 中选择 GitHub Actions。打开 Actions，运行 ContribTour Pages。默认每六小时刷新，长时间无活动时 GitHub 可能停用定时任务。以站点同步时间和工作流记录为准。
 4. 访客无需密钥。默认展示公开数据，原始记录的更新时间和采集范围可能有差异。出现“覆盖缺口”时请查看原始 PR。
 
+## 与已有个人站搭配
+
+建议把构建产物放到独立路径，例如 `/contributions/`，从主页链接过去。保留产物内的相对目录结构，访客页会从本地读取快照和图表库。合成演示中的真实作品集链接只用于示例。使用自己的真实账号后，页面显示自己的数据，页脚保留 ContribTour 项目链接。
+
+可以在访客页样式之后覆盖 [主题变量](../packages/player/theme.css)，例如在自己的样式表中使用以下设置。图表颜色请用十六进制值。
+
+```css
+html:root {
+  --sans: Georgia, serif;
+  --paper: #fffaf8;
+  --accent: #803780;
+  --accent-hover: #642761;
+  --tint: #f6eaf5;
+}
+```
+
+访客页包含作用于整个文档的按钮、标题和布局样式。如果需要在同一页面内嵌并隔离两套样式，可用 iframe 加载独立页面。需要全屏时给 iframe 加上 `allowfullscreen`。
+
 ## 本地使用
 
 安装 Node.js 24.15 或更新版本。真实采集还需要已登录的 GitHub CLI。首次执行以下命令。
