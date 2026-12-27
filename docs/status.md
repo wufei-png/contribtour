@@ -126,3 +126,9 @@ Provider quality for this new operation has not been measured.
 ## 0.1.0-alpha.6
 
 See the [three-batch acceptance report](acceptance-alpha6.md) and [decision audit](decision-audit.md). The scoped agent and timed script generator remain opt-in. No hosted inference is enabled by the static demo.
+
+## 0.1.0-alpha.7
+
+The portfolio, record browser and graph explorer now have separate entry points. Readers can open a sourced case, inspect a contribution and start playback from it. A host can supply navigation, pinned cases and a palette while keeping legacy Atlas links. See the [hosting guide](../README.md#use-your-own-site-design).
+
+Regression coverage includes selecting records without clearing the chart, switching views while a library loads, retaining filter positions after empty results, and identifying status icons through accessible labels. Browser checks use Chromium, Firefox and WebKit with desktop and emulated mobile viewports. The 3D WebGL check runs in Chromium only. The public demo uses fictional records. Real collections can have incomplete evidence, as reported in each snapshot.
