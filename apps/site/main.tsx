@@ -369,6 +369,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   }
   const byDate = [...filtered].sort((a, b) => b.date.localeCompare(a.date));
   const largest = Math.max(1, ...[...groups.values()].map((r) => r.length));
+  const overviewMap =
+    view === "map" &&
+    !repo &&
+    groups.size > 1 &&
+    !read("dense") &&
+    !pins.length;
   const totals = stats(filtered);
   const reviews = filtered.filter((i) => i.kind === "review");
   const reviewPRs = new Set(reviews.map(key));
@@ -622,8 +628,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     const cap = read("dense") ? 80 : 36,
       repoLimit = read("dense") ? 24 : 12;
     let left = cap;
-    const aggregate =
-      view === "map" && !focus && !read("dense") && !pins.length;
+    const aggregate = overviewMap;
     const graph = entries.slice(0, repoLimit).map(([name, rows], i) => {
       const limit = focus
         ? cap
@@ -2042,69 +2047,68 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   {t("Clear graph focus", "取消图谱聚焦")} ×
                 </button>
               )}
-              {view === "map" &&
-                !repo &&
-                groups.size > 1 &&
-                !read("dense") &&
-                !pins.length && (
+              {overviewMap && (
+                <div className="map-summary">
                   <small>
-                    {t(
-                      "Repository overview · select a project to expand",
-                      "仓库概览 · 选择项目查看贡献",
-                    )}{" "}
-                    · {Math.min(12, groups.size)} / {groups.size}
+                    {t("Repositories", "仓库")} · {Math.min(12, groups.size)} /{" "}
+                    {groups.size}
                   </small>
-                )}
-              {["map", "sun", "space", "people"].includes(view) && (
-                <div className="legend">
-                  <div className="legend-line">
-                    <b>{t("Color", "颜色")}</b>
-                    {Object.entries(palette)
-                      .filter(
-                        ([code]) =>
-                          shownStates.has(code) ||
-                          (code === "UNKNOWN" &&
-                            [...shownStates].some(
-                              (k) => !Object.hasOwn(palette, k),
-                            )),
-                      )
-                      .map(([code, [color, en, cn]]) => (
-                        <span key={code} data-status={code}>
-                          <i style={{ background: color }} />
-                          {zh ? cn : en}
-                        </span>
-                      ))}
-                  </div>
-                  {view !== "people" && (
-                    <div className="legend-line">
-                      <b>{t("Shape", "形状")}</b>
-                      <span>● PR</span>
-                      <span>◆ Issue</span>
-                      <span>■ {t("Review", "评审")}</span>
-                      <span>
-                        {view === "sun"
-                          ? t("Inner ring · repos", "内圈为仓库")
-                          : view === "map"
-                            ? t("⬢ Repo", "⬢ 仓库")
-                            : t("Gray · repos", "灰色为仓库")}
-                      </span>
-                      {(view === "map" && !repo && groups.size > 1) ||
-                      filtered.length > 36 ||
-                      groups.size > 12 ? (
-                        <button
-                          onClick={() =>
-                            change({ dense: read("dense") ? "" : "1" })
-                          }
-                        >
-                          {read("dense")
-                            ? t("Simplify", "精简")
-                            : t("Show more", "展开更多")}
-                        </button>
-                      ) : null}
-                    </div>
-                  )}
+                  <button onClick={() => change({ dense: "1" })}>
+                    {t("Show records", "展开记录")}
+                  </button>
                 </div>
               )}
+              {!overviewMap &&
+                ["map", "sun", "space", "people"].includes(view) && (
+                  <div className="legend">
+                    <div className="legend-line">
+                      <b>{t("Color", "颜色")}</b>
+                      {Object.entries(palette)
+                        .filter(
+                          ([code]) =>
+                            shownStates.has(code) ||
+                            (code === "UNKNOWN" &&
+                              [...shownStates].some(
+                                (k) => !Object.hasOwn(palette, k),
+                              )),
+                        )
+                        .map(([code, [color, en, cn]]) => (
+                          <span key={code} data-status={code}>
+                            <i style={{ background: color }} />
+                            {zh ? cn : en}
+                          </span>
+                        ))}
+                    </div>
+                    {view !== "people" && (
+                      <div className="legend-line">
+                        <b>{t("Shape", "形状")}</b>
+                        <span>● PR</span>
+                        <span>◆ Issue</span>
+                        <span>■ {t("Review", "评审")}</span>
+                        <span>
+                          {view === "sun"
+                            ? t("Inner ring · repos", "内圈为仓库")
+                            : view === "map"
+                              ? t("⬢ Repo", "⬢ 仓库")
+                              : t("Gray · repos", "灰色为仓库")}
+                        </span>
+                        {(view === "map" && !repo && groups.size > 1) ||
+                        filtered.length > 36 ||
+                        groups.size > 12 ? (
+                          <button
+                            onClick={() =>
+                              change({ dense: read("dense") ? "" : "1" })
+                            }
+                          >
+                            {read("dense")
+                              ? t("Simplify", "精简")
+                              : t("Show more", "展开更多")}
+                          </button>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                )}
               {view === "focus" && !!graphRows.length && (
                 <label className="graph-picker">
                   <Waypoints />
@@ -2487,42 +2491,53 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               )}
             </p>
           )}
-          <div className="list">
-            {byDate.slice(0, limit).map((x, index) => (
-              <React.Fragment key={x.id}>
-                {byDate[index - 1]?.date.slice(0, 7) !== x.date.slice(0, 7) && (
-                  <h3>{x.date.slice(0, 7)}</h3>
-                )}
-                <button
-                  key={x.id}
-                  className="entry"
-                  onClick={() => {
-                    openCase(x);
-                  }}
-                >
-                  <small>
-                    {x.repo}
-                    <time>{x.date}</time>
-                  </small>
-                  <span>{x.title}</span>
-                  {badge(x)}
-                </button>
-              </React.Fragment>
-            ))}
-          </div>
-          {filtered.length > limit && (
-            <button onClick={() => more(limit + 150)}>
-              {t("More", "更多")}
+          {explore ? (
+            <button
+              className="results-link"
+              onClick={() => navigate("records")}
+            >
+              {t("Browse matching records", "浏览匹配记录")} · {filtered.length}{" "}
+              →
             </button>
+          ) : (
+            <>
+              <div className="list">
+                {byDate.slice(0, limit).map((x, index) => (
+                  <React.Fragment key={x.id}>
+                    {byDate[index - 1]?.date.slice(0, 7) !==
+                      x.date.slice(0, 7) && <h3>{x.date.slice(0, 7)}</h3>}
+                    <button
+                      key={x.id}
+                      className="entry"
+                      onClick={() => {
+                        openCase(x);
+                      }}
+                    >
+                      <small>
+                        {x.repo}
+                        <time>{x.date}</time>
+                      </small>
+                      <span>{x.title}</span>
+                      {badge(x)}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
+              {filtered.length > limit && (
+                <button onClick={() => more(limit + 150)}>
+                  {t("More", "更多")}
+                </button>
+              )}
+              <footer>
+                {filtered.length > limit ? limit + " / " : ""}
+                {filtered.length} ·{" "}
+                {t("Topic suggestions are rule-based.", "主题由规则推荐。")}{" "}
+                {d.demo
+                  ? t("All records are fictional.", "当前全部为虚构示例。")
+                  : ""}
+              </footer>
+            </>
           )}
-          <footer>
-            {filtered.length > limit ? limit + " / " : ""}
-            {filtered.length} ·{" "}
-            {t("Topic suggestions are rule-based.", "主题由规则推荐。")}{" "}
-            {d.demo
-              ? t("All records are fictional.", "当前全部为虚构示例。")
-              : ""}
-          </footer>
         </>
       )}
       {!theater && (

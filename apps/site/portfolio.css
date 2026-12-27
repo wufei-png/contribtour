@@ -867,3 +867,19 @@ main.records .quick button[aria-pressed="true"] {
     font-size: 13px;
   }
 }
+.map-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0;
+}
+.map-summary button {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+}
+main.records .results-link {
+  margin-block: 16px;
+  color: var(--accent);
+}

@@ -1431,3 +1431,16 @@ test("mobile records show results first and preserve scroll, search and reposito
     .poll(() => page.evaluate(() => scrollY))
     .toBeGreaterThan(offset - 120);
 });
+
+test("repository overview defers the record graph and status legend", async ({
+  page,
+}) => {
+  await page.goto("/preview/#lang=en&view=explore");
+  await expect(page.locator(".list,#stage")).toHaveCount(0);
+  await page.locator(".chart-links button").first().click();
+  await expect(page.locator("#stage canvas").first()).toBeVisible();
+  await expect(page.locator(".legend")).toHaveCount(0);
+  await page.locator(".map-summary button").click();
+  await expect(page.locator(".legend")).toBeVisible();
+  await expect(page.locator("#stage canvas").first()).toBeVisible();
+});

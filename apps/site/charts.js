@@ -98,11 +98,30 @@ function sphere(groups) {
   });
 }
 function network(groups, repo, selected, aspect, space, theme, aggregate) {
-  const hubs = repo
-    ? [{ x: 0, y: 0, z: 0 }]
-    : space
-      ? sphere(groups)
-      : pack(groups, aspect);
+  // Keep repository labels legible even when one repository has hundreds of events.
+  const compact = aspect < 1.12;
+  const hubs = aggregate
+    ? groups.map((_, i) => {
+        if (compact && groups.length > 6) {
+          const row =
+            Math.floor(i / 2) - (Math.ceil(groups.length / 2) - 1) / 2;
+          return {
+            x: (i % 2 ? 1 : -1) * (119 - Math.abs(row) * 10),
+            y: row * 74 + Math.sign(row) * 26,
+          };
+        }
+        const angle = (i / groups.length) * tau - Math.PI / 2;
+        const radius = compact || i % 2 === 0 ? 1 : 0.78;
+        return {
+          x: Math.cos(angle) * radius * (compact ? 133 : 235),
+          y: Math.sin(angle) * radius * 177,
+        };
+      })
+    : repo
+      ? [{ x: 0, y: 0, z: 0 }]
+      : space
+        ? sphere(groups)
+        : pack(groups, aspect);
   const nodes = [],
     links = [];
   const active = new Set([selected]);
@@ -121,7 +140,11 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
   groups.forEach(([id, rows], index) => {
     const { x, y, z = 0 } = hubs[index];
     const name = id.split("/")[1];
-    const size = repo ? 30 : 8 + Math.sqrt(rows.length) * 2.7;
+    const size = repo
+      ? 30
+      : aggregate
+        ? Math.min(30, 12 + Math.sqrt(rows.length) * 1.6)
+        : 8 + Math.sqrt(rows.length) * 2.7;
     nodes.push({
       id,
       x,
@@ -129,7 +152,13 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
       z,
       size,
       type: "repo",
-      label: repo || index < 12 ? name : "",
+      label: aggregate
+        ? (name.length > 16 ? name.slice(0, 15) + "…" : name) +
+          " · " +
+          rows.length
+        : repo || index < 12
+          ? name
+          : "",
       info: id + " · " + rows.length,
     });
     if (!repo) links.push({ source: "author", target: id, main: true });
@@ -180,7 +209,7 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
           ? theme.soft
           : status(node.state)[0];
   }
-  return { nodes, links };
+  return { nodes, links, aggregate };
 }
 
 function mapChart(mount, graph, pick, repo, theme) {
@@ -212,7 +241,7 @@ function mapChart(mount, graph, pick, repo, theme) {
           label: "data(label)",
           color: theme.ink,
           "font-family": theme.font,
-          "font-size": repo ? 11 : 14,
+          "font-size": graph.aggregate ? 15 : repo ? 11 : 14,
           "font-weight": 500,
           "text-outline-color": theme.paper,
           "text-outline-width": 2,
@@ -281,7 +310,7 @@ function mapChart(mount, graph, pick, repo, theme) {
   });
   const fit = () => {
     cy.resize();
-    cy.fit(undefined, repo ? 48 : 26);
+    cy.fit(undefined, graph.aggregate ? 12 : repo ? 48 : 26);
     if (cy.zoom() > 1.65) {
       cy.zoom(1.65);
       cy.center();
