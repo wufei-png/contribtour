@@ -83,7 +83,7 @@ import "./portfolio.css";
 import "./graph.css";
 import "./cinema.css";
 import "./motion.css";
-import { useMarker, useViewSwitch } from "./motion.ts";
+import { useMarker, useViewSwitch, motionAllowed } from "./motion.ts";
 
 const viewIcons = [Waypoints, Graph, Orbit, ChartPie, Route, Users];
 const query = () => new URLSearchParams(location.hash.slice(1));
@@ -254,7 +254,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       pin([]);
       focusMode(true);
       change({ view: "path", item: "", read: "" });
-      requestAnimationFrame(() => window.scrollTo(0, 0));
+      scrollToStart.current = true;
     }
     play(true);
   }
@@ -425,6 +425,40 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     );
     setUrl(p);
   }
+  // The chart and its evidence can resize above the filters. Keep the actual
+  // control under the pointer, including on browsers without scroll anchoring.
+  const anchor = useRef<{ el: HTMLElement; top: number } | null>(null);
+  function filterBy(
+    obj: Record<string, string>,
+    replace = false,
+    control?: HTMLElement,
+  ) {
+    const el =
+      control ?? document.querySelector<HTMLElement>("main > .filters");
+    if (el) {
+      const top = el.getBoundingClientRect().top;
+      if (top < innerHeight && top + el.offsetHeight > 0)
+        anchor.current = { el, top };
+    }
+    change(obj, replace);
+  }
+  React.useLayoutEffect(() => {
+    const previous = anchor.current;
+    anchor.current = null;
+    if (!previous) return;
+    const restore = () => {
+      if (!previous.el.isConnected) return;
+      const delta = Math.round(
+        previous.el.getBoundingClientRect().top - previous.top,
+      );
+      if (delta) window.scrollBy({ top: delta, behavior: "instant" });
+    };
+    restore();
+    // WebKit can clamp scroll to the transient empty result's height while
+    // finishing an input edit. Recheck once before the next paint.
+    const frame = requestAnimationFrame(restore);
+    return () => cancelAnimationFrame(frame);
+  }, [url]);
   const clear = {
     dense: "",
     day: "",
@@ -460,6 +494,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   React.useLayoutEffect(() => {
     frames.current[position.current] = capture();
   });
+  const scrollToStart = useRef(false);
+  React.useLayoutEffect(() => {
+    if (!scrollToStart.current) return;
+    scrollToStart.current = false;
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [url]);
   function openCase(record: Activity) {
     if (screen.full) void screen.toggle();
     const tour = cases.get(record.id)!;
@@ -471,7 +511,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       false,
       "read",
     );
-    requestAnimationFrame(() => window.scrollTo(0, 0));
+    scrollToStart.current = true;
   }
   function jump(
     tour: Tour,
@@ -494,7 +534,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     play(start);
     if (start && !auto) {
       focusMode(true);
-      requestAnimationFrame(() => window.scrollTo(0, 0));
+      scrollToStart.current = true;
     }
     change(
       {
@@ -511,21 +551,30 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   function revealDetails() {
     const details = document.querySelector<HTMLElement>("article aside");
     details?.focus({ preventScroll: true });
-    details?.scrollIntoView({ block: "start" });
+    if (!details) return;
+    const { top } = details.getBoundingClientRect();
+    if (top < 0 || top > innerHeight - 150)
+      details.scrollIntoView({
+        block: "start",
+        behavior: motionAllowed() ? "smooth" : "instant",
+      });
   }
   function inspect(id: string, fromChart = false) {
     if (panel === "proof" && read("item") === id) return;
-    remember();
-    play(false);
-    setPanel("proof");
-    change({ item: id });
-    if (!fromChart && !document.fullscreenElement)
-      requestAnimationFrame(revealDetails);
+    const open = () => {
+      remember();
+      play(false);
+      setPanel("proof");
+      change({ item: id });
+      if (!fromChart && !document.fullscreenElement)
+        requestAnimationFrame(revealDetails);
+    };
+    transition("detail", open);
   }
   function pick(id: string) {
     if (get(id)) {
       if (panel === "proof" && read("item") === id) return;
-      transition("detail", () => inspect(id, true));
+      inspect(id, true);
     } else {
       transition("both", () => {
         play(false);
@@ -536,25 +585,47 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       });
     }
   }
+  const revealPanel = useRef(false);
   function show(name: string) {
-    abort.current?.abort();
-    cite([]);
-    respond("");
-    play(false);
     if (panel === name) {
       resume();
       return;
     }
-    remember();
-    change({});
-    setPanel(name);
-    if (!document.fullscreenElement)
-      requestAnimationFrame(() =>
-        document
-          .querySelector("article aside")
-          ?.scrollIntoView({ block: "start" }),
-      );
+    const open = () => {
+      abort.current?.abort();
+      cite([]);
+      respond("");
+      play(false);
+      remember();
+      change({});
+      revealPanel.current = true;
+      setPanel(name);
+    };
+    if (view !== "path" && window.matchMedia("(min-width:961px)").matches)
+      transition("detail", open);
+    else open();
   }
+  React.useLayoutEffect(() => {
+    if (!revealPanel.current) return;
+    revealPanel.current = false;
+    if (!panel || document.fullscreenElement) return;
+    const aside = document.querySelector<HTMLElement>("article aside");
+    if (!aside) return;
+    aside.scrollTop = 0;
+    const actions = document.querySelector<HTMLElement>("article .actions");
+    if (
+      !actions ||
+      (view !== "path" && matchMedia("(min-width:961px)").matches)
+    )
+      return;
+    const top = actions.getBoundingClientRect().top;
+    if (top >= 0 && aside.getBoundingClientRect().top > innerHeight - 150) {
+      actions.scrollIntoView({
+        block: "start",
+        behavior: motionAllowed() ? "smooth" : "instant",
+      });
+    }
+  }, [panel]);
   React.useLayoutEffect(() => {
     document.body.dataset.user = d.user;
     document.documentElement.lang = zh ? "zh-CN" : "en";
@@ -608,21 +679,30 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   }, [running, step?.id, speed, url, scrubVersion]);
   // A return to the same filtered scene restores its viewport, never another scope's.
   const cameras = useRef(new Map<string, object>());
-  const sceneKey = JSON.stringify([
-    view,
-    ...Object.keys(clear)
-      .filter((k) => k !== "item")
-      .map(read),
-    pins,
-  ]);
+  // Equivalent filters should keep the same canvas and camera. The selected
+  // record is updated independently, including when the selection is off-sample.
+  const sceneKey = useMemo(
+    () =>
+      JSON.stringify([
+        view,
+        repo,
+        overviewMap,
+        read("dense"),
+        graphRows.map((r) => r.id),
+      ]),
+    [view, repo, overviewMap, url, filtered, pins],
+  );
   const [generation, rebuild] = useState(0);
   const chartProof =
     panel === "proof" &&
     !!read("item") &&
     ["map", "sun", "people", "space"].includes(view);
   React.useLayoutEffect(() => {
-    if (chartProof)
-      document.querySelector("article.record-focus")?.scrollTo(0, 0);
+    if (chartProof) {
+      const article = document.querySelector("article.record-focus");
+      article?.scrollTo(0, 0);
+      article?.querySelector("aside")?.scrollTo(0, 0);
+    }
   }, [chartProof, current?.id]);
   const renderer = useRef<ReturnType<typeof render> | null>(null);
   const mounted = !home && !records && !explore && !reading;
@@ -2057,21 +2137,23 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     );
                   })}
                 </div>
-                {view !== "path" && (
-                  <button
-                    className="icon-btn"
-                    {...hint(t("Reset graph", "重置图谱"))}
-                    onClick={() => {
+                <button
+                  className="icon-btn reset-chart"
+                  disabled={view === "path"}
+                  aria-hidden={view === "path"}
+                  {...hint(t("Reset graph", "重置图谱"))}
+                  onClick={() =>
+                    transition("both", () => {
                       pin([]);
                       cameras.current.clear();
                       rebuild((n) => n + 1);
                       selectNode(new Map());
                       change(clear);
-                    }}
-                  >
-                    <RotateCcw />
-                  </button>
-                )}
+                    })
+                  }
+                >
+                  <RotateCcw />
+                </button>
                 <button
                   className="with-icon fullscreen-toggle"
                   onClick={screen.toggle}
@@ -2158,7 +2240,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                       {t("Repositories", "仓库")} · {Math.min(12, groups.size)}{" "}
                       / {groups.size}
                     </small>
-                    <button onClick={() => change({ dense: "1" })}>
+                    <button
+                      onClick={() =>
+                        transition("both", () => change({ dense: "1" }))
+                      }
+                    >
                       {t("Show records", "展开记录")}
                     </button>
                   </div>
@@ -2218,7 +2304,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     user={d.user}
                     selected={current.id}
                     pick={pick}
-                    focus={(actor) => change({ actor })}
+                    focus={(actor) =>
+                      transition("both", () => change({ actor }))
+                    }
                     zh={zh}
                   />
                 )}
@@ -2287,7 +2375,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                         groups.size > 12 ? (
                           <button
                             onClick={() =>
-                              change({ dense: read("dense") ? "" : "1" })
+                              transition("both", () =>
+                                change({ dense: read("dense") ? "" : "1" }),
+                              )
                             }
                           >
                             {read("dense")
@@ -2351,11 +2441,14 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               value={q}
               onChange={(e) => {
                 play(false);
-                change({ q: e.target.value }, !!q);
+                filterBy({ q: e.target.value }, !!q, e.currentTarget);
               }}
               placeholder={t("Title, repo, #number", "标题、仓库、编号")}
             />
-            <button className="with-icon" onClick={() => change(clear)}>
+            <button
+              className="with-icon"
+              onClick={(e) => filterBy(clear, false, e.currentTarget)}
+            >
               <X />
               {t("Clear", "清空")}
             </button>
@@ -2382,7 +2475,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               <button
                 key={value}
                 aria-pressed={kind === value}
-                onClick={() => change({ kind: value })}
+                onClick={(e) =>
+                  filterBy({ kind: value }, false, e.currentTarget)
+                }
               >
                 {label}
               </button>
@@ -2409,7 +2504,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               <select
                 aria-label={t("Repository", "仓库")}
                 value={repo}
-                onChange={(e) => change({ repo: e.target.value })}
+                onChange={(e) =>
+                  filterBy({ repo: e.target.value }, false, e.currentTarget)
+                }
               >
                 <option value="">{t("All repositories", "全部仓库")}</option>
                 {[...new Set(all.map((x) => x.repo))].sort().map((name) => (
@@ -2419,7 +2516,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               <select
                 value={kind}
                 aria-label="State"
-                onChange={(e) => change({ kind: e.target.value })}
+                onChange={(e) =>
+                  filterBy({ kind: e.target.value }, false, e.currentTarget)
+                }
               >
                 <option value="">{t("All roles", "全部")}</option>
                 {["pr", "issue", "review", "MERGED", "OPEN", "CLOSED"].map(
@@ -2432,7 +2531,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 <select
                   value={actor}
                   aria-label="Collaborators"
-                  onChange={(e) => change({ actor: e.target.value })}
+                  onChange={(e) =>
+                    filterBy({ actor: e.target.value }, false, e.currentTarget)
+                  }
                 >
                   <option value="">{t("Collaborators", "协作账号")}</option>
                   {[
@@ -2471,7 +2572,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               {(totals[5] > 0 || read("fix")) && (
                 <button
                   aria-pressed={!!read("fix")}
-                  onClick={() => change({ fix: read("fix") ? "" : "1" })}
+                  onClick={(e) =>
+                    filterBy(
+                      { fix: read("fix") ? "" : "1" },
+                      false,
+                      e.currentTarget,
+                    )
+                  }
                 >
                   <ShieldCheck /> {t("Community fixes", "社区问题修复")} ·{" "}
                   {totals[5]}
@@ -2482,8 +2589,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   <button
                     key={topic}
                     aria-pressed={q === topic}
-                    onClick={() =>
-                      change({ q: topic === q ? "" : topic || "" })
+                    onClick={(e) =>
+                      filterBy(
+                        { q: topic === q ? "" : topic || "" },
+                        false,
+                        e.currentTarget,
+                      )
                     }
                   >
                     {topic}
@@ -2512,7 +2623,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             at={d.at}
             select={(day, year) => {
               play(false);
-              change({ day, year }, !!read("day") && year === read("year"));
+              filterBy(
+                { day, year },
+                !!read("day") && year === read("year"),
+                document.querySelector<HTMLElement>(".history .filters") ??
+                  undefined,
+              );
             }}
           />
           {explore && (

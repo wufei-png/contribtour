@@ -1738,3 +1738,73 @@ test("a late chart cannot move the return button between press and release", asy
   await expect(page.locator("aside")).toHaveCount(0);
   await expect(page.locator(".chart-wait")).toHaveCount(0);
 });
+
+test("the desktop detail actions stay put through charts, evidence and comparison", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/preview/#view=focus&lang=en&repo=relay%2Friver");
+  await page.locator("[data-node=center]").waitFor();
+  const actions = page.locator("article .actions");
+  const top = () => actions.evaluate((el) => el.getBoundingClientRect().top);
+  const start = await top();
+  for (const view of ["map", "sun", "people", "sun"]) {
+    const tab = page.locator("[data-view=" + view + "]");
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-pressed", "true");
+    expect(Math.abs((await top()) - start)).toBeLessThan(2);
+  }
+  await page.locator(".sun-list button").nth(1).click();
+  await expect(page.locator(".selected-record")).toBeVisible();
+  await expect(actions).toBeInViewport();
+  for (const i of [1, 2, 0]) {
+    const button = actions.locator("button").nth(i);
+    // Use real viewport coordinates so automation cannot re-center a control
+    // during a transition or follow a button that moved away.
+    const box = (await button.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, start + box.height / 2);
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await page.waitForFunction(
+      () => !document.documentElement.dataset.ctTransition,
+    );
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    expect(Math.abs((await top()) - start)).toBeLessThan(2);
+    await expect(page.locator("article aside")).toBeInViewport();
+  }
+});
+
+test("tour tabs and mobile filters retain their position across content changes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/preview/#view=sun&lang=en");
+  await page.locator(".sun-count").waitFor();
+  const tab = page.locator("[data-view=path]");
+  const initial = await tab.boundingBox();
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-pressed", "true");
+  expect(await tab.boundingBox()).toEqual(initial);
+  await page.locator("[data-view=sun]").click();
+  await page.locator(".actions button").nth(2).click();
+  await page.locator("article aside").waitFor();
+  const rail = page.locator(".quick");
+  await rail.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const top = () => rail.evaluate((el) => el.getBoundingClientRect().top);
+  for (const i of [1, 3, 4, 0]) {
+    const before = await top();
+    const button = rail.locator("button").nth(i);
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(Math.abs((await top()) - before)).toBeLessThan(2);
+  }
+  const search = page.locator("main > .filters input");
+  const before = await top();
+  await search.fill("no-matching-contribution");
+  await expect(page.locator("#scene .empty")).toBeVisible();
+  await expect(search).toBeFocused();
+  expect(Math.abs((await top()) - before)).toBeLessThan(2);
+  await search.clear();
+  await expect(page.locator(".sun-count")).toBeVisible();
+  expect(Math.abs((await top()) - before)).toBeLessThan(2);
+});

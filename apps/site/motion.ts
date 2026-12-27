@@ -76,7 +76,7 @@ export function useViewSwitch(route: URLSearchParams) {
   }, []);
   // Keep the outgoing pixels over the already opaque next view. The document
   // and toolbar stay live, and a newer intent can supersede a delayed snapshot.
-  function transition(scope: "detail" | "both", commit: () => void) {
+  function transition(scope: "detail" | "both" | "layout", commit: () => void) {
     const id = ++token.current;
     const root = document.documentElement;
     const panel = document
@@ -99,6 +99,9 @@ export function useViewSwitch(route: URLSearchParams) {
     root.dataset.ctTransition = scope === "both" && !visible ? "scene" : scope;
     const before = location.href;
     const animation = document.startViewTransition(() => {
+      // Capture only the outgoing layer. A captured incoming subtree is
+      // excluded from hit testing, which would swallow rapid follow-up clicks.
+      if (active.current === animation) root.dataset.ctTransition = "release";
       if (id === token.current && location.href === before) flushSync(commit);
     });
     active.current = animation;
@@ -123,7 +126,13 @@ export function useViewSwitch(route: URLSearchParams) {
       if (id !== token.current) return;
       wait("");
     }
-    transition("both", commit);
+    const current = document.getElementById("scene")?.dataset.viewName;
+    transition(
+      (current === "path" || view === "path") && !document.fullscreenElement
+        ? "layout"
+        : "both",
+      commit,
+    );
   }
   return { pending, switchTo, transition };
 }

@@ -627,3 +627,49 @@ main .atlas {
   color: var(--accent);
   font-weight: 600;
 }
+
+/* Long evidence belongs to the detail column, not the page scroll range. */
+@media (min-width: 961px) {
+  .atlas article {
+    contain: size;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    border-left: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--scene-height) + 160px);
+  }
+  /* Different legends can wrap below the chart. Align the actions to the
+     plot plus its toolbar, scope and one line of help. */
+  .atlas .canvas:not([data-full="true"]) {
+    box-shadow: inset -1px 0 var(--rule);
+  }
+  .atlas article > * {
+    flex-shrink: 0;
+  }
+  .atlas article:has(aside) > :not(aside, .actions) {
+    display: none;
+  }
+  .atlas article aside {
+    order: -1;
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 0 4px 0 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    border: 0;
+  }
+  .atlas article .actions {
+    display: flex;
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+    margin-block: auto 0;
+    padding: 12px 0 0;
+  }
+}
+article .actions {
+  scroll-margin-top: 64px;
+}

@@ -64,8 +64,11 @@ main .quick[data-marked] button[aria-pressed="true"] {
 .chart-scope #spin {
   order: 2;
 }
+main .atlas {
+  --scene-height: clamp(500px, 59svh, 740px);
+}
 main .atlas .canvas:not([data-full="true"]) #scene {
-  height: clamp(500px, 59svh, 740px);
+  height: var(--scene-height);
 }
 @media (max-width: 960px) {
   main .atlas .canvas:not([data-full="true"]) #scene {
@@ -139,12 +142,12 @@ main .atlas .canvas:not([data-full="true"]) #scene {
     }
   }
   .records details[open] > :not(summary) {
-    animation: enter-view 0.18s var(--ease-out);
+    animation: enter-view 160ms var(--ease-out);
   }
   @keyframes enter-view {
     from {
-      opacity: 0;
-      translate: 0 4px;
+      opacity: 0.85;
+      translate: 0 2px;
     }
   }
   @supports (interpolate-size: allow-keywords) {
@@ -203,15 +206,17 @@ main .atlas .canvas:not([data-full="true"]) #scene {
 :root[data-ct-transition]::view-transition {
   pointer-events: none;
 }
+/* The tour spans both columns. Blend the workspace as a single surface so
+   the previous sidebar never floats above the new player. */
+:root[data-ct-transition="layout"] main > section {
+  view-transition-name: ct-workspace;
+}
+::view-transition-group(ct-workspace),
 ::view-transition-group(ct-detail),
 ::view-transition-group(ct-scene) {
   animation: none;
 }
-::view-transition-new(ct-detail),
-::view-transition-new(ct-scene) {
-  animation: none;
-  mix-blend-mode: normal;
-}
+::view-transition-old(ct-workspace),
 ::view-transition-old(ct-detail),
 ::view-transition-old(ct-scene) {
   z-index: 1;
@@ -232,4 +237,32 @@ main .atlas .canvas:not([data-full="true"]) #scene {
   to {
     opacity: 0;
   }
+}
+
+/* Use the graph column's dimensions for the tour tabs at every breakpoint. */
+.canvas .chart-toolbar {
+  container-type: inline-size;
+}
+.reset-chart[aria-hidden="true"] {
+  visibility: hidden;
+}
+main:not(.theater) .cinema .canvas:not([data-full="true"]) .chart-toolbar {
+  box-sizing: border-box;
+  width: min(67%, 100% - 340px);
+  padding: 18px 18px 9px;
+  border: 0;
+}
+main:not(.theater) .cinema .canvas:not([data-full="true"]) .view-switch {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+@media (max-width: 960px) {
+  main:not(.theater) .cinema .canvas:not([data-full="true"]) .chart-toolbar {
+    width: 100%;
+    padding: 12px 12px 9px;
+  }
+}
+.film .spotlight,
+.film .evidence-rows > div[data-focus="now"] :is(a, span) {
+  animation: none;
 }
