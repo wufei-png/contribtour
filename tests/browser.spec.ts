@@ -617,7 +617,7 @@ test("icon controls keep accessible names, hints and keyboard transport", async 
   const buttons = page.locator(
     "button.icon-btn:visible, a.icon-btn:visible, [data-view]",
   );
-  expect(await buttons.count()).toBeGreaterThan(10);
+  await expect.poll(() => buttons.count()).toBeGreaterThan(10);
   for (const b of await buttons.all())
     await expect(b).toHaveAccessibleName(/.+/);
   await page.locator(".controls .play").hover();
