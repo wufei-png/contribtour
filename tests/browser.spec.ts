@@ -1708,3 +1708,33 @@ test("chart changes keep the incoming panel and sunburst painted on every frame"
     "true",
   );
 });
+
+test("a late chart cannot move the return button between press and release", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/echarts.min.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/preview/#lang=en&view=path");
+  await page.locator(".actions button").nth(1).click();
+  const back = page.getByText("Back to tour", { exact: true });
+  await expect(back).toBeVisible();
+  await page.locator("[data-view=sun]").click();
+  await expect(page.locator(".chart-wait")).toBeVisible();
+  await back.hover();
+  await page.mouse.down();
+  release();
+  await page.waitForFunction(() => !!(window as any).echarts);
+  await expect(page.locator("[data-view=path]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.mouse.up();
+  await expect(page.locator("aside")).toHaveCount(0);
+  await expect(page.locator(".chart-wait")).toHaveCount(0);
+});

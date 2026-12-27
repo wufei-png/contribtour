@@ -53,6 +53,27 @@ export function useViewSwitch(route: URLSearchParams) {
       token.current++;
     };
   }, [route]);
+  // A renderer can become ready between pointerdown and click. Cancel the
+  // pending switch before it can move the control the reader is pressing.
+  useLayoutEffect(() => {
+    function interrupt(event: Event) {
+      if (
+        !(event.target instanceof Element) ||
+        !event.target.closest(
+          "button,a,input,select,textarea,summary,[role=button]",
+        )
+      )
+        return;
+      token.current++;
+      wait("");
+    }
+    document.addEventListener("pointerdown", interrupt, true);
+    document.addEventListener("click", interrupt, true);
+    return () => {
+      document.removeEventListener("pointerdown", interrupt, true);
+      document.removeEventListener("click", interrupt, true);
+    };
+  }, []);
   // Keep the outgoing pixels over the already opaque next view. The document
   // and toolbar stay live, and a newer intent can supersede a delayed snapshot.
   function transition(scope: "detail" | "both", commit: () => void) {
