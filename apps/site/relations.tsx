@@ -6,12 +6,14 @@ import { key, type Activity } from "../../packages/core/index.ts";
 export function Network({
   rows,
   user,
+  selected,
   pick,
   focus,
   zh,
 }: {
   rows: Activity[];
   user: string;
+  selected: string;
   pick: (id: string) => void;
   focus: (actor: string) => void;
   zh: boolean;
@@ -110,6 +112,7 @@ export function Network({
       <button
         key={r.id}
         className="connection"
+        aria-current={selected === r.id}
         {...events(r.id)}
         style={{ top: y(i, items.length) + "%" }}
         data-dim={!!hot && r.id !== hot && !linked.some(([n]) => n === hot)}

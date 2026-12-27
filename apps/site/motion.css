@@ -164,3 +164,27 @@ main .atlas .canvas:not([data-full="true"]) #scene {
     }
   }
 }
+.chart-details {
+  display: none;
+}
+@media (max-width: 960px) {
+  .chart-scope .chart-details {
+    display: inline-flex;
+    order: 3;
+    flex: none;
+    min-height: 36px;
+    align-items: center;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--tint);
+    border: 0;
+  }
+  .chart-scope:has(.chart-details) .scope-label small {
+    display: none;
+  }
+}
+.people .connection[aria-current="true"] {
+  color: var(--accent);
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--accent);
+}

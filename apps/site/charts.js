@@ -124,7 +124,8 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
         : pack(groups, aspect);
   const nodes = [],
     links = [];
-  const active = new Set([selected]);
+  const parents = new Map();
+  const pairs = [];
   const ids = new Set(groups.flatMap(([, rows]) => rows.map((i) => i.id)));
   if (!repo)
     nodes.push({
@@ -163,7 +164,7 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
     });
     if (!repo) links.push({ source: "author", target: id, main: true });
     if (aggregate) {
-      if (rows.some((row) => row.id === selected)) active.add(id);
+      for (const row of rows) parents.set(row.id, id);
       return;
     }
     // Place connected pairs next to each other in the focused view.
@@ -194,29 +195,41 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
         type: item.kind,
         state: item.state,
         info: describe(item, chinese()),
-        label: repo || (space && item.id === selected) ? "#" + item.number : "",
+        number: item.number,
+        label: repo ? "#" + item.number : "",
       });
       links.push({ source: id, target: item.id });
       for (const target of item.targets || []) {
         if (!ids.has(target)) continue;
         links.push({ source: item.id, target, pair: true });
-        if (item.id === selected) active.add(target);
-        if (target === selected) active.add(item.id);
+        pairs.push([item.id, target]);
       }
     });
   });
-  for (const node of nodes) {
-    node.active = active.has(node.id);
-    node.color =
-      node.type === "author"
-        ? theme.ink
-        : node.type === "repo"
-          ? node.active
-            ? theme.accent
-            : theme.soft
-          : status(node.state)[0];
+  function select(id) {
+    if (id && !ids.has(id)) return false;
+    const active = new Set([id, parents.get(id)]);
+    for (const [a, b] of pairs) {
+      if (a === id) active.add(b);
+      if (b === id) active.add(a);
+    }
+    for (const node of nodes) {
+      if (space && !repo && node.number)
+        node.label = node.id === id ? "#" + node.number : "";
+      node.active = active.has(node.id);
+      node.color =
+        node.type === "author"
+          ? theme.ink
+          : node.type === "repo"
+            ? node.active
+              ? theme.accent
+              : theme.soft
+            : status(node.state)[0];
+    }
+    return true;
   }
-  return { nodes, links, aggregate };
+  select(selected);
+  return { nodes, links, aggregate, select };
 }
 
 function mapChart(mount, graph, pick, repo, theme, camera) {
@@ -351,11 +364,24 @@ function mapChart(mount, graph, pick, repo, theme, camera) {
     mount.style.cursor = "";
     cy.elements(".fade, .hot").removeClass("fade hot");
   });
-  return () => {
-    observer.disconnect();
-    camera.size = size;
-    camera.viewport = { zoom: cy.zoom(), pan: { ...cy.pan() } };
-    cy.destroy();
+  return {
+    select(id) {
+      if (!graph.select(id)) return false;
+      cy.batch(() => {
+        for (const n of graph.nodes) {
+          const node = cy.getElementById(n.id);
+          node.toggleClass("active", n.active);
+          if (n.type === "repo") node.data("color", n.color);
+        }
+      });
+      return true;
+    },
+    dispose() {
+      observer.disconnect();
+      camera.size = size;
+      camera.viewport = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+      cy.destroy();
+    },
   };
 }
 
@@ -479,6 +505,7 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
   chart.setOption({
     animation: !motion.matches,
     animationDuration: 230,
+    animationDurationUpdate: 0,
     animationEasing: "cubicOut",
     textStyle: { fontFamily: theme.font },
     series: [
@@ -488,7 +515,7 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
         nodeClick: false,
         label: { show: false },
         emphasis: { focus: "ancestor" },
-        blur: { itemStyle: { opacity: 0.4 } },
+        blur: { itemStyle: { opacity: 0.68 } },
         itemStyle: { borderColor: theme.paper, borderWidth: 2 },
         levels: [{}, { radius: ["42%", "70%"] }, { radius: ["70%", "95%"] }],
         data,
@@ -496,6 +523,33 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
     ],
   });
   const buttons = new Map();
+  const byRecord = new Map();
+  // Moving between adjacent rows in the same group should not pulse the ring.
+  let highlighted;
+  function preview(group, amount) {
+    if (group !== highlighted) {
+      if (highlighted)
+        chart.dispatchAction({
+          type: "downplay",
+          seriesIndex: 0,
+          name: highlighted,
+        });
+      if (group)
+        chart.dispatchAction({
+          type: "highlight",
+          seriesIndex: 0,
+          name: group,
+        });
+      highlighted = group;
+    }
+    if (group)
+      show(amount, single ? group + " · " + percent(amount) : percent(amount));
+    else show();
+  }
+  list.onmouseleave = () => preview();
+  list.onfocusout = (e) => {
+    if (!list.contains(e.relatedTarget)) preview();
+  };
   const entries = single ? all.map((r) => [r.id, [r]]) : groups;
   entries.forEach(([id, rows], i) => {
     const row = rows[0],
@@ -521,17 +575,11 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
     );
     button.onclick = () => pick(id);
     const group = single ? kind(row) : parts[Math.min(i, limit)][0];
-    function highlight(on) {
-      chart.dispatchAction({
-        type: on ? "highlight" : "downplay",
-        seriesIndex: 0,
-        name: group,
-      });
-      if (on) show(rows.length, percent(rows.length));
-      else show();
-    }
-    button.onmouseenter = button.onfocus = () => highlight(true);
-    button.onmouseleave = button.onblur = () => highlight(false);
+    const amount = single
+      ? data.find((part) => part.name === group).amount
+      : rows.length;
+    button.onmouseenter = button.onfocus = () => preview(group, amount);
+    for (const r of rows) byRecord.set(r.id, button);
     buttons.set(id, button);
     list.append(button);
   });
@@ -556,16 +604,39 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
   list.scrollTop = camera.scrollTop ?? 0;
   const observer = new ResizeObserver(() => chart.resize());
   observer.observe(plot);
-  return () => {
-    observer.disconnect();
-    camera.scrollTop = list.scrollTop;
-    chart.dispose();
+  return {
+    select(id) {
+      byRecord.get(selected)?.setAttribute("aria-current", "false");
+      byRecord.get(id)?.setAttribute("aria-current", "true");
+      let changed = false;
+      for (const part of data)
+        for (const segment of part.children) {
+          if (
+            !segment.record ||
+            (segment.record !== selected && segment.record !== id)
+          )
+            continue;
+          const active = segment.record === id;
+          segment.itemStyle.borderWidth = active ? 2 : 1;
+          segment.itemStyle.borderColor = active ? theme.ink : theme.paper;
+          changed = true;
+        }
+      selected = id;
+      if (changed) chart.setOption({ series: [{ data }] });
+      return true;
+    },
+    dispose() {
+      observer.disconnect();
+      camera.scrollTop = list.scrollTop;
+      chart.dispose();
+    },
   };
 }
 
 function spaceChart(mount, data, pick, repo, theme, camera) {
   mount.classList.add("cosmos");
   const spin = document.querySelector("#spin");
+  const nodeSize = (n) => Math.pow(n.size * (n.active ? 0.9 : 0.59), 3);
   const graph = new window.ForceGraph3D(mount, {
     controlType: "orbit",
     rendererConfig: { alpha: true, antialias: true },
@@ -578,7 +649,7 @@ function spaceChart(mount, data, pick, repo, theme, camera) {
     .nodeColor("color")
     .nodeOpacity(1)
     .nodeResolution(16)
-    .nodeVal((n) => Math.pow(n.size * (n.active ? 0.9 : 0.59), 3))
+    .nodeVal(nodeSize)
     .nodeRelSize(1)
     .linkColor((l) =>
       l.pair ? theme.accent : l.main ? theme.soft : theme.line,
@@ -632,27 +703,31 @@ function spaceChart(mount, data, pick, repo, theme, camera) {
     rotate(false);
     tooltip();
   });
-  const labels = data.nodes
-    .filter(
-      (n) => n.label && (n.type === "repo" || n.type === "author" || n.active),
-    )
-    .sort((a, b) => Number(b.active) - Number(a.active))
-    .slice(0, repo ? 5 : 9)
-    .map((n) => {
-      const label = document.createElement("span");
-      label.className = "tag";
-      label.textContent = n.label;
-      if (n.active) label.classList.add("selected-tag");
-      mount.append(label);
-      return { n, label, width: label.offsetWidth };
-    });
+  const makeLabels = () =>
+    data.nodes
+      .filter(
+        (n) =>
+          n.label && (n.type === "repo" || n.type === "author" || n.active),
+      )
+      .sort((a, b) => Number(b.active) - Number(a.active))
+      .slice(0, repo ? 5 : 9)
+      .map((n) => {
+        const label = document.createElement("span");
+        label.className = "tag";
+        label.textContent = n.label;
+        if (n.active) label.classList.add("selected-tag");
+        mount.append(label);
+        return { n, label, width: label.offsetWidth };
+      });
   const glow = document.createElement("canvas");
   glow.className = "glow";
   mount.append(glow);
   const ctx = glow.getContext("2d");
-  const stars = data.nodes.filter(
-    (n) => n.type === "repo" || n.type === "author" || n.active,
-  );
+  let labels = makeLabels();
+  const stars = () =>
+    data.nodes.filter(
+      (n) => n.type === "repo" || n.type === "author" || n.active,
+    );
 
   function track() {
     if (
@@ -663,7 +738,7 @@ function spaceChart(mount, data, pick, repo, theme, camera) {
       glow.height = mount.clientHeight;
     }
     ctx.clearRect(0, 0, glow.width, glow.height);
-    for (const n of stars) {
+    for (const n of stars()) {
       const { x, y } = graph.graph2ScreenCoords(n.x, n.y, n.z);
       const r = n.size * (n.type === "author" ? 3.5 : 1.8);
       const light = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -734,20 +809,30 @@ function spaceChart(mount, data, pick, repo, theme, camera) {
     graph.width(mount.clientWidth).height(mount.clientHeight);
   });
   observer.observe(mount);
-  return () => {
-    scene.onAfterRender = previous;
-    observer.disconnect();
-    camera.size = size;
-    camera.position = graph.cameraPosition();
-    camera.target = controls.target.clone();
+  return {
+    select(id) {
+      if (!data.select(id)) return false;
+      graph.nodeVal((n) => nodeSize(n));
+      for (const { label } of labels) label.remove();
+      labels = makeLabels();
+      world = undefined;
+      return true;
+    },
+    dispose() {
+      scene.onAfterRender = previous;
+      observer.disconnect();
+      camera.size = size;
+      camera.position = graph.cameraPosition();
+      camera.target = controls.target.clone();
 
-    motion.removeEventListener("change", stop);
-    spin.onclick = null;
-    mount.classList.remove("cosmos");
-    graph.pauseAnimation();
-    graph._destructor();
-    graph.renderer().dispose();
-    graph.renderer().forceContextLoss();
+      motion.removeEventListener("change", stop);
+      spin.onclick = null;
+      mount.classList.remove("cosmos");
+      graph.pauseAnimation();
+      graph._destructor();
+      graph.renderer().dispose();
+      graph.renderer().forceContextLoss();
+    },
   };
 }
 export function render(
@@ -763,18 +848,31 @@ export function render(
   tip = document.querySelector("#tip");
   tip.hidden = true;
   const theme = canvasTheme(mount);
-  if (view === "sun")
-    return sunChart(mount, groups, pick, selected, theme, camera);
-  const data = network(
-    groups,
-    repo,
-    selected,
-    mount.clientWidth / mount.clientHeight,
-    view === "space",
-    theme,
-    aggregate,
-  );
-  return view === "map"
-    ? mapChart(mount, data, pick, repo, theme, camera)
-    : spaceChart(mount, data, pick, repo, theme, camera);
+  const data =
+    view === "sun"
+      ? null
+      : network(
+          groups,
+          repo,
+          selected,
+          mount.clientWidth / mount.clientHeight,
+          view === "space",
+          theme,
+          aggregate,
+        );
+  const chart =
+    view === "sun"
+      ? sunChart(mount, groups, pick, selected, theme, camera)
+      : view === "map"
+        ? mapChart(mount, data, pick, repo, theme, camera)
+        : spaceChart(mount, data, pick, repo, theme, camera);
+  return {
+    dispose: chart.dispose,
+    select(id) {
+      if (id === selected) return true;
+      if (!chart.select(id)) return false;
+      selected = id;
+      return true;
+    },
+  };
 }

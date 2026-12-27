@@ -508,20 +508,22 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       auto,
     );
   }
-  function inspect(id: string) {
+  function revealDetails() {
+    const details = document.querySelector<HTMLElement>("article aside");
+    details?.focus({ preventScroll: true });
+    details?.scrollIntoView({ block: "start" });
+  }
+  function inspect(id: string, fromChart = false) {
+    if (panel === "proof" && read("item") === id) return;
     remember();
     play(false);
     setPanel("proof");
     change({ item: id });
-    if (!document.fullscreenElement)
-      requestAnimationFrame(() =>
-        document
-          .querySelector("article aside")
-          ?.scrollIntoView({ block: "start" }),
-      );
+    if (!fromChart && !document.fullscreenElement)
+      requestAnimationFrame(revealDetails);
   }
   function pick(id: string) {
-    if (get(id)) inspect(id);
+    if (get(id)) inspect(id, true);
     else {
       play(false);
       change({
@@ -609,11 +611,27 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       .map(read),
     pins,
   ]);
+  const [generation, rebuild] = useState(0);
+  const chartProof =
+    panel === "proof" &&
+    !!read("item") &&
+    ["map", "sun", "people", "space"].includes(view);
+  React.useLayoutEffect(() => {
+    if (chartProof)
+      document.querySelector("article.record-focus")?.scrollTo(0, 0);
+  }, [chartProof, current?.id]);
+  const renderer = useRef<ReturnType<typeof render> | null>(null);
+  const mounted = !home && !records && !explore && !reading;
+  // Renderer callbacks outlive the route that created them.
+  const onPick = React.useEffectEvent(pick);
+  const syncSelection = React.useEffectEvent(() => {
+    if (renderer.current?.select(current?.id || "") === false)
+      rebuild((n) => n + 1);
+  });
   useEffect(() => {
     const target = mount.current;
     if (!target) return;
-    let closed = false,
-      cleanup: (() => void) | undefined;
+    let closed = false;
     fail(false);
     target.replaceChildren();
     target.removeAttribute("aria-busy");
@@ -693,16 +711,17 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         cameras.current.set(sceneKey, camera);
         if (cameras.current.size > 16)
           cameras.current.delete(cameras.current.keys().next().value!);
-        cleanup = render(
+        renderer.current = render(
           view,
           target,
           graph,
           focus,
           current?.id || "",
-          pick,
+          onPick,
           aggregate,
           camera,
         );
+        syncSelection();
         if (motionAllowed())
           target.animate([{ opacity: 0.18 }, { opacity: 1 }], {
             duration: 170,
@@ -717,12 +736,16 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       });
     return () => {
       closed = true;
-      cleanup?.();
+      renderer.current?.dispose();
+      renderer.current = null;
       const tip = document.querySelector<HTMLElement>("#tip");
       if (tip) tip.hidden = true;
       target.replaceChildren();
     };
-  }, [url, pins]);
+  }, [sceneKey, mounted, zh, generation]);
+  useEffect(() => {
+    syncSelection();
+  }, [current?.id]);
   function download() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
@@ -1212,7 +1235,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         >
           <article
             className={
-              panel === "proof" && current.id !== item.id && view !== "focus"
+              chartProof ||
+              (panel === "proof" && current.id !== item.id && view !== "focus")
                 ? "record-focus"
                 : ""
             }
@@ -1601,8 +1625,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               </div>
             )}
             {panel && (view !== "focus" || !!graphRows.length) && (
-              <aside>
-                {(view === "focus" ||
+              <aside tabIndex={-1}>
+                {(chartProof ||
+                  view === "focus" ||
                   panel !== "proof" ||
                   current.id === item.id ||
                   saved.current !== position.current - 1) && (
@@ -2040,6 +2065,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     onClick={() => {
                       pin([]);
                       cameras.current.clear();
+                      rebuild((n) => n + 1);
                       selectNode(new Map());
                       change(clear);
                     }}
@@ -2122,6 +2148,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     </select>
                   </label>
                 )}
+                {chartProof && !screen.full && !overviewMap && (
+                  <button className="chart-details" onClick={revealDetails}>
+                    #{current.number} {t("Details", "详情")} ↓
+                  </button>
+                )}
                 {overviewMap && (
                   <div className="map-summary">
                     <small>
@@ -2151,7 +2182,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 <div ref={mount} id="stage" />
                 {view === "focus" && !!graphRows.length && (
                   <EvidenceGraph
-                    key={current.id}
                     item={current}
                     zh={zh}
                     focus={node}
@@ -2187,7 +2217,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   <Network
                     rows={graphRows}
                     user={d.user}
-                    pick={inspect}
+                    selected={current.id}
+                    pick={pick}
                     focus={(actor) => change({ actor })}
                     zh={zh}
                   />
@@ -2206,7 +2237,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                       : t("No results", "暂无结果")}
                     <button
                       onClick={() => {
-                        if (error) setUrl(new URLSearchParams(url));
+                        if (error) rebuild((n) => n + 1);
                         else {
                           pin([]);
                           change(clear);

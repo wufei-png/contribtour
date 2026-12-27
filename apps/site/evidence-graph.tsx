@@ -222,6 +222,7 @@ export function EvidenceGraph({
   const container = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
   const [preview, peek] = useState("");
+  useLayoutEffect(() => peek(""), [item.id]);
   useLayoutEffect(() => {
     const el = container.current!;
     const resize = () => setWide(el.clientWidth >= 680);

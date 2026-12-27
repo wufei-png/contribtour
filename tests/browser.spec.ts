@@ -1564,3 +1564,55 @@ test("3D starts still, respects changes in motion preference and survives a retu
   await expect(page.locator(".tag:visible").first()).toBeVisible();
   await expect(spin).toHaveAttribute("aria-pressed", "false");
 });
+
+test("switching sunburst records preserves the canvas, list, focus and reading position", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/preview/#view=sun&lang=en&repo=relay%2Friver");
+  const rows = page.locator(".sun-list button");
+  const canvas = await page.locator(".sun-plot canvas").first().elementHandle();
+  const list = await page.locator(".sun-list").elementHandle();
+  const position = () =>
+    page.evaluate(() => [
+      scrollY,
+      document.querySelector(".sun-list")!.scrollTop,
+    ]);
+  await rows.nth(1).focus();
+  const start = await position();
+  for (const i of [1, 2, 1]) {
+    const row = rows.nth(i);
+    await row.focus();
+    const number = await row.locator("span").innerText();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".selected-record")).toContainText(
+      number.split(" · ")[0],
+    );
+    await expect(row).toHaveAttribute("aria-current", "true");
+    await expect(row).toBeFocused();
+    expect(await canvas!.evaluate((el) => el.isConnected)).toBe(true);
+    expect(await list!.evaluate((el) => el.isConnected)).toBe(true);
+    expect(await position()).toEqual(start);
+  }
+  await page.goBack();
+  await expect(rows.nth(2)).toHaveAttribute("aria-current", "true");
+  expect(await canvas!.evaluate((el) => el.isConnected)).toBe(true);
+  if (page.viewportSize()!.width <= 960) {
+    await page.locator(".chart-details").click();
+    await expect(page.locator("article aside")).toBeFocused();
+    await expect(page.locator(".selected-record")).toBeInViewport();
+  }
+});
+
+test("opening and closing evidence leaves the map mounted", async ({
+  page,
+}) => {
+  await page.goto("/preview/#view=map&lang=en");
+  const canvas = await page.locator("#stage canvas").first().elementHandle();
+  await page.getByRole("button", { name: "Evidence", exact: true }).click();
+  await expect(page.locator("aside")).toBeVisible();
+  expect(await canvas!.evaluate((el) => el.isConnected)).toBe(true);
+  await page.goBack();
+  await expect(page.locator("aside")).toHaveCount(0);
+  expect(await canvas!.evaluate((el) => el.isConnected)).toBe(true);
+});

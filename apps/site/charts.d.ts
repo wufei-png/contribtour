@@ -11,4 +11,4 @@ export function render(
   pick: (id: string) => void,
   aggregate?: boolean,
   camera?: object,
-): () => void;
+): { dispose: () => void; select: (id: string) => boolean };
