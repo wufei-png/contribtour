@@ -82,6 +82,8 @@ import "./style.css";
 import "./portfolio.css";
 import "./graph.css";
 import "./cinema.css";
+import "./motion.css";
+import { useMarker, useViewSwitch, motionAllowed } from "./motion.ts";
 
 const viewIcons = [Waypoints, Graph, Orbit, ChartPie, Route, Users];
 const query = () => new URLSearchParams(location.hash.slice(1));
@@ -93,6 +95,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   ).LanguageModel;
   const [url, setUrl] = useState(query),
     [limit, more] = useState(150);
+  useMarker(url, screen.full);
+  const { pending, switchTo } = useViewSwitch(url);
   const [running, play] = useState(false),
     [speed, rate] = useState(1),
     [elapsed, seek] = useState(0);
@@ -600,6 +604,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       cleanup: (() => void) | undefined;
     fail(false);
     target.replaceChildren();
+    target.removeAttribute("aria-busy");
     const spin = document.querySelector<HTMLButtonElement>("#spin")!;
     spin.hidden = true;
     const visible = pins.length
@@ -659,22 +664,32 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             })),
       ];
     });
+    target.setAttribute("aria-busy", "true");
     engines[view]
       .load()
       .then(() => {
-        if (!closed)
-          cleanup = render(
-            view,
-            target,
-            graph,
-            focus,
-            current?.id || "",
-            pick,
-            aggregate,
-          );
+        if (closed) return;
+        target.removeAttribute("aria-busy");
+        cleanup = render(
+          view,
+          target,
+          graph,
+          focus,
+          current?.id || "",
+          pick,
+          aggregate,
+        );
+        if (motionAllowed())
+          target.animate([{ opacity: 0.18 }, { opacity: 1 }], {
+            duration: 170,
+            easing: "ease-out",
+          });
       })
       .catch(() => {
-        if (!closed) fail(true);
+        if (!closed) {
+          target.removeAttribute("aria-busy");
+          fail(true);
+        }
       });
     return () => {
       closed = true;
@@ -1920,8 +1935,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           </article>
           {!reading && (
             <div className="canvas" ref={screen.ref} data-full={screen.full}>
-              <div className="row">
-                <div>
+              <div className="row chart-toolbar">
+                <div className="view-switch" aria-busy={!!pending}>
                   {[
                     "focus",
                     "map",
@@ -1957,24 +1972,30 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                         aria-pressed={view === v}
                         key={v}
                         data-view={v}
+                        data-pending={pending === v}
                         onClick={() => {
                           play(false);
-                          if (
-                            view === "focus" &&
-                            v === "path" &&
-                            graphRows.length
-                          ) {
-                            const tour = cases.get(current.id)!;
-                            jump(
-                              tour,
-                              tour.steps.findIndex((s) => s.ref === current.id),
-                              false,
-                              false,
-                              "stage",
-                            );
-                            return;
-                          }
-                          change({ view: v, read: "" });
+                          void switchTo(v, () => {
+                            if (v === view) return;
+                            if (
+                              view === "focus" &&
+                              v === "path" &&
+                              graphRows.length
+                            ) {
+                              const tour = cases.get(current.id)!;
+                              jump(
+                                tour,
+                                tour.steps.findIndex(
+                                  (s) => s.ref === current.id,
+                                ),
+                                false,
+                                false,
+                                "stage",
+                              );
+                              return;
+                            }
+                            change({ view: v, read: "" });
+                          });
                         }}
                       >
                         <Icon />
@@ -1983,14 +2004,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                     );
                   })}
                 </div>
-                <button
-                  className="icon-btn"
-                  id="spin"
-                  hidden
-                  {...hint(t("Rotate", "旋转"))}
-                >
-                  <Rotate3D />
-                </button>
                 {view !== "path" && (
                   <button
                     className="icon-btn"
@@ -2047,91 +2060,63 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   {t("Clear graph focus", "取消图谱聚焦")} ×
                 </button>
               )}
-              {overviewMap && (
-                <div className="map-summary">
-                  <small>
-                    {t("Repositories", "仓库")} · {Math.min(12, groups.size)} /{" "}
-                    {groups.size}
-                  </small>
-                  <button onClick={() => change({ dense: "1" })}>
-                    {t("Show records", "展开记录")}
-                  </button>
-                </div>
-              )}
-              {!overviewMap &&
-                ["map", "sun", "space", "people"].includes(view) && (
-                  <div className="legend">
-                    <div className="legend-line">
-                      <b>{t("Color", "颜色")}</b>
-                      {Object.entries(palette)
-                        .filter(
-                          ([code]) =>
-                            shownStates.has(code) ||
-                            (code === "UNKNOWN" &&
-                              [...shownStates].some(
-                                (k) => !Object.hasOwn(palette, k),
-                              )),
-                        )
-                        .map(([code, [color, en, cn]]) => (
-                          <span key={code} data-status={code}>
-                            <i style={{ background: color }} />
-                            {zh ? cn : en}
-                          </span>
-                        ))}
-                    </div>
-                    {view !== "people" && (
-                      <div className="legend-line">
-                        <b>{t("Shape", "形状")}</b>
-                        <span>● PR</span>
-                        <span>◆ Issue</span>
-                        <span>■ {t("Review", "评审")}</span>
-                        <span>
-                          {view === "sun"
-                            ? t("Inner ring · repos", "内圈为仓库")
-                            : view === "map"
-                              ? t("⬢ Repo", "⬢ 仓库")
-                              : t("Gray · repos", "灰色为仓库")}
-                        </span>
-                        {(view === "map" && !repo && groups.size > 1) ||
-                        filtered.length > 36 ||
-                        groups.size > 12 ? (
-                          <button
-                            onClick={() =>
-                              change({ dense: read("dense") ? "" : "1" })
-                            }
-                          >
-                            {read("dense")
-                              ? t("Simplify", "精简")
-                              : t("Show more", "展开更多")}
-                          </button>
-                        ) : null}
-                      </div>
-                    )}
+              <div className="chart-scope" hidden={view === "path"}>
+                <button
+                  className="icon-btn"
+                  id="spin"
+                  hidden
+                  {...hint(t("Rotate", "旋转"))}
+                >
+                  <Rotate3D />
+                </button>
+                {view === "focus" && !!graphRows.length && (
+                  <label className="graph-picker">
+                    <Waypoints />
+                    {t("Focus", "当前贡献")}
+                    <select
+                      aria-label={t("Contribution in focus", "当前贡献")}
+                      value={current.id}
+                      onChange={(e) => {
+                        setPanel("");
+                        saved.current = null;
+                        play(false);
+                        change({ item: e.target.value });
+                      }}
+                    >
+                      {graphRows.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {key(r)} · {r.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {overviewMap && (
+                  <div className="map-summary">
+                    <small>
+                      {t("Repositories", "仓库")} · {Math.min(12, groups.size)}{" "}
+                      / {groups.size}
+                    </small>
+                    <button onClick={() => change({ dense: "1" })}>
+                      {t("Show records", "展开记录")}
+                    </button>
                   </div>
                 )}
-              {view === "focus" && !!graphRows.length && (
-                <label className="graph-picker">
-                  <Waypoints />
-                  {t("Focus", "当前贡献")}
-                  <select
-                    aria-label={t("Contribution in focus", "当前贡献")}
-                    value={current.id}
-                    onChange={(e) => {
-                      setPanel("");
-                      saved.current = null;
-                      play(false);
-                      change({ item: e.target.value });
-                    }}
-                  >
-                    {graphRows.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {key(r)} · {r.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <div id="scene">
+                {view !== "focus" && !overviewMap && view !== "path" && (
+                  <div className="scope-label">
+                    <span>{repo || t("All repositories", "全部仓库")}</span>
+                    <small>
+                      {graphRows.length} {t("records", "条记录")}
+                    </small>
+                  </div>
+                )}
+              </div>
+              <div id="scene" data-view-name={view}>
+                {pending && (
+                  <span className="chart-wait" role="status">
+                    {t("Loading view…", "正在加载视图…")}
+                  </span>
+                )}
                 <div ref={mount} id="stage" />
                 {view === "focus" && !!graphRows.length && (
                   <EvidenceGraph key={current.id} item={current} zh={zh} />
@@ -2196,6 +2181,57 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   </p>
                 )}
               </div>
+              {!overviewMap &&
+                ["map", "sun", "space", "people"].includes(view) && (
+                  <div className="legend">
+                    <div className="legend-line">
+                      <b>{t("Color", "颜色")}</b>
+                      {Object.entries(palette)
+                        .filter(
+                          ([code]) =>
+                            shownStates.has(code) ||
+                            (code === "UNKNOWN" &&
+                              [...shownStates].some(
+                                (k) => !Object.hasOwn(palette, k),
+                              )),
+                        )
+                        .map(([code, [color, en, cn]]) => (
+                          <span key={code} data-status={code}>
+                            <i style={{ background: color }} />
+                            {zh ? cn : en}
+                          </span>
+                        ))}
+                    </div>
+                    {view !== "people" && (
+                      <div className="legend-line">
+                        <b>{t("Shape", "形状")}</b>
+                        <span>● PR</span>
+                        <span>◆ Issue</span>
+                        <span>■ {t("Review", "评审")}</span>
+                        <span>
+                          {view === "sun"
+                            ? t("Inner ring · repos", "内圈为仓库")
+                            : view === "map"
+                              ? t("⬢ Repo", "⬢ 仓库")
+                              : t("Gray · repos", "灰色为仓库")}
+                        </span>
+                        {(view === "map" && !repo && groups.size > 1) ||
+                        filtered.length > 36 ||
+                        groups.size > 12 ? (
+                          <button
+                            onClick={() =>
+                              change({ dense: read("dense") ? "" : "1" })
+                            }
+                          >
+                            {read("dense")
+                              ? t("Simplify", "精简")
+                              : t("Show more", "展开更多")}
+                          </button>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                )}
               <small>
                 {view === "path"
                   ? null

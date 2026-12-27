@@ -1444,3 +1444,46 @@ test("repository overview defers the record graph and status legend", async ({
   await expect(page.locator(".legend")).toBeVisible();
   await expect(page.locator("#stage canvas").first()).toBeVisible();
 });
+
+test("chart switching keeps the canvas anchored and ignores superseded requests", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/echarts.min.js", async (r) => {
+    await held;
+    await r.continue();
+  });
+  await page.goto("/preview/#view=focus&lang=en");
+  const tab = (v: string) => page.locator('[data-view="' + v + '"]');
+  await page.locator("[data-node=center]").waitFor();
+  const box = () =>
+    page
+      .locator("#scene")
+      .evaluate((el) => [el.getBoundingClientRect().top, el.clientHeight]);
+  const initial = await box();
+  await tab("sun").click();
+  await expect(page.locator(".chart-wait")).toBeVisible();
+  await expect(page.locator("[data-node=center]")).toBeVisible();
+  await tab("people").click();
+  release();
+  await page.waitForFunction(() => !!(window as any).echarts);
+  await expect(tab("people")).toHaveAttribute("aria-pressed", "true");
+  for (const view of ["people", "map", "sun", "focus"]) {
+    await tab(view).click();
+    await expect(tab(view)).toHaveAttribute("aria-pressed", "true");
+    expect(await box()).toEqual(initial);
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await tab("people").click();
+  await expect(page.locator(".view-switch")).toHaveAttribute("data-marked", "");
+  expect(
+    await page
+      .locator(".view-switch")
+      .evaluate((el) => getComputedStyle(el, "::before").transitionDuration),
+  ).toBe("0s");
+});
