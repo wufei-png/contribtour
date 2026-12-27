@@ -675,7 +675,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   ? rows
                   : members.map((x) => ({
                       ...x,
-                      related: [],
                       targets: x.issues
                         .filter((e) => e.direct)
                         .map((e) => all.find((a) => key(a) === e.name)?.id)
@@ -719,6 +718,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     return () => {
       closed = true;
       cleanup?.();
+      const tip = document.querySelector<HTMLElement>("#tip");
+      if (tip) tip.hidden = true;
       target.replaceChildren();
     };
   }, [url, pins]);

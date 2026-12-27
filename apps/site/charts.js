@@ -174,7 +174,9 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
       if (repo)
         sorted.push(
           ...rows.filter(
-            (r) => item.related.includes(r.id) && !sorted.includes(r),
+            (r) =>
+              (item.targets.includes(r.id) || r.targets.includes(item.id)) &&
+              !sorted.includes(r),
           ),
         );
     }
@@ -357,7 +359,7 @@ function mapChart(mount, graph, pick, repo, theme, camera) {
   };
 }
 
-function sunChart(mount, groups, pick, selected, theme) {
+function sunChart(mount, groups, pick, selected, theme, camera) {
   const zh = chinese(),
     single = groups.length === 1;
   const all = groups.flatMap(([, rows]) => rows);
@@ -551,10 +553,12 @@ function sunChart(mount, groups, pick, selected, theme) {
     tooltip();
     show();
   });
+  list.scrollTop = camera.scrollTop ?? 0;
   const observer = new ResizeObserver(() => chart.resize());
   observer.observe(plot);
   return () => {
     observer.disconnect();
+    camera.scrollTop = list.scrollTop;
     chart.dispose();
   };
 }
@@ -682,8 +686,17 @@ function spaceChart(mount, data, pick, repo, theme, camera) {
     }
     const occupied = [];
     for (const { n, label, width } of labels) {
-      const { x, y } = graph.graph2ScreenCoords(n.x, n.y, n.z);
+      const point = graph.graph2ScreenCoords(n.x, n.y, n.z);
+      const y = point.y;
+      const x = n.active
+        ? Math.max(
+            width / 2 + 4,
+            Math.min(mount.clientWidth - width / 2 - 4, point.x),
+          )
+        : point.x;
       label.hidden =
+        point.x < 0 ||
+        point.x > mount.clientWidth ||
         x < width / 2 + 4 ||
         x + width / 2 + 4 > mount.clientWidth ||
         y < 0 ||
@@ -750,7 +763,8 @@ export function render(
   tip = document.querySelector("#tip");
   tip.hidden = true;
   const theme = canvasTheme(mount);
-  if (view === "sun") return sunChart(mount, groups, pick, selected, theme);
+  if (view === "sun")
+    return sunChart(mount, groups, pick, selected, theme, camera);
   const data = network(
     groups,
     repo,

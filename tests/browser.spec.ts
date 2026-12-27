@@ -1528,9 +1528,17 @@ test("sunburst totals include the long tail and expose every repository by keybo
   const rows = page.locator(".sun-list button");
   await expect(rows).toHaveCount(50);
   await rows.last().focus();
+  const scroll = () => page.locator(".sun-list").evaluate((el) => el.scrollTop);
+  await expect.poll(scroll).toBeGreaterThan(0);
+  const before = await scroll();
   await expect(page.locator(".sun-count b")).toHaveText("1");
   await page.keyboard.press("Enter");
   await expect(page.locator(".scope-label")).toContainText("extra/project-44");
+  await expect(rows).toHaveCount(1);
+  await page.goBack();
+  await expect(rows).toHaveCount(50);
+  await expect.poll(scroll).toBe(before);
+  await rows.last().click();
   await expect(rows).toHaveCount(1);
   await rows.first().click();
   await expect(page.locator(".selected-record")).toContainText(
