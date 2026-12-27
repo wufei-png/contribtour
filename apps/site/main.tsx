@@ -390,7 +390,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     if (!replace) {
       if (reading && frames.current[position.current])
         frames.current[position.current].readerOffset =
-          document.querySelector(".case-reader")?.scrollTop ?? 0;
+          window.scrollY;
       frames.current.length = position.current + 1;
       position.current++;
     }
@@ -447,9 +447,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       false,
       "read",
     );
-    requestAnimationFrame(() =>
-      document.querySelector("section")?.scrollIntoView({ block: "start" }),
-    );
+    requestAnimationFrame(() => window.scrollTo(0, 0));
   }
   function jump(
     tour: Tour,
@@ -551,9 +549,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       setUrl(query());
       if (prev?.readerOffset)
         requestAnimationFrame(() =>
-          document
-            .querySelector(".case-reader")
-            ?.scrollTo(0, prev.readerOffset),
+          window.scrollTo(0, prev.readerOffset),
         );
     }
     window.addEventListener("popstate", back);
@@ -1095,7 +1091,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   ? t("Compare", "对比")
                   : theater
                     ? caseTitle(doc, zh)
-                    : repo || q || t("Explore", "贡献探索")}
+                    : reading ? t("Case","案例") : records ? t("All records","全部记录") : repo || q || t("Explore", "贡献探索")}
           </span>
           {position.current > 0 && (
             <small>
@@ -1123,7 +1119,33 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               : ""
           }
         >
-          {view === "focus" ? (
+          {reading ? (
+            <div className="case-reader" key={doc.id}>
+              <div className="reader-meta">
+               {item.url ? <a href={item.url}>{key(item)} ↗</a> : <span>{item.repo} #{item.number}</span>}
+               <time>{item.date}</time>
+              </div>
+              <h2>{caseTitle(doc,zh)}</h2>
+              <div className="reader-tools">
+                {badge(item)}
+                <button className="play with-icon" disabled={changed} onClick={togglePlay}><Play/>{t("Play","播放")}</button>
+                <button className="with-icon" onClick={()=>navigate("map")}><Waypoints/>{t("Evidence map","工程图")}</button>
+                <button className="icon-btn" {...hint(t("Download Markdown","下载 Markdown"))} onClick={download}><FileDown/></button>
+              </div>
+              {doc.steps.map((s,i)=>{
+                const row=get(s.ref);
+                if(!row) return null;
+                const stale=outdated(s,row);
+                return <div className="chapter-line" key={s.id} id={"chapter-"+i}>
+                  <button disabled={stale} onClick={()=>{jump(doc,i,false,false,"stage");window.scrollTo(0,0)}}>
+                    <b><i>{String(i+1).padStart(2,"0")}</i>{chapter(s,row,zh)}</b>
+                    <span>{stale?t("Evidence changed · review required","证据已变化，需复核"):(zh && s.zh)||s.text}</span>
+                  </button>
+                  {s.source && <a href={s.source} target="_blank" rel="noreferrer" aria-label={t("Source for ","原始证据 · ")+chapter(s,row,zh)}>{t("Source","原文")} <ExternalLink/></a>}
+                </div>
+              })}
+            </div>
+          ) : view === "focus" ? (
             graphRows.length > 0 &&
             !panel && (
               <GraphDetail
@@ -1420,7 +1442,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                 saved.current !== position.current - 1) && (
                 <button onClick={resume}>
                   <ArrowLeft />{" "}
-                  {view === "focus"
+                  {reading ? t("Back to case","返回案例") : view === "focus"
                     ? t("Back to graph", "返回图谱")
                     : t("Back to tour", "返回讲解")}
                 </button>
@@ -1762,7 +1784,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             </aside>
           )}
         </article>
-        <div className="canvas" ref={screen.ref} data-full={screen.full}>
+        {!reading && <div className="canvas" ref={screen.ref} data-full={screen.full}>
           <div className="row">
             <div>
               {[
@@ -1959,62 +1981,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               <EvidenceGraph key={current.id} item={current} zh={zh} />
             )}
             {view === "path" &&
-              (reading ? (
-                <div className="case-reader" key={doc.id}>
-                  <div className="reader-meta">
-                    <small>
-                      {item.repo} #{item.number}
-                    </small>
-                    <time>{item.date}</time>
-                  </div>
-                  <h3>{t("Case overview", "案例全览")}</h3>
-                  {doc.steps.map((s, i) => {
-                    const row = get(s.ref);
-                    if (!row) return null;
-                    return (
-                      <div className="chapter-line" key={s.id}>
-                        {" "}
-                        <button
-                          onClick={() => {
-                            jump(doc, i);
-                            requestAnimationFrame(() =>
-                              document
-                                .querySelector(".canvas")
-                                ?.scrollIntoView({ block: "nearest" }),
-                            );
-                          }}
-                        >
-                          <b>
-                            <i>{String(i + 1).padStart(2, "0")}</i>
-                            {chapter(s, row, zh)}
-                          </b>
-                          <span>
-                            {outdated(s, row)
-                              ? t(
-                                  "Evidence changed · review required",
-                                  "证据已变化，需复核",
-                                )
-                              : (zh && s.zh) || s.text}
-                          </span>
-                        </button>
-                        {s.source && (
-                          <a
-                            href={s.source}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={
-                              t("Source for ", "原始证据 · ") +
-                              chapter(s, row, zh)
-                            }
-                          >
-                            <ExternalLink />
-                          </a>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
+              (
                 <Stage
                   film={{ caption: narration, transport, source: step.source }}
                   slides={doc === overview ? slides : undefined}
@@ -2032,7 +1999,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   running={running}
                   elapsed={elapsed}
                 />
-              ))}
+              )}
             {view === "people" && (
               <Network
                 rows={filtered}
@@ -2066,20 +2033,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               </p>
             )}
           </div>
-          {screen.full && reading && (
-            <div className="screen-info">
-              <button className="play" disabled={changed} onClick={togglePlay}>
-                {running
-                  ? t("Pause", "暂停")
-                  : complete
-                    ? t("Replay", "重播")
-                    : t("Play", "播放")}
-              </button>
-              {changed
-                ? t("Source changed. Review required.", "证据已变化，需复核。")
-                : caption}
-            </div>
-          )}
           <small>
             {view === "path"
               ? null
@@ -2102,7 +2055,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                         : "点仓库缩小范围，点贡献节点查看证据或播放。",
                     )}
           </small>
-        </div>
+        </div>}
       </section>}
       {!home && (records || view !== "path") && <>
       <div className="hero">

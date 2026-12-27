@@ -248,72 +248,112 @@ main .cases .work {
 #explore {
   scroll-margin-top: 65px;
 }
-/* Reading keeps every chapter visible and the tools beside the article. */
-section.reading {
-  gap: 3vw;
-}
-.reading :is(article, .canvas),
-.reading .canvas[data-full="true"] {
-  background: var(--paper);
-  border: 0;
-  padding-inline: 0;
-  border-radius: 0;
-}
-.reading article {
-  padding-right: 2vw;
-  border-right: 1px solid var(--rule);
-}
-.reading article .caption,
-.reading aside p,
-.reading aside label {
-  color: var(--ink);
-}
-.reading article .play:not(:disabled) {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.reading .canvas > .row > div {
-  background: transparent;
-}
-.reading .canvas [data-view]:not([aria-pressed="true"]):not(:hover) {
-  color: var(--soft);
-}
-.reading .case-reader {
-  padding: 13px 0;
-}
-.reading .reader-meta {
-  display: flex;
-  justify-content: space-between;
-  color: var(--soft);
-  font: 13px var(--mono);
-  margin: 18px 0 10px;
-}
-.reading .case-reader h3 {
-  font-size: 26px;
-  color: var(--ink);
-  margin: 0 0 13px;
-}
-.reading .case-reader button {
-  border-radius: 0;
-  border: 0;
-  border-top: 1px solid var(--rule);
-  background: none;
-  padding: 21px 4px;
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.65;
-}
-.case-reader b {
-  font-size: 14px;
-}
-.case-reader i {
+main.reader section.reading {
   display: block;
-  font: 500 15px/1.45 var(--mono);
-  color: var(--soft);
-  margin-bottom: 4px;
+  max-width: 740px;
+  margin: 24px auto;
 }
-.reading #scene {
-  height: clamp(480px, 65svh, 780px);
+.reader .reading article {
+  background: none;
+  padding: 0;
+  border: 0;
+  min-height: auto;
+}
+.reader .case-reader {
+  overflow: visible;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.reader-meta,
+.reader-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.reader-meta {
+  justify-content: space-between;
+  font: 13px/1.6 var(--mono);
+  color: var(--soft);
+}
+.reader-tools {
+  margin-bottom: 24px;
+}
+.reader-tools small {
+  margin-right: auto;
+}
+.reader .chapter-line button {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 24px 0;
+  display: grid;
+  grid-template-columns: 26% 1fr;
+  text-align: left;
+  line-height: 1.7;
+  font-size: 17px;
+  gap: 16px;
+}
+.reader .chapter-line button:hover b {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.reader .chapter-line b {
+  font-size: 15px;
+}
+.reader .chapter-line i {
+  font: 13px var(--mono);
+  color: var(--soft);
+  margin-right: 10px;
+}
+.reader .chapter-line a {
+  font-size: 13px;
+  white-space: nowrap;
+  margin-left: 10px;
+  color: var(--accent);
+}
+.reader .chapter-line a svg {
+  width: 13px;
+  vertical-align: middle;
+}
+.reader .reading .chapter-line {
+  align-items: baseline;
+}
+.reader .actions {
+  border-top: 1px solid var(--rule);
+  padding-top: 20px;
+}
+@media (max-width: 650px) {
+  .reader .chapter-line button {
+    grid-template-columns: 1fr;
+    font-size: 16px;
+    gap: 5px;
+    padding: 18px 0;
+  }
+  .reader .reading .chapter-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    position: relative;
+  }
+  .reader .reading .chapter-line button {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  .reader .chapter-line b {
+    padding-right: 76px;
+  }
+  .reader .reading .chapter-line a {
+    grid-column: 2;
+    grid-row: 1;
+    position: relative;
+    padding: 10px 0;
+  }
+  .reader-tools small {
+    width: 100%;
+  }
 }
 @media (max-width: 1000px) {
   .site-nav {

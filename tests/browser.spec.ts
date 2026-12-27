@@ -409,7 +409,7 @@ test("filtered result keeps its scope across steps, with a working local Studio 
   const repo = await select.locator("option").nth(1).innerText();
   await select.selectOption({ label: repo });
   await page.locator(".list .entry").first().click();
-  await page.getByLabel("Chapters", { exact: true }).selectOption("1");
+  await page.locator(".chapter-line button").nth(1).click();
   await expect(page).toHaveURL(/repo=/);
   await page.locator(".site-nav button").last().click();
   await expect(select).toHaveValue(repo);
@@ -948,8 +948,9 @@ test("batch voice applies measured timing and never overwrites manually timed te
 test("play opens the active case stage, Back restores the filtered map and playhead", async ({
   page,
 }) => {
-  await page.goto("/preview/#lang=en");
-  await page.locator(".cases button").nth(1).click();
+  await page.goto(
+    "/preview/#lang=en&view=map&repo=ink%2Fdeck&tour=pr111&version=1&step=problem",
+  );
   const title = await page.locator("article h2").innerText();
   await page.getByLabel("Seek step").fill("2300");
   const url = page.url();
@@ -1177,7 +1178,7 @@ test("portfolio changes facts without motion, pauses, seeks and scopes evidence"
   await page.locator(".path button").last().click();
   await page.locator(".beat-nav button").last().click();
   await page.locator(".beat-nav button").nth(1).click();
-  await expect(page.locator(".case-reader button")).toHaveCount(4);
+  await expect(page.locator(".chapter-line button")).toHaveCount(4);
   await page.locator(".back-nav").click();
   await expect(focus).toContainText("选择一个案例");
 });
@@ -1186,8 +1187,9 @@ test("reading a case opens the whole outline, then playback reveals evidence in 
 }) => {
   await page.goto("/preview/#lang=en");
   await page.locator(".cases .card").first().click();
-  await expect(page.locator(".case-reader button")).toHaveCount(4);
-  await page.locator(".case-reader button").nth(1).click();
+  await expect(page.locator(".chapter-line button")).toHaveCount(4);
+  await expect(page.locator(".controls, #stage, .list")).toHaveCount(0);
+  await page.locator(".chapter-line button").nth(1).click();
   await expect(page.locator(".scene-art")).toHaveAttribute(
     "data-scene",
     "change",
