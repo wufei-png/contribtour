@@ -138,7 +138,6 @@ main .atlas .canvas:not([data-full="true"]) #scene {
       scale: 0.93 1;
     }
   }
-  .atlas :is(.evidence-graph, .people, .graph-detail, article aside),
   .records details[open] > :not(summary) {
     animation: enter-view 0.18s var(--ease-out);
   }
@@ -187,4 +186,50 @@ main .atlas .canvas:not([data-full="true"]) #scene {
   color: var(--accent);
   background: var(--tint);
   box-shadow: inset 3px 0 var(--accent);
+}
+
+/* Only the outgoing snapshot fades. The live layer stays fully opaque. */
+:root[data-ct-transition] {
+  view-transition-name: none;
+}
+:root:is([data-ct-transition="detail"], [data-ct-transition="both"])
+  section
+  > article {
+  view-transition-name: ct-detail;
+}
+:root:is([data-ct-transition="scene"], [data-ct-transition="both"]) #scene {
+  view-transition-name: ct-scene;
+}
+:root[data-ct-transition]::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(ct-detail),
+::view-transition-group(ct-scene) {
+  animation: none;
+}
+::view-transition-new(ct-detail),
+::view-transition-new(ct-scene) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(ct-detail),
+::view-transition-old(ct-scene) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  object-fit: none;
+  object-position: top left;
+  animation: ct-release 140ms ease-out both;
+}
+::view-transition-old(ct-scene) {
+  background: var(--paper);
+  animation-delay: 50ms;
+  animation-duration: 180ms;
+}
+@keyframes ct-release {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }

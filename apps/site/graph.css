@@ -210,10 +210,6 @@ main .atlas {
       border-color 0.16s,
       background 0.16s;
   }
-  .graph-note > div,
-  .selected-fact {
-    animation: enter-view 0.18s var(--ease-out);
-  }
 }
 @container (max-width:440px) {
   .atlas .orbits button {

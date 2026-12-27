@@ -1653,3 +1653,58 @@ test("a standalone portfolio renders another account and palette without request
   await expect(page.locator(".sun-count b")).toHaveText("25");
   expect(upstream).toEqual([]);
 });
+
+test("chart changes keep the incoming panel and sunburst painted on every frame", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/preview/#view=sun&lang=en&repo=relay%2Friver");
+  await page.locator(".sun-list button").first().waitFor();
+  const frames = await page.evaluate(async () => {
+    const frames: { name: string; opacity: number; painted: boolean }[] = [];
+    for (const selector of [
+      ".sun-list button:nth-child(2)",
+      ".sun-list button:nth-child(3)",
+      "[data-view=people]",
+      "[data-view=sun]",
+    ]) {
+      document.querySelector<HTMLButtonElement>(selector)!.click();
+      const start = performance.now();
+      do {
+        await new Promise(requestAnimationFrame);
+        const canvas =
+          document.querySelector<HTMLCanvasElement>(".sun-plot canvas");
+        const people = document.querySelector(".people");
+        const detail =
+          document.querySelector("article aside") ||
+          document.querySelector("article")!;
+        const opacity = Math.min(
+          ...[detail, people || document.querySelector("#stage")!].map((el) =>
+            Number(getComputedStyle(el).opacity),
+          ),
+        );
+        let painted = !!people;
+        if (canvas) {
+          const ctx = canvas.getContext("2d")!;
+          const line = ctx.getImageData(
+            0,
+            Math.floor(canvas.height / 2),
+            canvas.width,
+            1,
+          ).data;
+          painted = line.some((a, i) => i % 4 === 3 && a > 100);
+        }
+        frames.push({ name: selector, opacity, painted });
+      } while (
+        performance.now() - start < 400 ||
+        document.documentElement.hasAttribute("data-ct-transition")
+      );
+    }
+    return frames;
+  });
+  expect(frames.filter((f) => !f.painted || f.opacity < 1)).toEqual([]);
+  await expect(page.locator(".sun-list button").nth(2)).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+});

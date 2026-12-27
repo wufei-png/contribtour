@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { engines } from "./charts.js";
 
 export const motionAllowed = () =>
@@ -44,6 +45,7 @@ export function useMarker(route: URLSearchParams, full: boolean) {
 // A later click, a changed filter or browser Back invalidates a pending request.
 export function useViewSwitch(route: URLSearchParams) {
   const token = useRef(0);
+  const active = useRef<ViewTransition | null>(null);
   const [pending, wait] = useState("");
   useLayoutEffect(() => {
     wait("");
@@ -51,9 +53,45 @@ export function useViewSwitch(route: URLSearchParams) {
       token.current++;
     };
   }, [route]);
+  // Keep the outgoing pixels over the already opaque next view. The document
+  // and toolbar stay live, and a newer intent can supersede a delayed snapshot.
+  function transition(scope: "detail" | "both", commit: () => void) {
+    const id = ++token.current;
+    const root = document.documentElement;
+    const panel = document
+      .querySelector("section > article")
+      ?.getBoundingClientRect();
+    const visible =
+      panel &&
+      panel.top < innerHeight &&
+      panel.bottom > 0 &&
+      !document.fullscreenElement;
+    active.current?.skipTransition();
+    if (
+      !motionAllowed() ||
+      !document.startViewTransition ||
+      (scope === "detail" && !visible)
+    ) {
+      commit();
+      return;
+    }
+    root.dataset.ctTransition = scope === "both" && !visible ? "scene" : scope;
+    const before = location.href;
+    const animation = document.startViewTransition(() => {
+      if (id === token.current && location.href === before) flushSync(commit);
+    });
+    active.current = animation;
+    void animation.finished.finally(() => {
+      if (active.current === animation) {
+        active.current = null;
+        delete root.dataset.ctTransition;
+      }
+    });
+  }
   async function switchTo(view: string, commit: () => void) {
     const id = ++token.current;
     wait("");
+    if (document.getElementById("scene")?.dataset.viewName === view) return;
     if (Object.hasOwn(engines, view)) {
       wait(view);
       try {
@@ -64,7 +102,7 @@ export function useViewSwitch(route: URLSearchParams) {
       if (id !== token.current) return;
       wait("");
     }
-    commit();
+    transition("both", commit);
   }
-  return { pending, switchTo };
+  return { pending, switchTo, transition };
 }

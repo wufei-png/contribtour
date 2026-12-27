@@ -503,10 +503,8 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
     };
   });
   chart.setOption({
-    animation: !motion.matches,
-    animationDuration: 230,
-    animationDurationUpdate: 0,
-    animationEasing: "cubicOut",
+    // The scene owns the transition. Draw every sector on the first frame.
+    animation: false,
     textStyle: { fontFamily: theme.font },
     series: [
       {
@@ -546,9 +544,11 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
       show(amount, single ? group + " · " + percent(amount) : percent(amount));
     else show();
   }
-  list.onmouseleave = () => preview();
+  list.onmouseleave = () => {
+    if (!list.contains(document.activeElement)) preview();
+  };
   list.onfocusout = (e) => {
-    if (!list.contains(e.relatedTarget)) preview();
+    if (!list.contains(e.relatedTarget) && !list.matches(":hover")) preview();
   };
   const entries = single ? all.map((r) => [r.id, [r]]) : groups;
   entries.forEach(([id, rows], i) => {
@@ -590,6 +590,7 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
   });
   chart.on("mousemove", ({ data: d, event }) => {
     if (!d) return;
+    if (highlighted) preview();
     show(d.amount, percent(d.amount));
     tooltip(
       d.info,

@@ -83,7 +83,7 @@ import "./portfolio.css";
 import "./graph.css";
 import "./cinema.css";
 import "./motion.css";
-import { useMarker, useViewSwitch, motionAllowed } from "./motion.ts";
+import { useMarker, useViewSwitch } from "./motion.ts";
 
 const viewIcons = [Waypoints, Graph, Orbit, ChartPie, Route, Users];
 const query = () => new URLSearchParams(location.hash.slice(1));
@@ -96,7 +96,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   const [url, setUrl] = useState(query),
     [limit, more] = useState(150);
   useMarker(url, screen.full);
-  const { pending, switchTo } = useViewSwitch(url);
+  const { pending, switchTo, transition } = useViewSwitch(url);
   const [running, play] = useState(false),
     [speed, rate] = useState(1),
     [elapsed, seek] = useState(0);
@@ -523,12 +523,16 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       requestAnimationFrame(revealDetails);
   }
   function pick(id: string) {
-    if (get(id)) inspect(id, true);
-    else {
-      play(false);
-      change({
-        repo: id === "author" ? "" : id,
-        item: current?.repo === id ? current.id : "",
+    if (get(id)) {
+      if (panel === "proof" && read("item") === id) return;
+      transition("detail", () => inspect(id, true));
+    } else {
+      transition("both", () => {
+        play(false);
+        change({
+          repo: id === "author" ? "" : id,
+          item: current?.repo === id ? current.id : "",
+        });
       });
     }
   }
@@ -551,7 +555,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           ?.scrollIntoView({ block: "start" }),
       );
   }
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     document.body.dataset.user = d.user;
     document.documentElement.lang = zh ? "zh-CN" : "en";
   }, [zh]);
@@ -628,7 +632,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     if (renderer.current?.select(current?.id || "") === false)
       rebuild((n) => n + 1);
   });
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     const target = mount.current;
     if (!target) return;
     let closed = false;
@@ -722,11 +726,6 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           camera,
         );
         syncSelection();
-        if (motionAllowed())
-          target.animate([{ opacity: 0.18 }, { opacity: 1 }], {
-            duration: 170,
-            easing: "ease-out",
-          });
       })
       .catch(() => {
         if (!closed) {
