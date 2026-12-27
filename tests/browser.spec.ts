@@ -32,7 +32,7 @@ test("pause, inspect, return and share an exact step", async ({ page }) => {
 test("filter by actor and query, then open the network", async ({ page }) => {
   await page.goto("/preview/#lang=en&view=map");
   await page.locator("[data-view=people]").click();
-  await page.locator(".people g").first().click();
+  await page.locator(".people .account:visible").first().click();
   await expect(page.locator("[aria-label=Collaborators]")).not.toHaveValue("");
   await page.locator("input[type=search]").fill("no-matches-test");
   await expect(page.locator(".entry")).toHaveCount(0);
@@ -978,7 +978,7 @@ test("play from a selected graph record narrates the selection, not the previous
 }) => {
   await page.goto("/preview/#lang=en&view=map");
   await page.locator("[data-view=people]").click();
-  const row = page.locator(".people g[aria-label]").nth(1);
+  const row = page.locator(".people .connection:visible").nth(1);
   const name = (await row.getAttribute("aria-label"))!.split(" · ")[0];
   await row.click();
   await expect(page.locator(".selected-record")).toContainText(name);
@@ -1536,4 +1536,23 @@ test("sunburst totals include the long tail and expose every repository by keybo
   await expect(page.locator(".selected-record")).toContainText(
     "extra/project-44",
   );
+});
+
+test("3D starts still, respects changes in motion preference and survives a return", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Requires WebGL");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/preview/#lang=en&view=space");
+  const spin = page.locator("#spin");
+  await expect(spin).toHaveAttribute("aria-pressed", "false");
+  await spin.click();
+  await expect(spin).toHaveAttribute("aria-pressed", "true");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(spin).toHaveAttribute("aria-pressed", "false");
+  await page.locator("[data-view=people]").click();
+  await page.locator("[data-view=space]").click();
+  await expect(page.locator(".tag:visible").first()).toBeVisible();
+  await expect(spin).toHaveAttribute("aria-pressed", "false");
 });

@@ -30,85 +30,147 @@ export function Network({
   const people = [...accounts]
     .sort((a, b) => b[1].size - a[1].size)
     .slice(0, 6);
+  // Give every visible account an edge before filling the remaining slots.
   const items = [
-    ...new Set(people.flatMap(([, v]) => [...v].slice(0, 3))),
+    ...new Set(
+      people
+        .flatMap(([, links]) => [...links].slice(0, 1))
+        .concat(people.flatMap(([, links]) => [...links].slice(1, 4))),
+    ),
   ].slice(0, 8);
-  const y = (idx: number, n: number) => 200 + (idx - (n - 1) / 2) * 46;
+  // Order records near their connected accounts to reduce edge crossings.
+  function center(r: Activity) {
+    const indices = people.flatMap(([, links], i) => (links.has(r) ? [i] : []));
+    return indices.reduce((sum, i) => sum + i, 0) / indices.length;
+  }
+  items.sort((a, b) => center(a) - center(b));
+  const [hot, setHot] = React.useState("");
   if (!items.length)
     return (
-      <p>
+      <p className="empty">
         {zh
           ? "当前条件下没有公开的协作记录。"
           : "No shared activity in this selection."}
       </p>
     );
+  const roles: Record<string, string> = zh
+    ? {
+        AUTHOR: "作者",
+        DISCUSSION: "讨论",
+        COMMIT: "提交",
+        MERGED: "合并",
+        APPROVED: "批准",
+        COMMENTED: "评审评论",
+        CODE_COMMENT: "代码评论",
+        CHANGES_REQUESTED: "请求修改",
+        DISMISSED: "撤回评审",
+      }
+    : {};
+  const role = (name: string, r: Activity) =>
+    [
+      ...new Set(
+        r.actors
+          .filter((a) => a.name === name)
+          .map(
+            (a) => roles[a.role] || a.role.toLowerCase().replaceAll("_", " "),
+          ),
+      ),
+    ].join(" · ");
+  const events = (id: string) => ({
+    onMouseEnter: () => setHot(id),
+    onMouseLeave: () => setHot(""),
+    onFocus: () => setHot(id),
+    onBlur: () => setHot(""),
+  });
+  const y = (i: number, n: number) =>
+    50 + ((i - (n - 1) / 2) * 100) / Math.max(n, 5);
+  function actor(name: string, links: Set<Activity>, i: number) {
+    return (
+      <button
+        className="account"
+        key={name}
+        {...events(name)}
+        title={"@" + name}
+        style={{ top: y(i, people.length) + "%" }}
+        data-dim={
+          !!hot && hot !== name && ![...links].some((r) => hot === r.id)
+        }
+        onClick={() => focus(name)}
+      >
+        <span>@{name}</span>
+        <small>{links.size}</small>
+      </button>
+    );
+  }
+  function record(r: Activity, i: number, who?: string) {
+    const linked = people.filter(([, links]) => links.has(r));
+    const name =
+      who || linked.find(([name]) => name === hot)?.[0] || linked[0][0];
+    return (
+      <button
+        key={r.id}
+        className="connection"
+        {...events(r.id)}
+        style={{ top: y(i, items.length) + "%" }}
+        data-dim={!!hot && r.id !== hot && !linked.some(([n]) => n === hot)}
+        aria-label={key(r) + " · " + r.kind + " · " + r.title}
+        title={r.title}
+        onClick={() => pick(r.id)}
+      >
+        <i style={{ background: status(r.state)[0] }} />
+        <span>
+          {r.repo.split("/")[1]} #{r.number}
+        </span>
+        <small>
+          {!who && linked.length > 1 && !linked.some(([n]) => n === hot)
+            ? linked.length + (zh ? " 个账号" : " accounts")
+            : role(name, r)}
+        </small>
+      </button>
+    );
+  }
   return (
-    <svg
+    <div
       className="people"
-      viewBox="0 0 620 400"
+      role="group"
       aria-label={zh ? "按账号查看公开活动" : "Public roles by account"}
     >
-      {people.map(([name, links], i) =>
-        items.map(
-          (r, j) =>
-            links.has(r) && (
-              <path
-                key={name + r.id}
-                d={
-                  "M 202 " +
-                  y(i, people.length) +
-                  " C 280 " +
-                  y(i, people.length) +
-                  " 290 " +
-                  y(j, items.length) +
-                  " 380 " +
-                  y(j, items.length)
-                }
-                fill="none"
-                stroke="var(--line)"
-                strokeWidth="2"
-              />
-            ),
-        ),
-      )}
-      {people.map(([name], i) => (
-        <g
-          key={name}
-          transform={"translate(20 " + y(i, people.length) + ")"}
-          tabIndex={0}
-          role="button"
-          onClick={() => focus(name)}
-          onKeyDown={(e) => e.key === "Enter" && focus(name)}
+      <div className="connections">
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
         >
-          <rect width={182} height={34} y={-17} rx="9" fill="var(--tint)" />
-          <text x={10} y={5}>
-            @{name.slice(0, 18)}
-          </text>
-        </g>
-      ))}
-      {items.map((r, k) => (
-        <g
-          key={r.id}
-          aria-label={key(r) + " · " + r.kind}
-          tabIndex={0}
-          role="button"
-          transform={"translate(380 " + y(k, items.length) + ")"}
-          onClick={() => pick(r.id)}
-          onKeyDown={(e) => e.key === "Enter" && pick(r.id)}
-        >
-          <rect
-            width={225}
-            height={34}
-            y={-17}
-            rx="9"
-            fill="var(--surface)"
-            stroke={status(r.state)[0]}
-          />
-          <text x={10} y={5}>
-            {r.repo.split("/")[1].slice(0, 14)} #{r.number} · {r.kind}
-          </text>
-        </g>
-      ))}
-    </svg>
+          {people.map(([name, links], i) =>
+            items.map((r, j) => {
+              const a = y(i, people.length),
+                b = y(j, items.length);
+              return (
+                links.has(r) && (
+                  <path
+                    key={name + r.id}
+                    d={`M32 ${a} C44 ${a} 44 ${b} 56 ${b}`}
+                    vectorEffect="non-scaling-stroke"
+                    data-hot={hot === name || hot === r.id}
+                  />
+                )
+              );
+            }),
+          )}
+        </svg>
+        {people.map(([name, links], i) => actor(name, links, i))}
+        {items.map((r, i) => record(r, i))}
+      </div>
+      <div className="connection-list">
+        {people.map(([name, links], i) => (
+          <div key={name}>
+            {actor(name, links, i)}
+            {items
+              .filter((r) => links.has(r))
+              .map((r, j) => record(r, j, name))}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

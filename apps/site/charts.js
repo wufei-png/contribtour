@@ -43,7 +43,7 @@ export const engines = {
 };
 const chinese = () => document.documentElement.lang.startsWith("zh");
 const tau = 2 * Math.PI;
-const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
 let tip;
 function tooltip(text, x, y) {
   tip.hidden = !text;
@@ -192,7 +192,7 @@ function network(groups, repo, selected, aspect, space, theme, aggregate) {
         type: item.kind,
         state: item.state,
         info: describe(item, chinese()),
-        label: repo ? "#" + item.number : "",
+        label: repo || (space && item.id === selected) ? "#" + item.number : "",
       });
       links.push({ source: id, target: item.id });
       for (const target of item.targets || []) {
@@ -475,7 +475,7 @@ function sunChart(mount, groups, pick, selected, theme) {
     };
   });
   chart.setOption({
-    animation: !reduce,
+    animation: !motion.matches,
     animationDuration: 230,
     animationEasing: "cubicOut",
     textStyle: { fontFamily: theme.font },
@@ -559,7 +559,7 @@ function sunChart(mount, groups, pick, selected, theme) {
   };
 }
 
-function spaceChart(mount, data, pick, repo, theme) {
+function spaceChart(mount, data, pick, repo, theme, camera) {
   mount.classList.add("cosmos");
   const spin = document.querySelector("#spin");
   const graph = new window.ForceGraph3D(mount, {
@@ -581,9 +581,6 @@ function spaceChart(mount, data, pick, repo, theme) {
     )
     .linkOpacity(0.44)
     .linkWidth((l) => (l.pair ? 1.6 : 0))
-    .linkDirectionalParticles((l) => (!reduce && l.main ? 1 : 0))
-    .linkDirectionalParticleWidth(1.8)
-    .linkDirectionalParticleSpeed(0.005)
     .enableNodeDrag(false)
     .cooldownTicks(0)
     .onNodeClick((n) => pick(n.id))
@@ -600,7 +597,14 @@ function spaceChart(mount, data, pick, repo, theme) {
     extent *
     (repo ? 2.65 : 2.42) *
     Math.max(1, mount.clientHeight / mount.clientWidth);
-  graph.graphData(data).cameraPosition({ x: 0, y: 0, z: distance });
+  const size = mount.clientWidth + "/" + mount.clientHeight;
+  const restore = camera.size === size;
+  graph
+    .graphData(data)
+    .cameraPosition(
+      restore ? camera.position : { x: 0, y: 0, z: distance },
+      restore ? camera.target : undefined,
+    );
   const controls = graph.controls();
   controls.autoRotateSpeed = 0.65;
   function rotate(flag) {
@@ -615,7 +619,9 @@ function spaceChart(mount, data, pick, repo, theme) {
         : "Rotate";
     spin.setAttribute("aria-label", spin.dataset.hint);
   }
-  rotate(!reduce);
+  const stop = () => rotate(false);
+  stop();
+  motion.addEventListener("change", stop);
   spin.hidden = false;
   spin.onclick = () => rotate(!controls.autoRotate);
   controls.addEventListener("start", () => {
@@ -626,11 +632,13 @@ function spaceChart(mount, data, pick, repo, theme) {
     .filter(
       (n) => n.label && (n.type === "repo" || n.type === "author" || n.active),
     )
+    .sort((a, b) => Number(b.active) - Number(a.active))
     .slice(0, repo ? 5 : 9)
     .map((n) => {
       const label = document.createElement("span");
       label.className = "tag";
       label.textContent = n.label;
+      if (n.active) label.classList.add("selected-tag");
       mount.append(label);
       return { n, label, width: label.offsetWidth };
     });
@@ -641,7 +649,7 @@ function spaceChart(mount, data, pick, repo, theme) {
   const stars = data.nodes.filter(
     (n) => n.type === "repo" || n.type === "author" || n.active,
   );
-  let frame;
+
   function track() {
     if (
       glow.width !== mount.clientWidth ||
@@ -691,16 +699,38 @@ function spaceChart(mount, data, pick, repo, theme) {
         label.style.top = y + "px";
       }
     }
-    frame = requestAnimationFrame(track);
   }
-  track();
-  const observer = new ResizeObserver(() =>
-    graph.width(mount.clientWidth).height(mount.clientHeight),
-  );
+  // Project labels after Three has updated the camera matrices, including on restore.
+  const scene = graph.scene();
+  const previous = scene.onAfterRender;
+  const lens = graph.camera();
+  let world, projection;
+  scene.onAfterRender = function (...args) {
+    previous.apply(this, args);
+    if (
+      world?.equals(lens.matrixWorld) &&
+      projection?.equals(lens.projectionMatrix)
+    )
+      return;
+    world = lens.matrixWorld.clone();
+    projection = lens.projectionMatrix.clone();
+    track();
+  };
+  const observer = new ResizeObserver(() => {
+    world = undefined;
+    graph.width(mount.clientWidth).height(mount.clientHeight);
+  });
   observer.observe(mount);
   return () => {
-    cancelAnimationFrame(frame);
+    scene.onAfterRender = previous;
     observer.disconnect();
+    camera.size = size;
+    camera.position = graph.cameraPosition();
+    camera.target = controls.target.clone();
+
+    motion.removeEventListener("change", stop);
+    spin.onclick = null;
+    mount.classList.remove("cosmos");
     graph.pauseAnimation();
     graph._destructor();
     graph.renderer().dispose();
@@ -732,5 +762,5 @@ export function render(
   );
   return view === "map"
     ? mapChart(mount, data, pick, repo, theme, camera)
-    : spaceChart(mount, data, pick, repo, theme);
+    : spaceChart(mount, data, pick, repo, theme, camera);
 }
