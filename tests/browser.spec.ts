@@ -411,7 +411,7 @@ test("filtered result keeps its scope across steps, with a working local Studio 
   await page.locator(".list .entry").first().click();
   await page.locator(".chapter-line button").nth(1).click();
   await expect(page).toHaveURL(/repo=/);
-  await page.locator(".site-nav button").last().click();
+  await page.locator(".site-nav button").nth(1).click();
   await expect(select).toHaveValue(repo);
   await expect(page.locator(".list .entry").first()).toContainText(repo);
   await page.locator("input[type=search]").fill("nonexistent-input");
@@ -1017,8 +1017,8 @@ test("a direct deep link always has a route home, Escape steps back from explora
   await page.goto("/preview/#lang=en&view=sun&repo=relay%2Friver");
   await page.getByRole("button", { name: "Portfolio home" }).click();
   await expect(page.locator(".identity")).toBeVisible();
-  await page.locator(".site-nav button").nth(1).click();
-  await page.locator("[data-view=map]").click();
+  await page.locator(".site-nav button").last().click();
+  await page.locator(".chart-links button").first().click();
   await expect(page.locator("[data-view=map]")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -1252,7 +1252,8 @@ test("engineering graph follows the selected source, filter, and tour", async ({
   page,
 }) => {
   await page.goto("/preview/#lang=en");
-  await page.locator(".site-nav").getByText("Graph").click();
+  await page.locator(".site-nav").getByText("Explore").click();
+  await page.locator(".chart-links button").nth(1).click();
   await expect(page.locator("[data-node=center]")).toContainText("PR #101");
   await page.locator("[data-node=issue]").click();
   await expect(page.locator(".graph-note")).toContainText("Closed by PR");
@@ -1380,7 +1381,8 @@ test("portfolio, graph, player and Studio share the same typography and action c
   const home = await appearance(".feature h2", ".feature .card");
   expect(home.action).not.toBe(home.label);
   expect(home.ink).not.toBe(home.page);
-  await page.locator(".site-nav button").nth(1).click();
+  await page.locator(".site-nav button").last().click();
+  await page.locator(".chart-links button").nth(1).click();
   expect(await appearance(".graph-detail h2", ".graph-cta .play")).toEqual(
     home,
   );
@@ -1401,4 +1403,31 @@ test("portfolio, graph, player and Studio share the same typography and action c
   await page.goto("/#lang=zh");
   expect(await appearance(".film .cue-name", ".frame .play")).toEqual(home);
   expect(await backdrop()).toEqual(stage);
+});
+
+test("mobile records show results first and preserve scroll, search and repository drill-down", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/preview/#lang=en&view=records");
+  const entries = page.locator(".list .entry");
+  await expect(entries.nth(2)).toBeInViewport();
+  await page.getByRole("searchbox").fill("river");
+  await entries.first().click();
+  await expect(page.locator(".case-reader")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("searchbox")).toHaveValue("river");
+  await page.locator(".site-nav button").last().click();
+  await page.locator(".distribution .entry").first().click();
+  await expect(page).toHaveURL(/view=records.*repo=/);
+  await expect(page.locator(".advanced summary")).toContainText("relay/river");
+  await page.locator(".filters button").first().click();
+  await entries.nth(15).scrollIntoViewIfNeeded();
+  const offset = await page.evaluate(() => scrollY);
+  await entries.nth(15).click();
+  await expect(page.locator(".reader-meta")).toBeInViewport();
+  await page.goBack();
+  await expect
+    .poll(() => page.evaluate(() => scrollY))
+    .toBeGreaterThan(offset - 120);
 });

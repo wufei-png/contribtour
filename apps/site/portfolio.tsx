@@ -55,6 +55,10 @@ export function Portfolio({
     [reviews, t("reviews", "次评审")],
   ];
   const check = item.evidence.find((e) => e.check)?.check;
+  const issue = item.issues[0];
+  const issueLabel = issue?.name.startsWith(item.repo + "#")
+    ? "Issue #" + issue.name.split("#")[1]
+    : issue?.name;
   const example = !item.url && item.example;
   const feature = (x: Activity) =>
     x.kind === "pr"
@@ -89,6 +93,20 @@ export function Portfolio({
         <Icon />
         {status(x.state)[zh ? 2 : 1]}
       </span>
+    );
+  }
+  function work(x: Activity, i: number) {
+    return (
+      <button key={x.id} className="card work" onClick={() => onOpen(x)}>
+        <i>{i >= 0 ? "0" + (i + 2) : "·"}</i>
+        <small>
+          {x.repo} #{x.number}
+        </small>
+        <b>{i >= 0 ? headline(x) : x.title}</b>
+        {state(x)}
+        <time>{x.date}</time>
+        <ArrowUpRight />
+      </button>
     );
   }
   return (
@@ -142,9 +160,9 @@ export function Portfolio({
               {item.issues[0] && (
                 <>
                   {item.issues[0].url ? (
-                    <a href={item.issues[0].url}>{item.issues[0].name}</a>
+                    <a href={item.issues[0].url}>{issueLabel}</a>
                   ) : (
-                    <span>{item.issues[0].name}</span>
+                    <span>{issueLabel}</span>
                   )}
                   <i />
                 </>
@@ -185,8 +203,9 @@ export function Portfolio({
             </div>
           </div>
         </div>
+        {others.map((x, i) => work(x, i))}
         <div className="other-title">
-          <h2>{t("More contributions", "更多贡献")}</h2>
+          <h2>{t("Recent activity", "近期动态")}</h2>
           <small>/ {data.items.length}</small>
           <a
             href="#view=records"
@@ -198,24 +217,11 @@ export function Portfolio({
             {t("See all", "查看全部")} <ArrowRight />
           </a>
         </div>
-        {[
-          ...others,
-          ...data.items
-            .filter((x) => !picks.includes(x))
-            .sort((a, b) => b.date.localeCompare(a.date))
-            .slice(0, 4),
-        ].map((x, i) => (
-          <button key={x.id} className="card work" onClick={() => onOpen(x)}>
-            <i>{i < others.length ? "0" + (i + 2) : "·"}</i>
-            <small>
-              {x.repo} #{x.number}
-            </small>
-            <b>{i < others.length ? headline(x) : x.title}</b>
-            {state(x)}
-            <time>{x.date}</time>
-            <ArrowUpRight />
-          </button>
-        ))}
+        {data.items
+          .filter((x) => !picks.includes(x))
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, 4)
+          .map((x) => work(x, -1))}
       </div>
     </div>
   );

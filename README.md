@@ -2,7 +2,7 @@
 
 **Explore the work. Follow the evidence.** Build a portfolio from the pull requests, issues and reviews you contribute to other GitHub repositories. Walk a reader from a problem to the people involved, the changes, and the recorded outcome.
 
-[Play the fictional demo](https://wufei-png.github.io/contribtour/#lang=en&view=path&tour=pr101&version=1&step=problem) · [中文演示](https://wufei-png.github.io/contribtour/#lang=zh) · [Create from template](https://github.com/wufei-png/contribtour/generate) · [中文指南](docs/quickstart-zh.md) · [Validation and limits](docs/status.md)
+[Real portfolio](https://wufei-png.github.io/wufei-png/contributions/) · [Play the fictional demo](https://wufei-png.github.io/contribtour/#lang=en&view=path&tour=pr101&version=1&step=problem) · [中文演示](https://wufei-png.github.io/contribtour/#lang=zh) · [Create from template](https://github.com/wufei-png/contribtour/generate) · [中文指南](docs/quickstart-zh.md) · [Validation and limits](docs/status.md)
 
 **0.1.0-alpha.6.** The live demo uses fictional examples. The site runs without a model, account system or hosted database. No hosted AI is enabled in this repository.
 
@@ -40,7 +40,7 @@ This last example uses a POSIX shell. On Windows, set the same environment varia
 
 ## Explore a portfolio
 
-Start with the featured case and read its chapters, or play the portfolio for an overview. Open [Graph](https://wufei-png.github.io/contribtour/#lang=en&view=focus) to inspect one contribution. Pick a node to see its source, then switch to Network, 3D, Sunburst or People for the wider context. The selected graph shows a subset of the captured evidence. Use Evidence for the full recorded list. The cover artwork is illustrative.
+Start with the featured case and read its chapters, or play the portfolio for an overview. Search [All records](https://wufei-png.github.io/contribtour/#view=records) by number, title or repository. [Explore](https://wufei-png.github.io/contribtour/#view=explore) ranks repositories in the current selection. Open [Evidence map](https://wufei-png.github.io/contribtour/#lang=en&view=focus) to inspect one contribution. Pick a node to see its source, then switch to Network, 3D, Sunburst or People for the wider context. The selected graph shows a subset of the captured evidence. Use Evidence for the full recorded list. The overview links to the recorded issue and pull request when sources are available. The optional Studio link is in the footer.
 
 ## Present a tour
 

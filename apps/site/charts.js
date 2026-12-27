@@ -97,7 +97,7 @@ function sphere(groups) {
     };
   });
 }
-function network(groups, repo, selected, aspect, space, theme) {
+function network(groups, repo, selected, aspect, space, theme, aggregate) {
   const hubs = repo
     ? [{ x: 0, y: 0, z: 0 }]
     : space
@@ -133,6 +133,7 @@ function network(groups, repo, selected, aspect, space, theme) {
       info: id + " · " + rows.length,
     });
     if (!repo) links.push({ source: "author", target: id, main: true });
+    if (aggregate) return;
     // Place connected pairs next to each other in the focused view.
     const sorted = [];
     for (const item of rows) {
@@ -540,7 +541,15 @@ function spaceChart(mount, data, pick, repo, theme) {
     graph.renderer().forceContextLoss();
   };
 }
-export function render(view, mount, groups, repo, selected, pick) {
+export function render(
+  view,
+  mount,
+  groups,
+  repo,
+  selected,
+  pick,
+  aggregate = false,
+) {
   tip = document.querySelector("#tip");
   tip.hidden = true;
   const theme = canvasTheme(mount);
@@ -552,6 +561,7 @@ export function render(view, mount, groups, repo, selected, pick) {
     mount.clientWidth / mount.clientHeight,
     view === "space",
     theme,
+    aggregate,
   );
   return view === "map"
     ? mapChart(mount, data, pick, repo, theme)

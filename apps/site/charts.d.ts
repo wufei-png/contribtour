@@ -9,4 +9,5 @@ export function render(
   repo: string,
   selected: string,
   pick: (id: string) => void,
+  aggregate?: boolean,
 ): () => void;

@@ -151,13 +151,17 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       }
       if (legacy.length === 3) break;
     }
-    const fixed=(d.profile?.featured??[]).flatMap(f=>all.filter(x=>x.kind==="pr"&&key(x)===f.ref));
+    const fixed = (d.profile?.featured ?? []).flatMap((f) =>
+      all.filter((x) => x.kind === "pr" && key(x) === f.ref),
+    );
     return {
       get,
       tours,
       legacy,
       cases,
-      picks: [...new Set([...fixed,...highlights(all,d.tours,d.user)])].slice(0,3),
+      picks: [
+        ...new Set([...fixed, ...highlights(all, d.tours, d.user)]),
+      ].slice(0, 3),
     };
   }, [d]);
   const primary = picks.map((x) => cases.get(x.id)!);
@@ -202,8 +206,12 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       ? read("view")
       : "map";
   const records = read("view") === "records";
-  const home = !read("view") && !read("tour") && !read("item") &&
-    !["q","kind","actor","year","day","repo","fix","dense"].some(read);
+  const explore = read("view") === "explore";
+  const home =
+    !read("view") &&
+    !read("tour") &&
+    !read("item") &&
+    !["q", "kind", "actor", "year", "day", "repo", "fix", "dense"].some(read);
   const [scrubVersion, resetClock] = useState(0);
   const [theater, focusMode] = useState(false);
   const complete =
@@ -268,7 +276,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         e.altKey
       )
         return;
-      if (!step || panel || home || records || reading) return;
+      if (!step || panel || home || records || explore || reading) return;
       if (e.key === " " && !changed) {
         e.preventDefault();
         if (!e.repeat) togglePlay();
@@ -359,6 +367,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     if (!groups.has(r.repo)) groups.set(r.repo, []);
     groups.get(r.repo)!.push(r);
   }
+  const byDate = [...filtered].sort((a, b) => b.date.localeCompare(a.date));
+  const largest = Math.max(1, ...[...groups.values()].map((r) => r.length));
   const totals = stats(filtered);
   const reviews = filtered.filter((i) => i.kind === "review");
   const reviewPRs = new Set(reviews.map(key));
@@ -390,9 +400,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     const p = new URLSearchParams(url);
     for (const [k, v] of Object.entries(obj)) v ? p.set(k, v) : p.delete(k);
     if (!replace) {
-      if (reading && frames.current[position.current])
-        frames.current[position.current].readerOffset =
-          window.scrollY;
+      if (
+        (reading || records || home || explore) &&
+        frames.current[position.current]
+      )
+        frames.current[position.current].scrollOffset = window.scrollY;
       frames.current.length = position.current + 1;
       position.current++;
     }
@@ -419,7 +431,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
   >([]);
   function capture() {
     return {
-      readerOffset: 0,
+      scrollOffset: 0,
       elapsed,
       panel,
       saved: saved.current,
@@ -549,10 +561,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       more(prev?.limit ?? 150);
       setPanel(prev?.panel ?? "");
       setUrl(query());
-      if (prev?.readerOffset)
-        requestAnimationFrame(() =>
-          window.scrollTo(0, prev.readerOffset),
-        );
+      if (prev?.scrollOffset)
+        requestAnimationFrame(() => window.scrollTo(0, prev.scrollOffset));
     }
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
@@ -612,6 +622,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     const cap = read("dense") ? 80 : 36,
       repoLimit = read("dense") ? 24 : 12;
     let left = cap;
+    const aggregate =
+      view === "map" && !focus && !read("dense") && !pins.length;
     const graph = entries.slice(0, repoLimit).map(([name, rows], i) => {
       const limit = focus
         ? cap
@@ -630,21 +642,31 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       left -= members.length;
       return [
         name,
-        members.map((x) => ({
-          ...x,
-          related: [],
-          targets: x.issues
-            .filter((e) => e.direct)
-            .map((e) => all.find((a) => key(a) === e.name)?.id)
-            .filter(Boolean),
-        })),
+        aggregate
+          ? rows
+          : members.map((x) => ({
+              ...x,
+              related: [],
+              targets: x.issues
+                .filter((e) => e.direct)
+                .map((e) => all.find((a) => key(a) === e.name)?.id)
+                .filter(Boolean),
+            })),
       ];
     });
     engines[view]
       .load()
       .then(() => {
         if (!closed)
-          cleanup = render(view, target, graph, focus, current?.id || "", pick);
+          cleanup = render(
+            view,
+            target,
+            graph,
+            focus,
+            current?.id || "",
+            pick,
+            aggregate,
+          );
       })
       .catch(() => {
         if (!closed) fail(true);
@@ -808,7 +830,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         </button>
       </main>
     );
-  const feature = item.kind === "pr" && d.profile?.featured.find(f=>f.ref===key(item));
+  const feature =
+    item.kind === "pr" && d.profile?.featured.find((f) => f.ref === key(item));
   const scene = cue(step, item, zh);
   const beat = slide?.rows[beatAt(elapsed, step.seconds, slide.rows.length)];
   const summary = view !== "focus" && slide?.summary && !read("item");
@@ -819,7 +842,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       : captionAt(step, elapsed, zh).text);
   const hasVoice = zh ? step.audioZh : step.audioEn;
 
-  function navigate(dest: "home" | "map" | "records") {
+  function navigate(dest: "home" | "map" | "records" | "explore") {
     play(false);
     focusMode(false);
     saved.current = null;
@@ -829,7 +852,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       trail([]);
       seek(0);
       change({ ...clear, view: "", tour: "", version: "", step: "", read: "" });
-    } else change({ view: dest === "map" ? "focus" : "records", read: "" });
+    } else change({ view: dest === "map" ? "focus" : dest, read: "" });
     window.scrollTo(0, 0);
   }
   const shownStates = new Set(
@@ -974,7 +997,19 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     </div>
   );
   return (
-    <main className={theater ? "theater" : home ? "overview" : records ? "records" : reading ? "reader" : "workspace"}>
+    <main
+      className={
+        theater
+          ? "theater"
+          : home
+            ? "overview"
+            : records || explore
+              ? "records"
+              : reading
+                ? "reader"
+                : "workspace"
+      }
+    >
       <Hints />
       <header>
         {!d.profile && <Brand />}
@@ -989,13 +1024,18 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             {t("Portfolio", "作品集")}
           </button>
           <button
-            aria-current={!records && !home && view !== "path" ? "page" : undefined}
-            onClick={() => navigate("map")}
+            aria-current={records ? "page" : undefined}
+            onClick={() => navigate("records")}
           >
-            {t("Graph", "贡献图谱")}
-          </button>
-          <button aria-current={records ? "page" : undefined} onClick={() => navigate("records")}>
             {t("All records", "全部记录")}
+          </button>
+          <button
+            aria-current={
+              !records && !home && view !== "path" ? "page" : undefined
+            }
+            onClick={() => navigate("explore")}
+          >
+            {t("Explore", "探索")}
           </button>
         </nav>
         {!home && !d.profile && (
@@ -1033,19 +1073,22 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         >
           <Languages />
         </button>
-        {!d.profile && <a
-          className="icon-btn"
-          {...hint(t("GitHub repository", "GitHub 仓库"))}
-          href="https://github.com/wufei-png/contribtour"
-        >
-          <img
-            className="mark"
-            alt=""
-            src={
-              new URL("../../packages/player/github.svg", import.meta.url).href
-            }
-          />
-        </a>}
+        {!d.profile && (
+          <a
+            className="icon-btn"
+            {...hint(t("GitHub repository", "GitHub 仓库"))}
+            href="https://github.com/wufei-png/contribtour"
+          >
+            <img
+              className="mark"
+              alt=""
+              src={
+                new URL("../../packages/player/github.svg", import.meta.url)
+                  .href
+              }
+            />
+          </a>
+        )}
       </header>
       {home && (
         <Portfolio
@@ -1094,7 +1137,11 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                   ? t("Compare", "对比")
                   : theater
                     ? caseTitle(doc, zh)
-                    : reading ? t("Case","案例") : records ? t("All records","全部记录") : repo || q || t("Explore", "贡献探索")}
+                    : reading
+                      ? t("Case", "案例")
+                      : records
+                        ? t("All records", "全部记录")
+                        : repo || q || t("Explore", "贡献探索")}
           </span>
           {position.current > 0 && (
             <small>
@@ -1104,1179 +1151,1421 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
           )}
         </nav>
       )}
-      {!home && !records && <section
-        className={
-          reading
-            ? "story-view reading"
-            : view === "path"
-              ? "story-view cinema"
-              : view === "focus"
-                ? "atlas local-graph"
-                : "atlas"
-        }
-      >
-        <article
+      {!home && !records && !explore && (
+        <section
           className={
-            panel === "proof" && current.id !== item.id && view !== "focus"
-              ? "record-focus"
-              : ""
+            reading
+              ? "story-view reading"
+              : view === "path"
+                ? "story-view cinema"
+                : view === "focus"
+                  ? "atlas local-graph"
+                  : "atlas"
           }
         >
-          {reading ? (
-            <div className="case-reader" key={doc.id}>
-              <div className="reader-meta">
-               {item.url ? <a href={item.url}>{key(item)} ↗</a> : <span>{item.repo} #{item.number}</span>}
-               <time>{item.date}</time>
-              </div>
-              <h2>{feature ? (zh && feature.zh)||feature.title : caseTitle(doc,zh)}</h2>
-              {feature && <p className="abstract">{(zh && feature.summaryZh)||feature.summary}</p>}
-              <div className="reader-tools">
-                {badge(item)}
-                <button className="play with-icon" disabled={changed} onClick={togglePlay}><Play/>{t("Play","播放")}</button>
-                <button className="with-icon" onClick={()=>navigate("map")}><Waypoints/>{t("Evidence map","工程图")}</button>
-                <button className="icon-btn" {...hint(t("Download Markdown","下载 Markdown"))} onClick={download}><FileDown/></button>
-              </div>
-              {doc.steps.map((s,i)=>{
-                const row=get(s.ref);
-                if(!row) return null;
-                const stale=outdated(s,row);
-                return <div className="chapter-line" key={s.id} id={"chapter-"+i}>
-                  <button disabled={stale} onClick={()=>{jump(doc,i,false,false,"stage");window.scrollTo(0,0)}}>
-                    <b><i>{String(i+1).padStart(2,"0")}</i>{chapter(s,row,zh)}</b>
-                    <span>{stale?t("Evidence changed · review required","证据已变化，需复核"):(zh && s.zh)||s.text}</span>
-                  </button>
-                  {s.source && <a href={s.source} target="_blank" rel="noreferrer" aria-label={t("Source for ","原始证据 · ")+chapter(s,row,zh)}>{t("Source","原文")} <ExternalLink/></a>}
+          <article
+            className={
+              panel === "proof" && current.id !== item.id && view !== "focus"
+                ? "record-focus"
+                : ""
+            }
+          >
+            {reading ? (
+              <div className="case-reader" key={doc.id}>
+                <div className="reader-meta">
+                  {item.url ? (
+                    <a href={item.url}>{key(item)} ↗</a>
+                  ) : (
+                    <span>
+                      {item.repo} #{item.number}
+                    </span>
+                  )}
+                  <time>{item.date}</time>
                 </div>
-              })}
-            </div>
-          ) : view === "focus" ? (
-            graphRows.length > 0 &&
-            !panel && (
-              <GraphDetail
-                item={current}
-                zh={zh}
-                disabled={changed && current.id === item.id}
-                onPlay={togglePlay}
-                onRead={() => openCase(current)}
-              />
-            )
-          ) : (
-            <>
-              <div className="row">
-                {slide?.summary ? <small>@{d.user}</small> : badge(item)}{" "}
-                {theater && (
-                  <button
-                    className="icon-btn"
-                    {...hint(zh ? "Switch to English" : "切换至中文")}
-                    onClick={() => change({ lang: zh ? "en" : "zh" }, true)}
-                  >
-                    <Languages />
-                  </button>
-                )}
-                <button
-                  className="icon-btn"
-                  {...hint(
-                    theater
-                      ? t("Exit presentation", "退出演示")
-                      : t("Present", "演示"),
-                    theater ? "Esc" : undefined,
-                  )}
-                  onClick={() => {
-                    focusMode(!theater);
-                    if (!theater) {
-                      change({ view: "path", read: "" });
-                      window.scrollTo(0, 0);
-                    }
-                  }}
-                >
-                  {theater ? <PanelTopClose /> : <Presentation />}
-                </button>{" "}
-                <button
-                  className="icon-btn"
-                  {...hint(
-                    t("Download Markdown outline", "下载 Markdown 提纲"),
-                  )}
-                  onClick={download}
-                >
-                  <FileDown />
-                </button>
-              </div>
-              {!(
-                view === "path" &&
-                !reading &&
-                step.generated?.slot === "record"
-              ) && (
-                <h2 hidden={watching}>
-                  {slide
-                    ? slide.summary
-                      ? slide.title
-                      : item.repo + " #" + item.number
-                    : doc.id === "overview"
-                      ? item.title
-                      : caseTitle(doc, zh)}
+                <h2>
+                  {feature
+                    ? (zh && feature.zh) || feature.title
+                    : caseTitle(doc, zh)}
                 </h2>
-              )}
-              <small className="repository">{item.repo}</small>
-              {!watching && (
-                <div className="row shot-clock">
-                  <small>
-                    <b className="phase">
-                      {view === "path" ? (
-                        zh ? null : (
-                          "Chapter"
-                        )
-                      ) : (
-                        <>
-                          <scene.Icon /> {scene.title}
-                        </>
-                      )}
-                    </b>{" "}
-                    {zh
-                      ? `第 ${idx + 1} 章，共 ${doc.steps.length} 章`
-                      : `${idx + 1} of ${doc.steps.length}`}
-                  </small>
-                  <small>
-                    {sound} · {clock(elapsed / 1000)} / {clock(step.seconds)}
-                  </small>
-                </div>
-              )}
-              {!changed && (
-                <>
-                  <Mix
-                    tour={doc}
-                    index={idx}
-                    running={running}
-                    elapsed={elapsed}
-                    speed={speed}
-                    zh={zh}
-                    root="./audio/"
-                  />
-                  <AudioTrack
-                    file={zh ? step.audioZh : step.audioEn}
-                    root="./audio/"
-                    gain={step.voiceGain}
-                    running={running}
-                    elapsed={elapsed}
-                    speed={speed}
-                    zh={zh}
-                  />
-                  <AudioTrack
-                    file={step.music}
-                    root="./audio/"
-                    running={
-                      running && elapsed >= (step.musicStart ?? 0) * 1000
-                    }
-                    elapsed={Math.max(
-                      0,
-                      elapsed - (step.musicStart ?? 0) * 1000,
-                    )}
-                    speed={speed}
-                    gain={step.musicGain ?? 0.2}
-                    zh={zh}
-                  />
-                </>
-              )}
-              <progress
-                hidden={watching}
-                value={elapsed}
-                max={step.seconds * 1000}
-              />
-              {!watching && (
-                <>
-                  {slider}
-                  {narration}
-                </>
-              )}
-              {!changed &&
-                local &&
-                !d.demo &&
-                item.kind === "pr" &&
-                step.source &&
-                item.evidence.some(
-                  (e) => e.url === step.source && e.type === "change",
-                ) && (
-                  <PatchPanel
-                    key={step.id + step.source}
-                    id={item.id}
-                    version={d.version}
-                    zh={zh}
-                    source={step.source}
-                    pause={() => play(false)}
-                  />
-                )}
-              <Claims step={step} item={item} zh={zh} stale={changed} />
-              {!changed && <Excerpt step={step} elapsed={elapsed} zh={zh} />}
-              {changed && (
-                <details>
-                  <summary>{t("Historical text", "查看旧稿")}</summary>
-                  {step.text}
-                </details>
-              )}
-              {!watching && step.source && (
-                <a rel="noreferrer" target="_blank" href={step.source}>
-                  {t("Source", "原始证据")} <ExternalLink />
-                </a>
-              )}
-              {step.provenance && (
-                <small>
-                  {!watching && " · "}
-                  {zh
-                    ? {
-                        author: "作者自述",
-                        analysis: "分析推断",
-                        record: "来源记录",
-                        unknown: "尚未核验",
-                      }[step.provenance]
-                    : step.provenance}
-                </small>
-              )}
-              {step.citations?.map((href, i) => (
-                <a key={href} target="_blank" rel="noreferrer" href={href}>
-                  {" "}
-                  [{i + 1}] <ExternalLink />{" "}
-                </a>
-              ))}
-              {slide && !slide.summary && (
-                <button onClick={() => openCase(item)}>
-                  <BookOpen /> {t("Read full case", "深入案例")}
-                </button>
-              )}
-              {!panel && (
-                <div className="row branch-actions">
-                  {step.branch && stack.length < 8 && (
-                    <button
-                      onClick={() => {
-                        const i = doc.steps.findIndex(
-                          (x) => x.id === step.branch,
-                        );
-                        if (i < 0) return;
-                        jump(doc, i);
-                        trail([...stack, { idx, elapsed, view }]);
-                      }}
-                    >
-                      <GitBranch /> {t("Explore branch", "探索分支")}
-                    </button>
-                  )}
-                  {stack.length > 0 && (
-                    <button
-                      onClick={() => {
-                        const point = stack.at(-1)!;
-                        play(false);
-                        seek(point.elapsed);
-                        resetClock((n) => n + 1);
-                        change({
-                          step: doc.steps[point.idx].id,
-                          view: point.view,
-                        });
-                        trail(stack.slice(0, -1));
-                      }}
-                    >
-                      <Undo2 /> {t("Return to step", "返回步骤")}
-                    </button>
-                  )}
-                </div>
-              )}
-              {(reading || view !== "path") && doc.steps.length > 1 && (
-                <label className="chapter-picker">
-                  {t("Chapters", "章节目录")}
-                  <select
-                    aria-label={t("Chapters", "章节目录")}
-                    value={idx}
-                    onChange={(e) => jump(doc, Number(e.target.value))}
-                  >
-                    {doc.steps.map((s, i) => {
-                      const r = get(s.ref)!;
-                      return (
-                        <option key={s.id} value={i}>
-                          {doc === overview
-                            ? slides.get(s.id)?.title
-                            : chapter(s, r, zh) +
-                              " · " +
-                              r.repo.split("/").at(-1) +
-                              " #" +
-                              r.number}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </label>
-              )}
-              {!watching && transport}
-            </>
-          )}
-          {(view !== "focus" || !!graphRows.length) && (
-            <div className="row actions">
-              <button
-                className="with-icon"
-                aria-pressed={panel === "proof"}
-                onClick={() => show("proof")}
-              >
-                {" "}
-                <FileSearch />
-                {t("Evidence", "核验")}
-              </button>
-              <button
-                className="with-icon"
-                aria-pressed={panel === "ask"}
-                onClick={() => {
-                  if (summary) lock(false);
-                  show("ask");
-                }}
-              >
-                {" "}
-                {device || d.ask ? <MessageCircle /> : <Search />}
-                {device || d.ask ? t("Ask AI", "AI 问答") : t("Search", "搜索")}
-              </button>
-              <button
-                className="with-icon"
-                aria-pressed={panel === "compare"}
-                onClick={() => show("compare")}
-              >
-                {" "}
-                <Columns2 />
-                {t("Compare", "对比")}
-              </button>
-            </div>
-          )}
-          {panel && (view !== "focus" || !!graphRows.length) && (
-            <aside>
-              {(view === "focus" ||
-                panel !== "proof" ||
-                current.id === item.id ||
-                saved.current !== position.current - 1) && (
-                <button onClick={resume}>
-                  <ArrowLeft />{" "}
-                  {reading ? t("Back to case","返回案例") : view === "focus"
-                    ? t("Back to graph", "返回图谱")
-                    : t("Back to tour", "返回讲解")}
-                </button>
-              )}
-              {panel === "proof" && summary && (
-                <>
-                  <h3>
-                    {beat?.label} · {beat?.value}
-                  </h3>
-                  <p>
-                    {t("Snapshot records", "快照记录")} · {d.version}
+                {feature && (
+                  <p className="abstract">
+                    {(zh && feature.summaryZh) || feature.summary}
                   </p>
-                  {(beat?.ids?.map(get) ?? all).map(
-                    (x) =>
-                      x && (
-                        <button
-                          className="compareRow"
-                          key={x.id}
-                          onClick={() => inspect(x.id)}
-                        >
-                          {key(x)} · {x.state}
-                          <span>{x.title}</span>
-                        </button>
-                      ),
-                  )}
-                </>
-              )}
-              {panel === "proof" && !summary && (
-                <div className="selected-record">
-                  <strong>{key(current)}</strong>
+                )}
+                <div className="reader-tools">
+                  {badge(item)}
                   <button
                     className="play with-icon"
+                    disabled={changed}
                     onClick={togglePlay}
-                    disabled={changed && current.id === item.id}
                   >
                     <Play />
-                    {t("Play this case", "播放此案例")}
+                    {t("Play", "播放")}
+                  </button>
+                  <button className="with-icon" onClick={() => navigate("map")}>
+                    <Waypoints />
+                    {t("Evidence map", "工程图")}
+                  </button>
+                  <button
+                    className="icon-btn"
+                    {...hint(t("Download Markdown", "下载 Markdown"))}
+                    onClick={download}
+                  >
+                    <FileDown />
                   </button>
                 </div>
-              )}
-              {panel === "ask" && (
-                <>
-                  <p>
-                    {device
-                      ? t(
-                          "On-device answer · no server fallback",
-                          "浏览器本地回答 · 不转发服务器",
-                        )
-                      : d.ask
-                        ? t("Sent to a model service", "将发往模型服务")
-                        : t(
-                            "Keyword search · AI off",
-                            "关键词检索 · AI 已关闭",
-                          )}
-                  </p>
-                  {native?.create && (
+                {doc.steps.map((s, i) => {
+                  const row = get(s.ref);
+                  if (!row) return null;
+                  const stale = outdated(s, row);
+                  return (
+                    <div
+                      className="chapter-line"
+                      key={s.id}
+                      id={"chapter-" + i}
+                    >
+                      <button
+                        disabled={stale}
+                        onClick={() => {
+                          jump(doc, i, false, false, "stage");
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        <b>
+                          <i>{String(i + 1).padStart(2, "0")}</i>
+                          {chapter(s, row, zh)}
+                        </b>
+                        <span>
+                          {stale
+                            ? t(
+                                "Evidence changed · review required",
+                                "证据已变化，需复核",
+                              )
+                            : (zh && s.zh) || s.text}
+                        </span>
+                      </button>
+                      {s.source && (
+                        <a
+                          href={s.source}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={
+                            t("Source for ", "原始证据 · ") +
+                            chapter(s, row, zh)
+                          }
+                        >
+                          {t("Source", "原文")} <ExternalLink />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : view === "focus" ? (
+              graphRows.length > 0 &&
+              !panel && (
+                <GraphDetail
+                  item={current}
+                  zh={zh}
+                  disabled={changed && current.id === item.id}
+                  onPlay={togglePlay}
+                  onRead={() => openCase(current)}
+                />
+              )
+            ) : (
+              <>
+                <div className="row">
+                  {slide?.summary ? <small>@{d.user}</small> : badge(item)}{" "}
+                  {theater && (
+                    <button
+                      className="icon-btn"
+                      {...hint(zh ? "Switch to English" : "切换至中文")}
+                      onClick={() => change({ lang: zh ? "en" : "zh" }, true)}
+                    >
+                      <Languages />
+                    </button>
+                  )}
+                  <button
+                    className="icon-btn"
+                    {...hint(
+                      theater
+                        ? t("Exit presentation", "退出演示")
+                        : t("Present", "演示"),
+                      theater ? "Esc" : undefined,
+                    )}
+                    onClick={() => {
+                      focusMode(!theater);
+                      if (!theater) {
+                        change({ view: "path", read: "" });
+                        window.scrollTo(0, 0);
+                      }
+                    }}
+                  >
+                    {theater ? <PanelTopClose /> : <Presentation />}
+                  </button>{" "}
+                  <button
+                    className="icon-btn"
+                    {...hint(
+                      t("Download Markdown outline", "下载 Markdown 提纲"),
+                    )}
+                    onClick={download}
+                  >
+                    <FileDown />
+                  </button>
+                </div>
+                {!(
+                  view === "path" &&
+                  !reading &&
+                  step.generated?.slot === "record"
+                ) && (
+                  <h2 hidden={watching}>
+                    {slide
+                      ? slide.summary
+                        ? slide.title
+                        : item.repo + " #" + item.number
+                      : doc.id === "overview"
+                        ? item.title
+                        : caseTitle(doc, zh)}
+                  </h2>
+                )}
+                <small className="repository">{item.repo}</small>
+                {!watching && (
+                  <div className="row shot-clock">
+                    <small>
+                      <b className="phase">
+                        {view === "path" ? (
+                          zh ? null : (
+                            "Chapter"
+                          )
+                        ) : (
+                          <>
+                            <scene.Icon /> {scene.title}
+                          </>
+                        )}
+                      </b>{" "}
+                      {zh
+                        ? `第 ${idx + 1} 章，共 ${doc.steps.length} 章`
+                        : `${idx + 1} of ${doc.steps.length}`}
+                    </small>
+                    <small>
+                      {sound} · {clock(elapsed / 1000)} / {clock(step.seconds)}
+                    </small>
+                  </div>
+                )}
+                {!changed && (
+                  <>
+                    <Mix
+                      tour={doc}
+                      index={idx}
+                      running={running}
+                      elapsed={elapsed}
+                      speed={speed}
+                      zh={zh}
+                      root="./audio/"
+                    />
+                    <AudioTrack
+                      file={zh ? step.audioZh : step.audioEn}
+                      root="./audio/"
+                      gain={step.voiceGain}
+                      running={running}
+                      elapsed={elapsed}
+                      speed={speed}
+                      zh={zh}
+                    />
+                    <AudioTrack
+                      file={step.music}
+                      root="./audio/"
+                      running={
+                        running && elapsed >= (step.musicStart ?? 0) * 1000
+                      }
+                      elapsed={Math.max(
+                        0,
+                        elapsed - (step.musicStart ?? 0) * 1000,
+                      )}
+                      speed={speed}
+                      gain={step.musicGain ?? 0.2}
+                      zh={zh}
+                    />
+                  </>
+                )}
+                <progress
+                  hidden={watching}
+                  value={elapsed}
+                  max={step.seconds * 1000}
+                />
+                {!watching && (
+                  <>
+                    {slider}
+                    {narration}
+                  </>
+                )}
+                {!changed &&
+                  local &&
+                  !d.demo &&
+                  item.kind === "pr" &&
+                  step.source &&
+                  item.evidence.some(
+                    (e) => e.url === step.source && e.type === "change",
+                  ) && (
+                    <PatchPanel
+                      key={step.id + step.source}
+                      id={item.id}
+                      version={d.version}
+                      zh={zh}
+                      source={step.source}
+                      pause={() => play(false)}
+                    />
+                  )}
+                <Claims step={step} item={item} zh={zh} stale={changed} />
+                {!changed && <Excerpt step={step} elapsed={elapsed} zh={zh} />}
+                {changed && (
+                  <details>
+                    <summary>{t("Historical text", "查看旧稿")}</summary>
+                    {step.text}
+                  </details>
+                )}
+                {!watching && step.source && (
+                  <a rel="noreferrer" target="_blank" href={step.source}>
+                    {t("Source", "原始证据")} <ExternalLink />
+                  </a>
+                )}
+                {step.provenance && (
+                  <small>
+                    {!watching && " · "}
+                    {zh
+                      ? {
+                          author: "作者自述",
+                          analysis: "分析推断",
+                          record: "来源记录",
+                          unknown: "尚未核验",
+                        }[step.provenance]
+                      : step.provenance}
+                  </small>
+                )}
+                {step.citations?.map((href, i) => (
+                  <a key={href} target="_blank" rel="noreferrer" href={href}>
+                    {" "}
+                    [{i + 1}] <ExternalLink />{" "}
+                  </a>
+                ))}
+                {slide && !slide.summary && (
+                  <button onClick={() => openCase(item)}>
+                    <BookOpen /> {t("Read full case", "深入案例")}
+                  </button>
+                )}
+                {!panel && (
+                  <div className="row branch-actions">
+                    {step.branch && stack.length < 8 && (
+                      <button
+                        onClick={() => {
+                          const i = doc.steps.findIndex(
+                            (x) => x.id === step.branch,
+                          );
+                          if (i < 0) return;
+                          jump(doc, i);
+                          trail([...stack, { idx, elapsed, view }]);
+                        }}
+                      >
+                        <GitBranch /> {t("Explore branch", "探索分支")}
+                      </button>
+                    )}
+                    {stack.length > 0 && (
+                      <button
+                        onClick={() => {
+                          const point = stack.at(-1)!;
+                          play(false);
+                          seek(point.elapsed);
+                          resetClock((n) => n + 1);
+                          change({
+                            step: doc.steps[point.idx].id,
+                            view: point.view,
+                          });
+                          trail(stack.slice(0, -1));
+                        }}
+                      >
+                        <Undo2 /> {t("Return to step", "返回步骤")}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {(reading || view !== "path") && doc.steps.length > 1 && (
+                  <label className="chapter-picker">
+                    {t("Chapters", "章节目录")}
+                    <select
+                      aria-label={t("Chapters", "章节目录")}
+                      value={idx}
+                      onChange={(e) => jump(doc, Number(e.target.value))}
+                    >
+                      {doc.steps.map((s, i) => {
+                        const r = get(s.ref)!;
+                        return (
+                          <option key={s.id} value={i}>
+                            {doc === overview
+                              ? slides.get(s.id)?.title
+                              : chapter(s, r, zh) +
+                                " · " +
+                                r.repo.split("/").at(-1) +
+                                " #" +
+                                r.number}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                )}
+                {!watching && transport}
+              </>
+            )}
+            {(view !== "focus" || !!graphRows.length) && (
+              <div className="row actions">
+                <button
+                  className="with-icon"
+                  aria-pressed={panel === "proof"}
+                  onClick={() => show("proof")}
+                >
+                  {" "}
+                  <FileSearch />
+                  {t("Evidence", "核验")}
+                </button>
+                <button
+                  className="with-icon"
+                  aria-pressed={panel === "ask"}
+                  onClick={() => {
+                    if (summary) lock(false);
+                    show("ask");
+                  }}
+                >
+                  {" "}
+                  {device || d.ask ? <MessageCircle /> : <Search />}
+                  {device || d.ask
+                    ? t("Ask AI", "AI 问答")
+                    : t("Search", "搜索")}
+                </button>
+                <button
+                  className="with-icon"
+                  aria-pressed={panel === "compare"}
+                  onClick={() => show("compare")}
+                >
+                  {" "}
+                  <Columns2 />
+                  {t("Compare", "对比")}
+                </button>
+              </div>
+            )}
+            {panel && (view !== "focus" || !!graphRows.length) && (
+              <aside>
+                {(view === "focus" ||
+                  panel !== "proof" ||
+                  current.id === item.id ||
+                  saved.current !== position.current - 1) && (
+                  <button onClick={resume}>
+                    <ArrowLeft />{" "}
+                    {reading
+                      ? t("Back to case", "返回案例")
+                      : view === "focus"
+                        ? t("Back to graph", "返回图谱")
+                        : t("Back to tour", "返回讲解")}
+                  </button>
+                )}
+                {panel === "proof" && summary && (
+                  <>
+                    <h3>
+                      {beat?.label} · {beat?.value}
+                    </h3>
+                    <p>
+                      {t("Snapshot records", "快照记录")} · {d.version}
+                    </p>
+                    {(beat?.ids?.map(get) ?? all).map(
+                      (x) =>
+                        x && (
+                          <button
+                            className="compareRow"
+                            key={x.id}
+                            onClick={() => inspect(x.id)}
+                          >
+                            {key(x)} · {x.state}
+                            <span>{x.title}</span>
+                          </button>
+                        ),
+                    )}
+                  </>
+                )}
+                {panel === "proof" && !summary && (
+                  <div className="selected-record">
+                    <strong>{key(current)}</strong>
+                    <button
+                      className="play with-icon"
+                      onClick={togglePlay}
+                      disabled={changed && current.id === item.id}
+                    >
+                      <Play />
+                      {t("Play this case", "播放此案例")}
+                    </button>
+                  </div>
+                )}
+                {panel === "ask" && (
+                  <>
+                    <p>
+                      {device
+                        ? t(
+                            "On-device answer · no server fallback",
+                            "浏览器本地回答 · 不转发服务器",
+                          )
+                        : d.ask
+                          ? t("Sent to a model service", "将发往模型服务")
+                          : t(
+                              "Keyword search · AI off",
+                              "关键词检索 · AI 已关闭",
+                            )}
+                    </p>
+                    {native?.create && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={device}
+                          onChange={() => {
+                            abort.current?.abort();
+                            cite([]);
+                            respond("");
+                            follow([]);
+                            pin([]);
+                            useDevice(!device);
+                          }}
+                        />
+                        {t(
+                          "Use on-device AI · submitting may download a large model",
+                          "使用浏览器本地 AI · 提问时可能下载大型模型",
+                        )}
+                      </label>
+                    )}
+                    {!device && d.localModel && (
+                      <small>
+                        {d.localModel.model} · {d.localModel.effort}
+                      </small>
+                    )}
                     <label>
                       <input
                         type="checkbox"
-                        checked={device}
+                        checked={scope}
                         onChange={() => {
                           abort.current?.abort();
                           cite([]);
                           respond("");
                           follow([]);
                           pin([]);
-                          useDevice(!device);
+                          lock(!scope);
                         }}
                       />
-                      {t(
-                        "Use on-device AI · submitting may download a large model",
-                        "使用浏览器本地 AI · 提问时可能下载大型模型",
-                      )}
+                      {t("Selected item only", "限定当前记录")}
                     </label>
-                  )}
-                  {!device && d.localModel && (
-                    <small>
-                      {d.localModel.model} · {d.localModel.effort}
-                    </small>
-                  )}
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={scope}
-                      onChange={() => {
-                        abort.current?.abort();
-                        cite([]);
-                        respond("");
-                        follow([]);
-                        pin([]);
-                        lock(!scope);
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        submit();
                       }}
-                    />
-                    {t("Selected item only", "限定当前记录")}
-                  </label>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      submit();
-                    }}
-                  >
-                    <input
-                      required
-                      value={question}
-                      maxLength={300}
-                      placeholder={t("Search or ask…", "搜索或提问…")}
-                      onChange={(e) => ask(e.target.value)}
-                    />
-                    <button
-                      className="icon-btn"
-                      {...hint(t("Send question", "发送问题"))}
                     >
-                      <Send />
-                    </button>
-                  </form>
-                  <Research
-                    network={d.network}
-                    key={JSON.stringify([
-                      scope,
-                      current.id,
-                      url.toString(),
-                      d.version,
-                    ])}
-                    rows={scope ? [current] : filtered}
-                    seedId={
-                      scope || filtered.includes(current)
-                        ? current.id
-                        : filtered[0]?.id || ""
-                    }
-                    zh={zh}
-                    question={question}
-                    ask={
-                      device || d.ask
-                        ? (ids, agent) => submit(ids, agent)
-                        : undefined
-                    }
-                    compare={(ids) => {
-                      abort.current?.abort();
-                      respond("");
-                      cite(ids);
-                      setPanel("compare");
-                    }}
-                  />
-                  <small>/stats · /compare · /evidence #123 · /facts</small>
-                  {(d.ask || device) && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        ask(
-                          t(
-                            "/verify Merged? | Released?",
-                            "/verify 已合并？ | 已发布？",
-                          ),
-                        )
+                      <input
+                        required
+                        value={question}
+                        maxLength={300}
+                        placeholder={t("Search or ask…", "搜索或提问…")}
+                        onChange={(e) => ask(e.target.value)}
+                      />
+                      <button
+                        className="icon-btn"
+                        {...hint(t("Send question", "发送问题"))}
+                      >
+                        <Send />
+                      </button>
+                    </form>
+                    <Research
+                      network={d.network}
+                      key={JSON.stringify([
+                        scope,
+                        current.id,
+                        url.toString(),
+                        d.version,
+                      ])}
+                      rows={scope ? [current] : filtered}
+                      seedId={
+                        scope || filtered.includes(current)
+                          ? current.id
+                          : filtered[0]?.id || ""
                       }
-                    >
-                      {t("Check claims", "逐项核验")}
-                    </button>
-                  )}
-                  {context(turns, scope ? [current] : filtered).map((x, i) => (
-                    <p key={i}>
-                      <small>{x.question}</small>
-                    </p>
-                  ))}
-                  {!!turns.length && (
-                    <button
-                      onClick={() => {
-                        follow([]);
-                        cite([]);
-                        respond("");
-                      }}
-                    >
-                      {t("Clear context", "清除上下文")}
-                    </button>
-                  )}
-                  <p aria-live="polite">{reply}</p>
-                  {(reply === "…" ||
-                    /^(Model download|模型下载) /.test(reply)) && (
-                    <button
-                      onClick={() => {
+                      zh={zh}
+                      question={question}
+                      ask={
+                        device || d.ask
+                          ? (ids, agent) => submit(ids, agent)
+                          : undefined
+                      }
+                      compare={(ids) => {
                         abort.current?.abort();
                         respond("");
+                        cite(ids);
+                        setPanel("compare");
                       }}
-                    >
-                      {t("Cancel", "取消")}
-                    </button>
-                  )}
-                  {!!refs.length && (
-                    <button
-                      onClick={() => {
-                        pin(refs);
-                        change({ view: "map", item: refs[0] });
-                        requestAnimationFrame(() =>
-                          document
-                            .querySelector(".canvas")
-                            ?.scrollIntoView({ block: "nearest" }),
-                        );
-                      }}
-                    >
-                      {t("Map cited records", "图谱聚焦引用")} · {refs.length}
-                    </button>
-                  )}
-                  {refs.map((id) => (
-                    <button key={id} onClick={() => inspect(id)}>
-                      {key(get(id)!)}
-                    </button>
-                  ))}
-                </>
-              )}
-              {panel === "compare" && (
-                <>
-                  <p>{reply}</p>
-                  <small>
-                    {t("Rule-based topic · ", "规则主题 · ")}
-                    {current.topic}
-                  </small>
-                  {(refs.length
-                    ? refs.map((id) => get(id)!)
-                    : [
-                        current,
-                        ...filtered
-                          .filter(
-                            (x) =>
-                              x.id !== current.id && x.topic === current.topic,
+                    />
+                    <small>/stats · /compare · /evidence #123 · /facts</small>
+                    {(d.ask || device) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          ask(
+                            t(
+                              "/verify Merged? | Released?",
+                              "/verify 已合并？ | 已发布？",
+                            ),
                           )
-                          .slice(0, 4),
-                      ]
-                  ).map((x) => (
-                    <button
-                      className="compareRow"
-                      key={x.id}
-                      onClick={() => inspect(x.id)}
-                    >
-                      <b>{key(x)}</b> · {x.kind} · {x.state}
-                      <span>{x.title}</span>
-                      <small>
-                        {t("Closes", "直接关闭")}{" "}
-                        {x.issues
-                          .filter((e) => closedBy(x, e))
-                          .map((e) => e.name)
-                          .join(", ") || "—"}{" "}
-                        · CI{" "}
-                        {x.evidence.find((e) => e.check)?.check ||
-                          t("unknown", "未知")}
-                      </small>
-                    </button>
-                  ))}
-                </>
-              )}
-              {!summary && (
-                <>
-                  {" "}
-                  {panel === "proof" && (
-                    <button
-                      className="node-ask"
-                      onClick={() => {
-                        lock(true);
-                        follow([]);
-                        show("ask");
-                      }}
-                    >
-                      {t("Research this node", "研究当前节点")}
-                    </button>
-                  )}
-                  {panel !== "proof" && <h3>{key(current)}</h3>}
-                  {badge(current)}
-                  <p>{current.title}</p>
-                  <small>
-                    {current.date} · {current.topic}
-                  </small>{" "}
-                  {current.url && (
-                    <a target="_blank" rel="noreferrer" href={current.url}>
-                      GitHub <ExternalLink />
-                    </a>
-                  )}
-                  {current.issues.map((x) => (
-                    <p key={x.name}>
-                      {x.url ? (
-                        <a href={x.url} target="_blank" rel="noreferrer">
-                          {x.name} <ExternalLink />{" "}
-                        </a>
-                      ) : (
-                        x.name + " "
-                      )}
-                      {x.title} · {x.state} ·{" "}
-                      {closedBy(current, x)
-                        ? t("Direct closure", "直接关闭")
-                        : t("Closure unconfirmed", "未确认直接关闭")}
-                    </p>
-                  ))}
-                  <details>
-                    <summary>{t("Attribution by source", "逐项归属")}</summary>
-                    {contributions(current).map((event, i) => (
-                      <p key={i}>
-                        <b>@{event.name}</b> · {event.role}{" "}
-                        {event.at?.slice(0, 10)} {event.sha?.slice(0, 8)}{" "}
-                        {event.url && (
-                          <a href={event.url} target="_blank" rel="noreferrer">
-                            {t("Source", "来源")} ↗
+                        }
+                      >
+                        {t("Check claims", "逐项核验")}
+                      </button>
+                    )}
+                    {context(turns, scope ? [current] : filtered).map(
+                      (x, i) => (
+                        <p key={i}>
+                          <small>{x.question}</small>
+                        </p>
+                      ),
+                    )}
+                    {!!turns.length && (
+                      <button
+                        onClick={() => {
+                          follow([]);
+                          cite([]);
+                          respond("");
+                        }}
+                      >
+                        {t("Clear context", "清除上下文")}
+                      </button>
+                    )}
+                    <p aria-live="polite">{reply}</p>
+                    {(reply === "…" ||
+                      /^(Model download|模型下载) /.test(reply)) && (
+                      <button
+                        onClick={() => {
+                          abort.current?.abort();
+                          respond("");
+                        }}
+                      >
+                        {t("Cancel", "取消")}
+                      </button>
+                    )}
+                    {!!refs.length && (
+                      <button
+                        onClick={() => {
+                          pin(refs);
+                          change({ view: "map", item: refs[0] });
+                          requestAnimationFrame(() =>
+                            document
+                              .querySelector(".canvas")
+                              ?.scrollIntoView({ block: "nearest" }),
+                          );
+                        }}
+                      >
+                        {t("Map cited records", "图谱聚焦引用")} · {refs.length}
+                      </button>
+                    )}
+                    {refs.map((id) => (
+                      <button key={id} onClick={() => inspect(id)}>
+                        {key(get(id)!)}
+                      </button>
+                    ))}
+                  </>
+                )}
+                {panel === "compare" && (
+                  <>
+                    <p>{reply}</p>
+                    <small>
+                      {t("Rule-based topic · ", "规则主题 · ")}
+                      {current.topic}
+                    </small>
+                    {(refs.length
+                      ? refs.map((id) => get(id)!)
+                      : [
+                          current,
+                          ...filtered
+                            .filter(
+                              (x) =>
+                                x.id !== current.id &&
+                                x.topic === current.topic,
+                            )
+                            .slice(0, 4),
+                        ]
+                    ).map((x) => (
+                      <button
+                        className="compareRow"
+                        key={x.id}
+                        onClick={() => inspect(x.id)}
+                      >
+                        <b>{key(x)}</b> · {x.kind} · {x.state}
+                        <span>{x.title}</span>
+                        <small>
+                          {t("Closes", "直接关闭")}{" "}
+                          {x.issues
+                            .filter((e) => closedBy(x, e))
+                            .map((e) => e.name)
+                            .join(", ") || "—"}{" "}
+                          · CI{" "}
+                          {x.evidence.find((e) => e.check)?.check ||
+                            t("unknown", "未知")}
+                        </small>
+                      </button>
+                    ))}
+                  </>
+                )}
+                {!summary && (
+                  <>
+                    {" "}
+                    {panel === "proof" && (
+                      <button
+                        className="node-ask"
+                        onClick={() => {
+                          lock(true);
+                          follow([]);
+                          show("ask");
+                        }}
+                      >
+                        {t("Research this node", "研究当前节点")}
+                      </button>
+                    )}
+                    {panel !== "proof" && <h3>{key(current)}</h3>}
+                    {badge(current)}
+                    <p>{current.title}</p>
+                    <small>
+                      {current.date} · {current.topic}
+                    </small>{" "}
+                    {current.url && (
+                      <a target="_blank" rel="noreferrer" href={current.url}>
+                        GitHub <ExternalLink />
+                      </a>
+                    )}
+                    {current.issues.map((x) => (
+                      <p key={x.name}>
+                        {x.url ? (
+                          <a href={x.url} target="_blank" rel="noreferrer">
+                            {x.name} <ExternalLink />{" "}
                           </a>
+                        ) : (
+                          x.name + " "
+                        )}
+                        {x.title} · {x.state} ·{" "}
+                        {closedBy(current, x)
+                          ? t("Direct closure", "直接关闭")
+                          : t("Closure unconfirmed", "未确认直接关闭")}
+                      </p>
+                    ))}
+                    <details>
+                      <summary>
+                        {t("Attribution by source", "逐项归属")}
+                      </summary>
+                      {contributions(current).map((event, i) => (
+                        <p key={i}>
+                          <b>@{event.name}</b> · {event.role}{" "}
+                          {event.at?.slice(0, 10)} {event.sha?.slice(0, 8)}{" "}
+                          {event.url && (
+                            <a
+                              href={event.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {t("Source", "来源")} ↗
+                            </a>
+                          )}
+                        </p>
+                      ))}
+                    </details>
+                    {current.actors.map((a) => (
+                      <span className="person" key={a.name + a.role}>
+                        @{a.name} · {a.role}{" "}
+                      </span>
+                    ))}
+                    {current.evidence.map((e, i) => (
+                      <p key={i}>
+                        {e.url ? (
+                          <a href={e.url} target="_blank" rel="noreferrer">
+                            {e.label}{" "}
+                            {e.type === "change" && (
+                              <small>
+                                {e.changeType} +{e.additions} −{e.deletions} ·{" "}
+                                {e.sha?.slice(0, 8)}{" "}
+                              </small>
+                            )}
+                            {e.at?.slice(0, 10)}{" "}
+                            {e.authors?.map((name) => "@" + name).join(" · ")}{" "}
+                            <ExternalLink />
+                          </a>
+                        ) : (
+                          e.label
                         )}
                       </p>
                     ))}
-                  </details>
-                  {current.actors.map((a) => (
-                    <span className="person" key={a.name + a.role}>
-                      @{a.name} · {a.role}{" "}
-                    </span>
-                  ))}
-                  {current.evidence.map((e, i) => (
-                    <p key={i}>
-                      {e.url ? (
-                        <a href={e.url} target="_blank" rel="noreferrer">
-                          {e.label}{" "}
-                          {e.type === "change" && (
-                            <small>
-                              {e.changeType} +{e.additions} −{e.deletions} ·{" "}
-                              {e.sha?.slice(0, 8)}{" "}
-                            </small>
-                          )}
-                          {e.at?.slice(0, 10)}{" "}
-                          {e.authors?.map((name) => "@" + name).join(" · ")}{" "}
-                          <ExternalLink />
-                        </a>
-                      ) : (
-                        e.label
-                      )}
-                    </p>
-                  ))}
-                  <button
-                    onClick={() => {
-                      openCase(current);
-                    }}
-                  >
-                    {t("Read without playing", "只看案例，不播放")}
-                  </button>
-                </>
-              )}
-            </aside>
-          )}
-        </article>
-        {!reading && <div className="canvas" ref={screen.ref} data-full={screen.full}>
-          <div className="row">
-            <div>
-              {[
-                "focus",
-                "map",
-                "space",
-                "sun",
-                "path",
-                ...(d.network ? ["people"] : []),
-              ].map((v, i) => {
-                const Icon = viewIcons[i];
-                const label = (
-                  zh
-                    ? ["工程图", "关系图", "3D 星图", "旭日图", "讲解", "协作"]
-                    : [
-                        "Evidence map",
-                        "Network",
-                        "3D",
-                        "Sunburst",
-                        "Tour",
-                        "People",
-                      ]
-                )[i];
-                return (
-                  <button
-                    className="with-icon"
-                    aria-label={label}
-                    aria-pressed={view === v}
-                    key={v}
-                    data-view={v}
-                    onClick={() => {
-                      play(false);
-                      if (
-                        view === "focus" &&
-                        v === "path" &&
-                        graphRows.length
-                      ) {
-                        const tour = cases.get(current.id)!;
-                        jump(
-                          tour,
-                          tour.steps.findIndex((s) => s.ref === current.id),
-                          false,
-                          false,
-                          "stage",
-                        );
-                        return;
-                      }
-                      change({ view: v, read: "" });
-                    }}
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              className="icon-btn"
-              id="spin"
-              hidden
-              {...hint(t("Rotate", "旋转"))}
-            >
-              <Rotate3D />
-            </button>
-            {view !== "path" && (
-              <button
-                className="icon-btn"
-                {...hint(t("Reset graph", "重置图谱"))}
-                onClick={() => {
-                  pin([]);
-                  change(clear);
-                }}
-              >
-                <RotateCcw />
-              </button>
+                    <button
+                      onClick={() => {
+                        openCase(current);
+                      }}
+                    >
+                      {t("Read without playing", "只看案例，不播放")}
+                    </button>
+                  </>
+                )}
+              </aside>
             )}
-            <button
-              className="with-icon fullscreen-toggle"
-              onClick={screen.toggle}
-              aria-label={
-                screen.full
-                  ? t("Exit fullscreen", "退出全屏")
-                  : t("Fullscreen", "全屏")
-              }
-            >
-              {screen.full ? <Minimize2 /> : <Maximize2 />}
-              <span>
-                {screen.full
-                  ? t("Exit fullscreen", "退出全屏")
-                  : t("Fullscreen", "全屏")}
-              </span>
+          </article>
+          {!reading && (
+            <div className="canvas" ref={screen.ref} data-full={screen.full}>
+              <div className="row">
+                <div>
+                  {[
+                    "focus",
+                    "map",
+                    "space",
+                    "sun",
+                    "path",
+                    ...(d.network ? ["people"] : []),
+                  ].map((v, i) => {
+                    const Icon = viewIcons[i];
+                    const label = (
+                      zh
+                        ? [
+                            "工程图",
+                            "关系图",
+                            "3D 星图",
+                            "旭日图",
+                            "讲解",
+                            "协作",
+                          ]
+                        : [
+                            "Evidence map",
+                            "Network",
+                            "3D",
+                            "Sunburst",
+                            "Tour",
+                            "People",
+                          ]
+                    )[i];
+                    return (
+                      <button
+                        className="with-icon"
+                        aria-label={label}
+                        aria-pressed={view === v}
+                        key={v}
+                        data-view={v}
+                        onClick={() => {
+                          play(false);
+                          if (
+                            view === "focus" &&
+                            v === "path" &&
+                            graphRows.length
+                          ) {
+                            const tour = cases.get(current.id)!;
+                            jump(
+                              tour,
+                              tour.steps.findIndex((s) => s.ref === current.id),
+                              false,
+                              false,
+                              "stage",
+                            );
+                            return;
+                          }
+                          change({ view: v, read: "" });
+                        }}
+                      >
+                        <Icon />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  className="icon-btn"
+                  id="spin"
+                  hidden
+                  {...hint(t("Rotate", "旋转"))}
+                >
+                  <Rotate3D />
+                </button>
+                {view !== "path" && (
+                  <button
+                    className="icon-btn"
+                    {...hint(t("Reset graph", "重置图谱"))}
+                    onClick={() => {
+                      pin([]);
+                      change(clear);
+                    }}
+                  >
+                    <RotateCcw />
+                  </button>
+                )}
+                <button
+                  className="with-icon fullscreen-toggle"
+                  onClick={screen.toggle}
+                  aria-label={
+                    screen.full
+                      ? t("Exit fullscreen", "退出全屏")
+                      : t("Fullscreen", "全屏")
+                  }
+                >
+                  {screen.full ? <Minimize2 /> : <Maximize2 />}
+                  <span>
+                    {screen.full
+                      ? t("Exit fullscreen", "退出全屏")
+                      : t("Fullscreen", "全屏")}
+                  </span>
+                </button>
+              </div>
+              {screen.blocked && (
+                <p role="status">
+                  {t(
+                    "Fullscreen unavailable. Open the site in a browser tab and allow fullscreen.",
+                    "浏览器未允许全屏，请在独立标签页打开并允许全屏。",
+                  )}
+                </p>
+              )}
+              {screen.full && panel === "proof" && (
+                <div className="screen-info">
+                  <b>{key(current)}</b> {current.title} {badge(current)}
+                  <button
+                    onClick={() => {
+                      void screen.toggle();
+                      togglePlay();
+                    }}
+                  >
+                    {t("Play this case", "播放此案例")}
+                  </button>
+                  <button onClick={resume}>{t("Back", "返回")}</button>
+                </div>
+              )}
+              {!!pins.length && (
+                <button onClick={() => pin([])}>
+                  {t("Clear graph focus", "取消图谱聚焦")} ×
+                </button>
+              )}
+              {view === "map" &&
+                !repo &&
+                groups.size > 1 &&
+                !read("dense") &&
+                !pins.length && (
+                  <small>
+                    {t(
+                      "Repository overview · select a project to expand",
+                      "仓库概览 · 选择项目查看贡献",
+                    )}{" "}
+                    · {Math.min(12, groups.size)} / {groups.size}
+                  </small>
+                )}
+              {["map", "sun", "space", "people"].includes(view) && (
+                <div className="legend">
+                  <div className="legend-line">
+                    <b>{t("Color", "颜色")}</b>
+                    {Object.entries(palette)
+                      .filter(
+                        ([code]) =>
+                          shownStates.has(code) ||
+                          (code === "UNKNOWN" &&
+                            [...shownStates].some(
+                              (k) => !Object.hasOwn(palette, k),
+                            )),
+                      )
+                      .map(([code, [color, en, cn]]) => (
+                        <span key={code} data-status={code}>
+                          <i style={{ background: color }} />
+                          {zh ? cn : en}
+                        </span>
+                      ))}
+                  </div>
+                  {view !== "people" && (
+                    <div className="legend-line">
+                      <b>{t("Shape", "形状")}</b>
+                      <span>● PR</span>
+                      <span>◆ Issue</span>
+                      <span>■ {t("Review", "评审")}</span>
+                      <span>
+                        {view === "sun"
+                          ? t("Inner ring · repos", "内圈为仓库")
+                          : view === "map"
+                            ? t("⬢ Repo", "⬢ 仓库")
+                            : t("Gray · repos", "灰色为仓库")}
+                      </span>
+                      {(view === "map" && !repo && groups.size > 1) ||
+                      filtered.length > 36 ||
+                      groups.size > 12 ? (
+                        <button
+                          onClick={() =>
+                            change({ dense: read("dense") ? "" : "1" })
+                          }
+                        >
+                          {read("dense")
+                            ? t("Simplify", "精简")
+                            : t("Show more", "展开更多")}
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              )}
+              {view === "focus" && !!graphRows.length && (
+                <label className="graph-picker">
+                  <Waypoints />
+                  {t("Focus", "当前贡献")}
+                  <select
+                    aria-label={t("Contribution in focus", "当前贡献")}
+                    value={current.id}
+                    onChange={(e) => {
+                      setPanel("");
+                      saved.current = null;
+                      play(false);
+                      change({ item: e.target.value });
+                    }}
+                  >
+                    {graphRows.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {key(r)} · {r.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <div id="scene">
+                <div ref={mount} id="stage" />
+                {view === "focus" && !!graphRows.length && (
+                  <EvidenceGraph key={current.id} item={current} zh={zh} />
+                )}
+                {view === "path" && (
+                  <Stage
+                    film={{
+                      caption: narration,
+                      transport,
+                      source: step.source,
+                    }}
+                    slides={doc === overview ? slides : undefined}
+                    onSeek={(ms) => {
+                      seek(ms);
+                      resetClock((n) => n + 1);
+                    }}
+                    onRead={(id) => openCase(get(id)!)}
+                    speed={speed}
+                    steps={doc.steps}
+                    idx={idx}
+                    lookup={get}
+                    zh={zh}
+                    onJump={(i) => jump(doc, i)}
+                    running={running}
+                    elapsed={elapsed}
+                  />
+                )}
+                {view === "people" && (
+                  <Network
+                    rows={filtered}
+                    user={d.user}
+                    pick={inspect}
+                    focus={(actor) => change({ actor })}
+                    zh={zh}
+                  />
+                )}
+                <div id="tip" hidden />
+                {(error ||
+                  (!graphRows.length &&
+                    view !== "people" &&
+                    view !== "path")) && (
+                  <p className="empty">
+                    {error
+                      ? t(
+                          "View unavailable · use list below",
+                          "图形不可用，请用列表",
+                        )
+                      : t("No results", "暂无结果")}
+                    <button
+                      onClick={() => {
+                        if (error) setUrl(new URLSearchParams(url));
+                        else {
+                          pin([]);
+                          change(clear);
+                        }
+                      }}
+                    >
+                      {error
+                        ? t("Retry", "重试")
+                        : t("Reset filters", "重置筛选")}
+                    </button>
+                  </p>
+                )}
+              </div>
+              <small>
+                {view === "path"
+                  ? null
+                  : view === "focus"
+                    ? t(
+                        "Select a node to see its source. The graph shows selected evidence.",
+                        "点击节点查看来源。图中仅展示部分证据。",
+                      )
+                    : view === "people"
+                      ? t(
+                          "Shared activity · 6 accounts / 8 records",
+                          "公开共同活动 · 最多 6 个账号和 8 条记录",
+                        )
+                      : t(
+                          view === "sun"
+                            ? "Inner ring filters repos. Select an outer segment to inspect."
+                            : "Select a repo to filter, or a record to explore.",
+                          view === "sun"
+                            ? "点内圈筛选仓库，点外圈查看具体贡献。"
+                            : "点仓库缩小范围，点贡献节点查看证据或播放。",
+                        )}
+              </small>
+            </div>
+          )}
+        </section>
+      )}
+      {!home && (records || view !== "path") && (
+        <>
+          <div className="hero">
+            <h2 id="explore">
+              <Compass />
+              {records
+                ? t("Contributions", "贡献记录")
+                : t("Explore contributions", "贡献探索")}{" "}
+              <small>
+                {filtered.length} / {all.length}
+              </small>
+            </h2>
+            <small>
+              {new Date(d.at).toLocaleString()}{" "}
+              {Date.now() - Date.parse(d.at) > 64800000
+                ? t(" · ⚠ stale", " · ⚠ 数据可能过期")
+                : ""}
+            </small>
+          </div>
+          <div className="filters">
+            <input
+              type="search"
+              aria-label={t("Search contributions", "搜索贡献")}
+              value={q}
+              onChange={(e) => {
+                play(false);
+                change({ q: e.target.value }, !!q);
+              }}
+              placeholder={t("Title, repo, #number", "标题、仓库、编号")}
+            />
+            <button className="with-icon" onClick={() => change(clear)}>
+              <X />
+              {t("Clear", "清空")}
             </button>
           </div>
-          {screen.blocked && (
-            <p role="status">
+
+          <div className="quick">
+            {Object.entries(
+              zh
+                ? {
+                    "": "全部",
+                    MERGED: "已合并",
+                    OPEN: "开放中",
+                    issue: "Issue",
+                    review: "评审",
+                  }
+                : {
+                    "": "All",
+                    MERGED: "Merged",
+                    OPEN: "Open",
+                    issue: "Issues",
+                    review: "Reviews",
+                  },
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                aria-pressed={kind === value}
+                onClick={() => change({ kind: value })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <details
+            className="advanced"
+            key={records ? "records" : explore ? "explore" : "graph"}
+            open={!records && !explore}
+          >
+            <summary>
+              <SlidersHorizontal /> {t("Filters and statistics", "筛选与统计")}{" "}
+              {[
+                repo,
+                actor,
+                read("year"),
+                read("day"),
+                read("fix") && t("Community fixes", "社区问题修复"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </summary>
+            <div className="filters">
+              <select
+                aria-label={t("Repository", "仓库")}
+                value={repo}
+                onChange={(e) => change({ repo: e.target.value })}
+              >
+                <option value="">{t("All repositories", "全部仓库")}</option>
+                {[...new Set(all.map((x) => x.repo))].sort().map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+              <select
+                value={kind}
+                aria-label="State"
+                onChange={(e) => change({ kind: e.target.value })}
+              >
+                <option value="">{t("All roles", "全部")}</option>
+                {["pr", "issue", "review", "MERGED", "OPEN", "CLOSED"].map(
+                  (k) => (
+                    <option key={k}>{k}</option>
+                  ),
+                )}
+              </select>
+              {d.network && (
+                <select
+                  value={actor}
+                  aria-label="Collaborators"
+                  onChange={(e) => change({ actor: e.target.value })}
+                >
+                  <option value="">{t("Collaborators", "协作账号")}</option>
+                  {[
+                    ...new Set(all.flatMap((i) => i.actors.map((a) => a.name))),
+                  ].map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="stats">
+              {totals.map((v, i) => (
+                <div key={i}>
+                  <strong>{v}</strong>
+                  {labels[i]}
+                </div>
+              ))}
+            </div>
+            <div className="filters">
+              {reviews.length > 0 && (
+                <small>
+                  {t(
+                    "Review events on " +
+                      reviewPRs.size +
+                      " PRs · " +
+                      externalReviews.size +
+                      " with other identified authors",
+                    "评审事件涉及 " +
+                      reviewPRs.size +
+                      " 个 PR · 其中 " +
+                      externalReviews.size +
+                      " 个能确认由他人发起",
+                  )}
+                </small>
+              )}
+              {(totals[5] > 0 || read("fix")) && (
+                <button
+                  aria-pressed={!!read("fix")}
+                  onClick={() => change({ fix: read("fix") ? "" : "1" })}
+                >
+                  <ShieldCheck /> {t("Community fixes", "社区问题修复")} ·{" "}
+                  {totals[5]}
+                </button>
+              )}
+              {[...new Set(all.map((i) => i.topic).filter(Boolean))].map(
+                (topic) => (
+                  <button
+                    key={topic}
+                    aria-pressed={q === topic}
+                    onClick={() =>
+                      change({ q: topic === q ? "" : topic || "" })
+                    }
+                  >
+                    {topic}
+                  </button>
+                ),
+              )}
+            </div>
+            {d.partial.length > 0 && (
+              <details>
+                <summary>
+                  {t("Coverage limits", "覆盖缺口")} ({d.partial.length})
+                </summary>
+                {d.partial.join(" · ")}
+              </details>
+            )}
+          </details>
+          <History
+            network={d.network}
+            user={d.user}
+            demo={d.demo}
+            all={all}
+            rows={filtered}
+            year={read("year")}
+            day={read("day")}
+            zh={zh}
+            at={d.at}
+            select={(day, year) => {
+              play(false);
+              change({ day, year }, !!read("day") && year === read("year"));
+            }}
+          />
+          {explore && (
+            <div className="chart-links">
+              {[
+                "map",
+                "focus",
+                "space",
+                "sun",
+                ...(d.network ? ["people"] : []),
+              ].map((v, i) => (
+                <button
+                  key={v}
+                  onClick={() => {
+                    change({ view: v, read: "" });
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  {
+                    (zh
+                      ? ["关系图", "工程图", "3D 星图", "旭日图", "协作"]
+                      : [
+                          "Network",
+                          "Evidence map",
+                          "3D",
+                          "Sunburst",
+                          "People",
+                        ])[i]
+                  }{" "}
+                  ↗
+                </button>
+              ))}
+            </div>
+          )}
+          <details
+            className="distribution"
+            key={String(explore)}
+            open={explore}
+          >
+            <summary>
+              <BarChart3 />{" "}
               {t(
-                "Fullscreen unavailable. Open the site in a browser tab and allow fullscreen.",
-                "浏览器未允许全屏，请在独立标签页打开并允许全屏。",
+                "Volume by repository · current filters",
+                "按仓库查看贡献数 · 当前筛选",
+              )}
+            </summary>
+            {[...groups]
+              .sort((a, b) => b[1].length - a[1].length)
+              .map(([name, rows]) => (
+                <button
+                  className="entry"
+                  key={name}
+                  onClick={() => {
+                    change({
+                      repo: name,
+                      ...(explore ? { view: "records" } : {}),
+                    });
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  <span>{name}</span>
+                  <progress max={largest} value={rows.length} />
+                  <b>
+                    {rows.length} / {filtered.length}
+                  </b>
+                </button>
+              ))}
+          </details>
+          {!filtered.length && (
+            <p className="empty">
+              {t(
+                "No records match these filters. Clear a filter or search another title.",
+                "没有匹配记录，请调整筛选条件或更换关键词。",
+              )}
+              {(view === "path" || view === "people") && (
+                <button onClick={() => change(clear)}>
+                  {t("Reset filters", "重置筛选")}
+                </button>
               )}
             </p>
           )}
-          {screen.full && panel === "proof" && (
-            <div className="screen-info">
-              <b>{key(current)}</b> {current.title} {badge(current)}
-              <button
-                onClick={() => {
-                  void screen.toggle();
-                  togglePlay();
-                }}
-              >
-                {t("Play this case", "播放此案例")}
-              </button>
-              <button onClick={resume}>{t("Back", "返回")}</button>
-            </div>
-          )}
-          {!!pins.length && (
-            <button onClick={() => pin([])}>
-              {t("Clear graph focus", "取消图谱聚焦")} ×
-            </button>
-          )}
-          {["map", "sun", "space", "people"].includes(view) && (
-            <div className="legend">
-              <div className="legend-line">
-                <b>{t("Color", "颜色")}</b>
-                {Object.entries(palette)
-                  .filter(
-                    ([code]) =>
-                      shownStates.has(code) ||
-                      (code === "UNKNOWN" &&
-                        [...shownStates].some(
-                          (k) => !Object.hasOwn(palette, k),
-                        )),
-                  )
-                  .map(([code, [color, en, cn]]) => (
-                    <span key={code} data-status={code}>
-                      <i style={{ background: color }} />
-                      {zh ? cn : en}
-                    </span>
-                  ))}
-              </div>
-              {view !== "people" && (
-                <div className="legend-line">
-                  <b>{t("Shape", "形状")}</b>
-                  <span>● PR</span>
-                  <span>◆ Issue</span>
-                  <span>■ {t("Review", "评审")}</span>
-                  <span>
-                    {view === "sun"
-                      ? t("Inner ring · repos", "内圈为仓库")
-                      : view === "map"
-                        ? t("⬢ Repo", "⬢ 仓库")
-                        : t("Gray · repos", "灰色为仓库")}
-                  </span>
-                  {filtered.length > 36 || groups.size > 12 ? (
-                    <button
-                      onClick={() =>
-                        change({ dense: read("dense") ? "" : "1" })
-                      }
-                    >
-                      {read("dense")
-                        ? t("Simplify", "精简")
-                        : t("Show more", "展开更多")}
-                    </button>
-                  ) : null}
-                </div>
-              )}
-            </div>
-          )}
-          {view === "focus" && !!graphRows.length && (
-            <label className="graph-picker">
-              <Waypoints />
-              {t("Focus", "当前贡献")}
-              <select
-                aria-label={t("Contribution in focus", "当前贡献")}
-                value={current.id}
-                onChange={(e) => {
-                  setPanel("");
-                  saved.current = null;
-                  play(false);
-                  change({ item: e.target.value });
-                }}
-              >
-                {graphRows.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {key(r)} · {r.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div id="scene">
-            <div ref={mount} id="stage" />
-            {view === "focus" && !!graphRows.length && (
-              <EvidenceGraph key={current.id} item={current} zh={zh} />
-            )}
-            {view === "path" &&
-              (
-                <Stage
-                  film={{ caption: narration, transport, source: step.source }}
-                  slides={doc === overview ? slides : undefined}
-                  onSeek={(ms) => {
-                    seek(ms);
-                    resetClock((n) => n + 1);
-                  }}
-                  onRead={(id) => openCase(get(id)!)}
-                  speed={speed}
-                  steps={doc.steps}
-                  idx={idx}
-                  lookup={get}
-                  zh={zh}
-                  onJump={(i) => jump(doc, i)}
-                  running={running}
-                  elapsed={elapsed}
-                />
-              )}
-            {view === "people" && (
-              <Network
-                rows={filtered}
-                user={d.user}
-                pick={inspect}
-                focus={(actor) => change({ actor })}
-                zh={zh}
-              />
-            )}
-            <div id="tip" hidden />
-            {(error ||
-              (!graphRows.length && view !== "people" && view !== "path")) && (
-              <p className="empty">
-                {error
-                  ? t(
-                      "View unavailable · use list below",
-                      "图形不可用，请用列表",
-                    )
-                  : t("No results", "暂无结果")}
+          <div className="list">
+            {byDate.slice(0, limit).map((x, index) => (
+              <React.Fragment key={x.id}>
+                {byDate[index - 1]?.date.slice(0, 7) !== x.date.slice(0, 7) && (
+                  <h3>{x.date.slice(0, 7)}</h3>
+                )}
                 <button
+                  key={x.id}
+                  className="entry"
                   onClick={() => {
-                    if (error) setUrl(new URLSearchParams(url));
-                    else {
-                      pin([]);
-                      change(clear);
-                    }
+                    openCase(x);
                   }}
                 >
-                  {error ? t("Retry", "重试") : t("Reset filters", "重置筛选")}
+                  <small>
+                    {x.repo}
+                    <time>{x.date}</time>
+                  </small>
+                  <span>{x.title}</span>
+                  {badge(x)}
                 </button>
-              </p>
-            )}
+              </React.Fragment>
+            ))}
           </div>
-          <small>
-            {view === "path"
-              ? null
-              : view === "focus"
-                ? t(
-                    "Select a node to see its source. The graph shows selected evidence.",
-                    "点击节点查看来源。图中仅展示部分证据。",
-                  )
-                : view === "people"
-                  ? t(
-                      "Shared activity · 6 accounts / 8 records",
-                      "公开共同活动 · 最多 6 个账号和 8 条记录",
-                    )
-                  : t(
-                      view === "sun"
-                        ? "Inner ring filters repos. Select an outer segment to inspect."
-                        : "Select a repo to filter, or a record to explore.",
-                      view === "sun"
-                        ? "点内圈筛选仓库，点外圈查看具体贡献。"
-                        : "点仓库缩小范围，点贡献节点查看证据或播放。",
-                    )}
-          </small>
-        </div>}
-      </section>}
-      {!home && (records || view !== "path") && <>
-      <div className="hero">
-        <h2 id="explore">
-          <Compass />
-          {t("Explore contributions", "贡献探索")}{" "}
-          <small>
-            {filtered.length} / {all.length}
-          </small>
-        </h2>
-        <small>
-          {new Date(d.at).toLocaleString()}{" "}
-          {Date.now() - Date.parse(d.at) > 64800000
-            ? t(" · ⚠ stale", " · ⚠ 数据可能过期")
-            : ""}
-        </small>
-      </div>
-      <History
-        network={d.network}
-        user={d.user}
-        demo={d.demo}
-        all={all}
-        rows={filtered}
-        year={read("year")}
-        day={read("day")}
-        zh={zh}
-        at={d.at}
-        select={(day, year) => {
-          play(false);
-          change({ day, year }, !!read("day") && year === read("year"));
-        }}
-      />
-      <div className="stats">
-        {totals.map((v, i) => (
-          <div key={i}>
-            <strong>{v}</strong>
-            {labels[i]}
-          </div>
-        ))}
-      </div>
-      <div className="filters">
-        {reviews.length > 0 && (
-          <small>
-            {t(
-              "Review events on " +
-                reviewPRs.size +
-                " PRs · " +
-                externalReviews.size +
-                " with other identified authors",
-              "评审事件涉及 " +
-                reviewPRs.size +
-                " 个 PR · 其中 " +
-                externalReviews.size +
-                " 个能确认由他人发起",
-            )}
-          </small>
-        )}
-        {(totals[5] > 0 || read("fix")) && (
-          <button
-            aria-pressed={!!read("fix")}
-            onClick={() => change({ fix: read("fix") ? "" : "1" })}
-          >
-            <ShieldCheck /> {t("Community fixes", "社区问题修复")} · {totals[5]}
-          </button>
-        )}
-        {[...new Set(all.map((i) => i.topic).filter(Boolean))].map((topic) => (
-          <button
-            key={topic}
-            aria-pressed={q === topic}
-            onClick={() => change({ q: topic === q ? "" : topic || "" })}
-          >
-            {topic}
-          </button>
-        ))}
-      </div>
-      <div className="filters">
-        <SlidersHorizontal />
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => {
-            play(false);
-            change({ q: e.target.value }, !!q);
-          }}
-          placeholder={t("Title, repo, #number", "标题、仓库、编号")}
-        />
-        <select
-          aria-label={t("Repository", "仓库")}
-          value={repo}
-          onChange={(e) => change({ repo: e.target.value })}
-        >
-          <option value="">{t("All repositories", "全部仓库")}</option>
-          {[...new Set(all.map((x) => x.repo))].sort().map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-        <select
-          value={kind}
-          aria-label="State"
-          onChange={(e) => change({ kind: e.target.value })}
-        >
-          <option value="">{t("All roles", "全部")}</option>
-          {["pr", "issue", "review", "MERGED", "OPEN", "CLOSED"].map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-        {d.network && (
-          <select
-            value={actor}
-            aria-label="Collaborators"
-            onChange={(e) => change({ actor: e.target.value })}
-          >
-            <option value="">{t("Collaborators", "协作账号")}</option>
-            {[...new Set(all.flatMap((i) => i.actors.map((a) => a.name)))].map(
-              (n) => (
-                <option key={n}>{n}</option>
-              ),
-            )}
-          </select>
-        )}
-        <button className="with-icon" onClick={() => change(clear)}>
-          <X />
-          {t("Clear", "清空")}
-        </button>
-      </div>
-      {d.partial.length > 0 && (
-        <details>
-          <summary>
-            {t("Coverage limits", "覆盖缺口")} ({d.partial.length})
-          </summary>
-          {d.partial.join(" · ")}
-        </details>
-      )}
-      <details>
-        <summary>
-          <BarChart3 />{" "}
-          {t(
-            "Volume by repository · current filters",
-            "按仓库查看贡献数 · 当前筛选",
+          {filtered.length > limit && (
+            <button onClick={() => more(limit + 150)}>
+              {t("More", "更多")}
+            </button>
           )}
-        </summary>
-        {[...groups]
-          .sort((a, b) => b[1].length - a[1].length)
-          .map(([name, rows]) => (
-            <button
-              className="entry"
-              key={name}
-              onClick={() => change({ repo: name })}
+          <footer>
+            {filtered.length > limit ? limit + " / " : ""}
+            {filtered.length} ·{" "}
+            {t("Topic suggestions are rule-based.", "主题由规则推荐。")}{" "}
+            {d.demo
+              ? t("All records are fictional.", "当前全部为虚构示例。")
+              : ""}
+          </footer>
+        </>
+      )}
+      {!theater && (
+        <footer className="site-end">
+          {d.demo ? (
+            <a href="https://wufei-png.github.io/wufei-png/contributions/">
+              {t(
+                "Explore Wu Fei’s real contributions ↗",
+                "查看吴非的真实贡献 ↗",
+              )}
+            </a>
+          ) : (
+            <a href="https://wufei-png.github.io/contribtour/">
+              Powered by ContribTour
+            </a>
+          )}
+          {!d.profile && (
+            <a
+              className="studioLink with-icon"
+              referrerPolicy="same-origin"
+              href={local ? "/" : "./studio/"}
             >
-              <span>{name}</span>
-              <progress max={filtered.length} value={rows.length} />
-              <b>
-                {rows.length} / {filtered.length}
-              </b>
-            </button>
-          ))}
-      </details>
-      {!filtered.length && (
-        <p className="empty">
-          {t(
-            "No records match these filters. Clear a filter or search another title.",
-            "没有匹配记录，请调整筛选条件或更换关键词。",
+              <PanelsTopLeft />
+              {t("Studio", "创作")}
+            </a>
           )}
-          {(view === "path" || view === "people") && (
-            <button onClick={() => change(clear)}>
-              {t("Reset filters", "重置筛选")}
-            </button>
-          )}
-        </p>
+        </footer>
       )}
-      <div className="list">
-        {filtered.slice(0, limit).map((x) => (
-          <button
-            key={x.id}
-            className="entry"
-            onClick={() => {
-              openCase(x);
-            }}
-          >
-            <small>{x.repo}</small>
-            <span>{x.title}</span>
-            {badge(x)}
-          </button>
-        ))}
-      </div>
-      {filtered.length > limit && (
-        <button onClick={() => more(limit + 150)}>{t("More", "更多")}</button>
-      )}
-      <footer>
-        {filtered.length > limit ? limit + " / " : ""}
-        {filtered.length} ·{" "}
-        {t("Topic suggestions are rule-based.", "主题由规则推荐。")}{" "}
-        {d.demo ? t("All records are fictional.", "当前全部为虚构示例。") : ""}
-      </footer></>}
-      {!theater && <footer className="site-end">
-      {d.demo ? <a href="https://wufei-png.github.io/wufei-png/contributions/">{t("Explore Wu Fei’s real contributions ↗","查看吴非的真实贡献 ↗")}</a> : <a href="https://wufei-png.github.io/contribtour/">Powered by ContribTour</a>}
-              {!d.profile && <a
-          className="studioLink with-icon"
-          referrerPolicy="same-origin"
-          href={local ? "/" : "./studio/"}
-        >
-          <PanelsTopLeft />
-          {t("Studio", "创作")}
-        </a>}
-</footer>}
     </main>
   );
 }
-fetch(document.getElementById("root")?.dataset.snapshot || "data.json", { cache: "no-cache" })
+fetch(document.getElementById("root")?.dataset.snapshot || "data.json", {
+  cache: "no-cache",
+})
   .then(async (r) => ({
     data: await r.json(),
     local: r.headers.get("X-ContribTour-Studio") === "1",
   }))
   .then(({ data, local }) => {
     if (!location.hash && location.search) {
-      const params=atlasRoute(location.search,data);
-      if(params.size) history.replaceState(null,"",location.pathname+"#"+params);
+      const params = atlasRoute(location.search, data);
+      if (params.size)
+        history.replaceState(null, "", location.pathname + "#" + params);
     }
     createRoot(document.querySelector("#root")!).render(
       <App data={data} local={local} />,
