@@ -25,18 +25,19 @@ export function describe(
   },
   zh: boolean,
 ) {
-  const kind =
-    item.kind === "review"
-      ? zh
-        ? "评审"
-        : "Review"
-      : item.kind === "issue"
-        ? "Issue"
-        : "PR";
-  const desc = status(item.state);
+  const kind = kindName(item.kind, zh);
   return [
-    kind + " · " + (desc === palette.UNKNOWN ? item.state : desc[zh ? 2 : 1]),
+    kind + " · " + stateName(item.state, zh),
     item.repo + "#" + item.number,
     item.title,
   ].join(" · ");
+}
+
+export function kindName(kind: string, zh: boolean) {
+  if (kind === "review") return zh ? "评审" : "Review";
+  return kind === "issue" ? "Issue" : "PR";
+}
+export function stateName(state: string, zh: boolean) {
+  const desc = status(state);
+  return desc === palette.UNKNOWN ? state : desc[zh ? 2 : 1];
 }

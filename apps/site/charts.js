@@ -1,5 +1,6 @@
+import { mark } from "./activity-icons.tsx";
 import { canvasTheme } from "./appearance.ts";
-import { status, describe } from "./status.ts";
+import { status, describe, kindName, stateName } from "./status.ts";
 function library(name, file, github, hint) {
   let ready;
   return {
@@ -422,14 +423,7 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
     caption.textContent = label;
   }
   show();
-  const kind = (r) =>
-    r.kind === "review"
-      ? zh
-        ? "评审"
-        : "Review"
-      : r.kind === "issue"
-        ? "Issue"
-        : "PR";
+  const kind = (r) => kindName(r.kind, zh);
   function bucket(rows, by) {
     const map = new Map();
     for (const r of rows) {
@@ -557,18 +551,36 @@ function sunChart(mount, groups, pick, selected, theme, camera) {
     const rank = document.createElement("small"),
       name = document.createElement("span"),
       num = document.createElement("b");
-    rank.textContent = single ? kind(row) : String(i + 1).padStart(2, "0");
     name.textContent = single ? "#" + row.number + " · " + row.title : id;
-    num.textContent = single
-      ? status(row.state)[zh ? 2 : 1]
-      : String(rows.length);
-    if (single) num.style.color = status(row.state)[0];
-    else
+    if (single) {
+      const ns = "http://www.w3.org/2000/svg";
+      const icon = document.createElementNS(ns, "svg");
+      const use = document.createElementNS(ns, "use");
+      use.setAttribute("href", "#ct-" + mark(row));
+      icon.setAttribute("aria-hidden", "true");
+      icon.setAttribute("width", "16");
+      icon.setAttribute("height", "16");
+      icon.style.color = status(row.state)[0];
+      icon.append(use);
+      button.title = describe(row, zh);
+      button.setAttribute("aria-label", button.title);
+      button.append(icon, name);
+      // A review icon alone cannot distinguish approval from requested changes.
+      if (
+        row.kind === "review" ||
+        !["OPEN", "CLOSED", "MERGED"].includes(row.state)
+      ) {
+        num.textContent = stateName(row.state, zh);
+        num.style.color = status(row.state)[0];
+        button.append(num);
+      }
+    } else {
+      rank.textContent = String(i + 1).padStart(2, "0");
+      num.textContent = String(rows.length);
       button.style.setProperty("--fraction", rows.length / groups[0][1].length);
-    button.title = single
-      ? describe(row, zh)
-      : id + " · " + percent(rows.length);
-    button.append(rank, name, num);
+      button.title = id + " · " + percent(rows.length);
+      button.append(rank, name, num);
+    }
     button.setAttribute(
       "aria-current",
       String(rows.some((r) => r.id === selected)),

@@ -2,6 +2,31 @@ import { status } from "./status.ts";
 import React from "react";
 import { key, type Activity } from "../../packages/core/index.ts";
 
+const roles: Record<string, string> = {
+  AUTHOR: "作者",
+  DISCUSSION: "讨论",
+  COMMIT: "提交",
+  MERGED: "合并",
+  APPROVED: "批准",
+  COMMENTED: "评审评论",
+  CODE_COMMENT: "代码评论",
+  CHANGES_REQUESTED: "请求修改",
+  DISMISSED: "撤回评审",
+};
+
+export function actorRoles(name: string, item: Activity, zh: boolean) {
+  return [
+    ...new Set(
+      item.actors
+        .filter((a) => a.name === name)
+        .map(
+          (a) =>
+            (zh && roles[a.role]) || a.role.toLowerCase().replaceAll("_", " "),
+        ),
+    ),
+  ].join(" · ");
+}
+
 // Only public event roles contribute edges. Never infer people from a topic or author count.
 export function Network({
   rows,
@@ -55,29 +80,6 @@ export function Network({
           : "No shared activity in this selection."}
       </p>
     );
-  const roles: Record<string, string> = zh
-    ? {
-        AUTHOR: "作者",
-        DISCUSSION: "讨论",
-        COMMIT: "提交",
-        MERGED: "合并",
-        APPROVED: "批准",
-        COMMENTED: "评审评论",
-        CODE_COMMENT: "代码评论",
-        CHANGES_REQUESTED: "请求修改",
-        DISMISSED: "撤回评审",
-      }
-    : {};
-  const role = (name: string, r: Activity) =>
-    [
-      ...new Set(
-        r.actors
-          .filter((a) => a.name === name)
-          .map(
-            (a) => roles[a.role] || a.role.toLowerCase().replaceAll("_", " "),
-          ),
-      ),
-    ].join(" · ");
   const events = (id: string) => ({
     onMouseEnter: () => setHot(id),
     onMouseLeave: () => setHot(""),
@@ -127,7 +129,7 @@ export function Network({
         <small>
           {!who && linked.length > 1 && !linked.some(([n]) => n === hot)
             ? linked.length + (zh ? " 个账号" : " accounts")
-            : role(name, r)}
+            : actorRoles(name, r, zh)}
         </small>
       </button>
     );

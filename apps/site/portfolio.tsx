@@ -1,14 +1,6 @@
+import { ActivityIcon } from "./activity-icons.tsx";
 import React from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CircleCheck,
-  CircleDot,
-  GitMerge,
-  GitPullRequest,
-  MessageSquareText,
-  Play,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, CircleCheck, Play } from "lucide-react";
 import {
   stats,
   key,
@@ -80,17 +72,9 @@ export function Portfolio({
       : item.issues.find((i) => i.title !== title)?.title ||
         [item.topic, item.date].filter(Boolean).join(" · ");
   function state(x: Activity) {
-    const Icon =
-      x.state === "MERGED"
-        ? GitMerge
-        : x.kind === "issue"
-          ? CircleDot
-          : x.kind === "review"
-            ? MessageSquareText
-            : GitPullRequest;
     return (
       <span className="work-state" style={{ color: status(x.state)[0] }}>
-        <Icon />
+        <ActivityIcon item={x} />
         {status(x.state)[zh ? 2 : 1]}
       </span>
     );

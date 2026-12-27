@@ -1808,3 +1808,31 @@ test("tour tabs and mobile filters retain their position across content changes"
   await expect(page.locator(".sun-count")).toBeVisible();
   expect(Math.abs((await top()) - before)).toBeLessThan(2);
 });
+
+test("sunburst rows use distinct marks and retain full accessible labels", async ({
+  page,
+}) => {
+  await page.goto("/preview/#view=sun&lang=zh&repo=relay%2Friver");
+  for (const [number, mark, description] of [
+    [101, "merged", "PR · 已合并"],
+    [103, "pr", "PR · 开放中"],
+    [104, "resolved", "Issue · 已关闭"],
+  ] as const) {
+    const row = page
+      .locator(".sun-list button")
+      .filter({ hasText: "#" + number + " ·" });
+    await expect(row.locator("use")).toHaveAttribute("href", "#ct-" + mark);
+    await expect(row).toHaveAccessibleName(
+      new RegExp(description + " · relay/river#" + number),
+    );
+    await expect(row.locator("b")).toHaveCount(0);
+    expect(
+      await row
+        .locator("use")
+        .evaluate((el) => (el as SVGGraphicsElement).getBBox().width),
+    ).toBeGreaterThan(0);
+  }
+  await expect(page.locator(".legend [data-status=MERGED]")).toContainText(
+    "已合并",
+  );
+});

@@ -673,3 +673,16 @@ main .atlas {
 article .actions {
   scroll-margin-top: 64px;
 }
+.sun-list button:has(> span:last-child) {
+  grid-template-columns: 16px minmax(0, 1fr);
+}
+.legend-line .legend-mark {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+.legend-mark svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}

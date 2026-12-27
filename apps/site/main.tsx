@@ -1,10 +1,11 @@
+import { ActivityIcon, ChartSymbols } from "./activity-icons.tsx";
 import { atlasRoute } from "./legacy.ts";
 import { EvidenceGraph, GraphDetail } from "./evidence-graph.tsx";
 import { Portfolio, caseTitle } from "./portfolio.tsx";
 import { highlights, portfolio, beatAt } from "../../packages/player/guide.ts";
 import { PatchPanel } from "../../packages/player/patch-panel.tsx";
 import { useFullscreen } from "./fullscreen.ts";
-import { status, palette } from "./status.ts";
+import { status, palette, kindName, stateName } from "./status.ts";
 import { engineeringCase } from "../../packages/player/case.ts";
 import { Claims } from "../../packages/player/inspector.tsx";
 import { contributions } from "../../packages/core/attribution.ts";
@@ -40,10 +41,6 @@ import {
   Presentation,
   PanelTopClose,
   Rotate3D,
-  GitPullRequest,
-  GitMerge,
-  CircleDot,
-  MessageSquareText,
   BookOpen,
   Compass,
   BarChart3,
@@ -64,7 +61,7 @@ import { tool, context, type Turn } from "../../packages/core/tools.ts";
 import { History } from "./history.tsx";
 import { Stage, clock, cue, chapter } from "../../packages/player/stage.tsx";
 import { rank } from "../../packages/core/rank.ts";
-import { Network } from "./relations.tsx";
+import { Network, actorRoles } from "./relations.tsx";
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -1004,26 +1001,18 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     } else change({ view: dest === "map" ? "focus" : dest, read: "" });
     window.scrollTo(0, 0);
   }
-  const shownStates = new Set(
-    filtered
-      .filter((x) => !pins.length || pins.includes(x.id))
-      .map((r) => r.state),
-  );
-  const badge = (r: Activity) => (
+  const shownStates = new Set(graphRows.map((r) => r.state));
+  const recordLegend =
+    view === "sun" && new Set(graphRows.map((r) => r.repo)).size === 1;
+  const badge = (r: Activity, withNumber = true) => (
     <small
+      title={kindName(r.kind, zh)}
       className={r.state}
       style={{ "--state": status(r.state)[0] } as React.CSSProperties}
     >
-      {r.kind === "issue" ? (
-        <CircleDot />
-      ) : r.kind === "review" ? (
-        <MessageSquareText />
-      ) : r.state === "MERGED" ? (
-        <GitMerge />
-      ) : (
-        <GitPullRequest />
-      )}{" "}
-      {r.kind.toUpperCase()} #{r.number} · {r.state}
+      <ActivityIcon item={r} label={kindName(r.kind, zh)} />{" "}
+      {withNumber && "#" + r.number + " · "}
+      {stateName(r.state, zh)}
     </small>
   );
   const watching = view === "path" && !reading;
@@ -1160,6 +1149,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       }
     >
       <Hints />
+      {view === "sun" && <ChartSymbols />}
       <header>
         {!d.profile && <Brand />}
         <nav
@@ -1735,7 +1725,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                             key={x.id}
                             onClick={() => inspect(x.id)}
                           >
-                            {key(x)} · {x.state}
+                            {key(x)} · {stateName(x.state, zh)}
                             <span>{x.title}</span>
                           </button>
                         ),
@@ -1951,7 +1941,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                         key={x.id}
                         onClick={() => inspect(x.id)}
                       >
-                        <b>{key(x)}</b> · {x.kind} · {x.state}
+                        <b>{key(x)}</b> {badge(x, false)}
                         <span>{x.title}</span>
                         <small>
                           {t("Closes", "直接关闭")}{" "}
@@ -1983,7 +1973,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                       </button>
                     )}
                     {panel !== "proof" && <h3>{key(current)}</h3>}
-                    {badge(current)}
+                    {badge(current, false)}
                     <p>{current.title}</p>
                     <small>
                       {current.date} · {current.topic}
@@ -2028,11 +2018,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                         </p>
                       ))}
                     </details>
-                    {current.actors.map((a) => (
-                      <span className="person" key={a.name + a.role}>
-                        @{a.name} · {a.role}{" "}
-                      </span>
-                    ))}
+                    {[...new Set(current.actors.map((a) => a.name))].map(
+                      (name) => (
+                        <span className="person" key={name}>
+                          @{name} · {actorRoles(name, current, zh)}
+                        </span>
+                      ),
+                    )}
                     {current.evidence.map((e, i) => (
                       <p key={i}>
                         {e.url ? (
@@ -2044,7 +2036,9 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                                 {e.sha?.slice(0, 8)}{" "}
                               </small>
                             )}
-                            {e.at?.slice(0, 10)}{" "}
+                            {e.at &&
+                              !e.label.includes(e.at.slice(0, 10)) &&
+                              e.at.slice(0, 10)}{" "}
                             {e.authors?.map((name) => "@" + name).join(" · ")}{" "}
                             <ExternalLink />
                           </a>
@@ -2181,7 +2175,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               )}
               {screen.full && panel === "proof" && (
                 <div className="screen-info">
-                  <b>{key(current)}</b> {current.title} {badge(current)}
+                  <b>{key(current)}</b> {current.title} {badge(current, false)}
                   <button
                     onClick={() => {
                       void screen.toggle();
@@ -2354,7 +2348,25 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                         )
                         .map(([code, [color, en, cn]]) => (
                           <span key={code} data-status={code}>
-                            <i style={{ background: color }} />
+                            {recordLegend && code !== "UNKNOWN" ? (
+                              [
+                                ...new Set(
+                                  graphRows
+                                    .filter((r) => r.state === code)
+                                    .map((r) => r.kind),
+                                ),
+                              ].map((kind) => (
+                                <i
+                                  className="legend-mark"
+                                  key={kind}
+                                  style={{ color }}
+                                >
+                                  <ActivityIcon item={{ kind, state: code }} />
+                                </i>
+                              ))
+                            ) : (
+                              <i style={{ background: color }} />
+                            )}
                             {zh ? cn : en}
                           </span>
                         ))}
