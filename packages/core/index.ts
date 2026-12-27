@@ -99,6 +99,17 @@ export type Config = {
   releases?: Record<string, string>;
 };
 export type Snapshot = {
+  profile?: {
+    name: string;
+    featured: {
+      ref: string;
+      alias?: string;
+      title: string;
+      summary: string;
+      zh?: string;
+      summaryZh?: string;
+    }[];
+  };
   offlineVoice?: boolean;
   changes?: {
     id: string;

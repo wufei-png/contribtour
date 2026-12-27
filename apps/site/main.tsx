@@ -1,3 +1,4 @@
+import { atlasRoute } from "./legacy.ts";
 import { EvidenceGraph, GraphDetail } from "./evidence-graph.tsx";
 import { Portfolio, caseTitle } from "./portfolio.tsx";
 import { highlights, portfolio, beatAt } from "../../packages/player/guide.ts";
@@ -150,12 +151,13 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       }
       if (legacy.length === 3) break;
     }
+    const fixed=(d.profile?.featured??[]).flatMap(f=>all.filter(x=>x.kind==="pr"&&key(x)===f.ref));
     return {
       get,
       tours,
       legacy,
       cases,
-      picks: highlights(all, d.tours, d.user),
+      picks: [...new Set([...fixed,...highlights(all,d.tours,d.user)])].slice(0,3),
     };
   }, [d]);
   const primary = picks.map((x) => cases.get(x.id)!);
@@ -806,6 +808,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         </button>
       </main>
     );
+  const feature = item.kind === "pr" && d.profile?.featured.find(f=>f.ref===key(item));
   const scene = cue(step, item, zh);
   const beat = slide?.rows[beatAt(elapsed, step.seconds, slide.rows.length)];
   const summary = view !== "focus" && slide?.summary && !read("item");
@@ -974,7 +977,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
     <main className={theater ? "theater" : home ? "overview" : records ? "records" : reading ? "reader" : "workspace"}>
       <Hints />
       <header>
-        <Brand />
+        {!d.profile && <Brand />}
         <nav
           className="site-nav"
           aria-label={t("Portfolio navigation", "作品集导航")}
@@ -995,7 +998,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
             {t("All records", "全部记录")}
           </button>
         </nav>
-        {!home && (
+        {!home && !d.profile && (
           <span className="owner">
             @{d.user} {d.demo ? t("Fictional demo", "合成数据演示") : ""}
           </span>
@@ -1030,7 +1033,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
         >
           <Languages />
         </button>
-        <a
+        {!d.profile && <a
           className="icon-btn"
           {...hint(t("GitHub repository", "GitHub 仓库"))}
           href="https://github.com/wufei-png/contribtour"
@@ -1042,7 +1045,7 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
               new URL("../../packages/player/github.svg", import.meta.url).href
             }
           />
-        </a>
+        </a>}
       </header>
       {home && (
         <Portfolio
@@ -1125,7 +1128,8 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
                {item.url ? <a href={item.url}>{key(item)} ↗</a> : <span>{item.repo} #{item.number}</span>}
                <time>{item.date}</time>
               </div>
-              <h2>{caseTitle(doc,zh)}</h2>
+              <h2>{feature ? (zh && feature.zh)||feature.title : caseTitle(doc,zh)}</h2>
+              {feature && <p className="abstract">{(zh && feature.summaryZh)||feature.summary}</p>}
               <div className="reader-tools">
                 {badge(item)}
                 <button className="play with-icon" disabled={changed} onClick={togglePlay}><Play/>{t("Play","播放")}</button>
@@ -2252,28 +2256,32 @@ function App({ data: d, local }: { data: Snapshot; local: boolean }) {
       </footer></>}
       {!theater && <footer className="site-end">
       {d.demo ? <a href="https://wufei-png.github.io/wufei-png/contributions/">{t("Explore Wu Fei’s real contributions ↗","查看吴非的真实贡献 ↗")}</a> : <a href="https://wufei-png.github.io/contribtour/">Powered by ContribTour</a>}
-              <a
+              {!d.profile && <a
           className="studioLink with-icon"
           referrerPolicy="same-origin"
           href={local ? "/" : "./studio/"}
         >
           <PanelsTopLeft />
           {t("Studio", "创作")}
-        </a>
+        </a>}
 </footer>}
     </main>
   );
 }
-fetch("data.json", { cache: "no-cache" })
+fetch(document.getElementById("root")?.dataset.snapshot || "data.json", { cache: "no-cache" })
   .then(async (r) => ({
     data: await r.json(),
     local: r.headers.get("X-ContribTour-Studio") === "1",
   }))
-  .then(({ data, local }) =>
+  .then(({ data, local }) => {
+    if (!location.hash && location.search) {
+      const params=atlasRoute(location.search,data);
+      if(params.size) history.replaceState(null,"",location.pathname+"#"+params);
+    }
     createRoot(document.querySelector("#root")!).render(
       <App data={data} local={local} />,
-    ),
-  )
+    );
+  })
   .catch(
     () =>
       (document.querySelector("#root")!.textContent = "Snapshot unavailable"),

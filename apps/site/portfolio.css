@@ -673,3 +673,4 @@ main .cases .work:hover {
       border-color 0.12s;
   }
 }
+.reader .abstract {font-size:17px;line-height:1.7;color:var(--text);margin:12px 0 20px}

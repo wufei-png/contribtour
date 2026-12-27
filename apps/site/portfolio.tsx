@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   stats,
+  key,
   type Activity,
   type Snapshot,
   type Tour,
@@ -55,14 +56,25 @@ export function Portfolio({
   ];
   const check = item.evidence.find((e) => e.check)?.check;
   const example = !item.url && item.example;
-  const title = caseTitle(tour, zh);
-  const summary = example
-    ? tour.steps
-        .slice(0, 2)
-        .map((s) => (zh && s.zh) || s.text)
-        .join(zh ? "" : " ")
-    : item.issues.find((i) => i.title !== title)?.title ||
-      [item.topic, item.date].filter(Boolean).join(" · ");
+  const feature = (x: Activity) =>
+    x.kind === "pr"
+      ? data.profile?.featured.find((f) => f.ref === key(x))
+      : undefined;
+  const headline = (x: Activity) => {
+    const f = feature(x);
+    return f ? (zh && f.zh) || f.title : caseTitle(cases.get(x.id)!, zh);
+  };
+  const title = headline(item);
+  const selected = feature(item);
+  const summary = selected
+    ? (zh && selected.summaryZh) || selected.summary
+    : example
+      ? tour.steps
+          .slice(0, 2)
+          .map((s) => (zh && s.zh) || s.text)
+          .join(zh ? "" : " ")
+      : item.issues.find((i) => i.title !== title)?.title ||
+        [item.topic, item.date].filter(Boolean).join(" · ");
   function state(x: Activity) {
     const Icon =
       x.state === "MERGED"
@@ -83,11 +95,13 @@ export function Portfolio({
     <div className="portfolio">
       <div className="hero identity">
         <div className="byline">
-          <h1>{data.user}</h1>
+          <h1>{data.profile?.name || data.user}</h1>
           <span>
             {data.demo
               ? t("Fictional demo", "合成数据演示")
-              : t("Open source contributor", "开源贡献者")}
+              : data.profile
+                ? "@" + data.user
+                : t("Open source contributor", "开源贡献者")}
           </span>
           {data.demo && (
             <a
@@ -196,9 +210,7 @@ export function Portfolio({
             <small>
               {x.repo} #{x.number}
             </small>
-            <b>
-              {i < others.length ? caseTitle(cases.get(x.id)!, zh) : x.title}
-            </b>
+            <b>{i < others.length ? headline(x) : x.title}</b>
             {state(x)}
             <time>{x.date}</time>
             <ArrowUpRight />
